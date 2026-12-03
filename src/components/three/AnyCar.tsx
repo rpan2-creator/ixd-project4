@@ -90,6 +90,7 @@ export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hin
     bodyRef.current.position.y = 0;
     bodyRef.current.updateMatrixWorld(true);
     for (const w of a.wheels) for (const m of w.meshes) wheelsRef.current.attach(m);
+    if (typeof window !== "undefined") (window as unknown as { __offset: unknown }).__offset = { a, root, THREE };
     onReady?.(a);
   }, [a, onReady]);
 
@@ -186,4 +187,25 @@ export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hin
         })}
     </group>
   );
+}
+
+// Debug/QA helper: window.__offsetAnalyze(url) → summary of what the analyzer finds in any GLB.
+if (typeof window !== "undefined") {
+  (window as unknown as { __offsetAnalyze: unknown }).__offsetAnalyze = async (url: string, hints: ModelAnalysis = {}, tire?: string) => {
+    const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+    const { DRACOLoader } = await import("three/examples/jsm/loaders/DRACOLoader.js");
+    const l = new GLTFLoader();
+    const d = new DRACOLoader();
+    d.setDecoderPath("/draco/");
+    l.setDRACOLoader(d);
+    const g = await l.loadAsync(url);
+    const a = analyzeCar(g.scene, hints, tireDiameterM(tire));
+    const r = (v: THREE.Vector3) => v.toArray().map((x) => +x.toFixed(2));
+    return {
+      canSwap: a.canSwap, front: a.frontGuess, scale: +a.scale.toFixed(4), size: a.size, factory: a.factoryHex,
+      wheels: a.wheels.map((w) => ({ c: r(w.center), r: +w.radius.toFixed(3), w: +w.width.toFixed(3), front: w.front, side: w.side, meshes: w.meshes.map((m) => m.name).slice(0, 8) })),
+      paint: a.mats.paint.map((m) => m.name), glass: a.mats.glass.map((m) => m.name), tails: a.mats.tails.map((m) => m.name), heads: a.mats.heads.map((m) => m.name), interior: a.mats.interior.map((m) => m.name),
+      fit: Object.fromEntries(Object.entries(a.fit).map(([k, v]) => [k, +(+v).toFixed(2)])),
+    };
+  };
 }
