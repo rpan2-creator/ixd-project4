@@ -1,0 +1,189 @@
+"use client";
+import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import { BuildConfig, caliperHex, heightDrop, paintFinish, paintHex, tintVlt } from "@/lib/build";
+import { AERO_PRODUCTS, EXHAUST_TIPS, LEATHERS, TAILS, WHEELS } from "@/lib/catalog";
+import type { ModelAnalysis } from "@/lib/models";
+import { Aero } from "./Aero";
+import { CarAnalysis, analyzeCar } from "./analyze";
+import { Wheel3D } from "./Wheel3D";
+import { carbonMaterial, gloss } from "./materials";
+
+const WHEEL3D_R = 0.356; // tyre radius Wheel3D is modelled at
+
+export function tireDiameterM(tire?: string) {
+  const m = tire?.match(/(\d{3})\/(\d{2})\s*Z?R\s*(\d{2})/i);
+  if (!m) return 0.66;
+  return (+m[3] * 25.4 + 2 * +m[1] * (+m[2] / 100)) / 1000;
+}
+
+function toPhysical(src: THREE.Material) {
+  const p = new THREE.MeshPhysicalMaterial();
+  if ((src as THREE.MeshStandardMaterial).isMeshStandardMaterial) THREE.MeshStandardMaterial.prototype.copy.call(p, src as THREE.MeshStandardMaterial);
+  else if ((src as THREE.MeshBasicMaterial).color) p.color.copy((src as THREE.MeshBasicMaterial).color);
+  p.name = src.name;
+  p.clearcoat = 1;
+  p.clearcoatRoughness = 0.04;
+  return p;
+}
+
+export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hints?: ModelAnalysis; config: BuildConfig; tire?: string; onReady?: (a: CarAnalysis) => void }) {
+  const { scene } = useGLTF(url, "/draco/", true);
+  const root = useMemo(() => scene.clone(true), [scene]);
+  const tireDia = tireDiameterM(tire);
+  const a = useMemo(() => analyzeCar(root, hints ?? {}, tireDia), [root, hints, tireDia]);
+
+  // swap materials once: editable copies for paint / glass / lamps / interior
+  const mats = useMemo(() => {
+    const swap = new Map<THREE.Material, THREE.Material>();
+    const paint = a.mats.paint.map((m) => {
+      const p = toPhysical(m);
+      swap.set(m, p);
+      return { mat: p, map: p.map };
+    });
+    const glass = a.mats.glass.map((m) => {
+      const g = toPhysical(m);
+      g.transparent = true;
+      g.clearcoat = 0;
+      swap.set(m, g);
+      return { mat: g, opacity: (m as THREE.MeshStandardMaterial).opacity ?? 0.4, color: g.color.clone() };
+    });
+    const tails = a.mats.tails.map((m) => {
+      const t = toPhysical(m);
+      swap.set(m, t);
+      return { mat: t, color: t.color.clone(), emissive: t.emissiveIntensity };
+    });
+    const heads = a.mats.heads.map((m) => {
+      const t = toPhysical(m);
+      swap.set(m, t);
+      return { mat: t, color: t.color.clone() };
+    });
+    const interior = a.mats.interior.map((m) => {
+      const t = toPhysical(m);
+      t.clearcoat = 0;
+      swap.set(m, t);
+      return { mat: t, color: t.color.clone(), map: t.map };
+    });
+    const exhaust = a.mats.exhaust.map((m) => {
+      const t = toPhysical(m);
+      t.clearcoat = 0;
+      swap.set(m, t);
+      return { mat: t, color: t.color.clone(), metal: t.metalness, rough: t.roughness };
+    });
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map((x) => swap.get(x) ?? x) : swap.get(mesh.material) ?? mesh.material;
+    });
+    return { paint, glass, tails, heads, interior, exhaust, carbon: carbonMaterial(10), black: gloss("#08080a") };
+  }, [a, root]);
+
+  // stock wheels live outside the body group so lowering moves the body only
+  const bodyRef = useRef<THREE.Group>(null);
+  const wheelsRef = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    if (!bodyRef.current || !wheelsRef.current) return;
+    bodyRef.current.position.y = 0;
+    bodyRef.current.updateMatrixWorld(true);
+    for (const w of a.wheels) for (const m of w.meshes) wheelsRef.current.attach(m);
+    onReady?.(a);
+  }, [a, onReady]);
+
+  const wheel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
+  const swap = !!wheel && a.canSwap;
+
+  useEffect(() => {
+    const pf = paintFinish(config);
+    const custom = config.paint.color !== "stock";
+    for (const p of mats.paint) {
+      if (custom) {
+        p.mat.color.set(paintHex(config, a.factoryHex));
+        p.mat.map = null;
+        p.mat.roughness = pf.rough;
+        p.mat.metalness = pf.metal;
+        p.mat.clearcoat = pf.clear;
+      } else {
+        p.mat.color.set(a.factoryHex);
+        p.mat.map = p.map;
+        p.mat.clearcoat = 1;
+      }
+      p.mat.needsUpdate = true;
+    }
+    const vlt = tintVlt(config);
+    for (const g of mats.glass) {
+      if (vlt === null) {
+        g.mat.color.copy(g.color);
+        g.mat.opacity = g.opacity;
+      } else {
+        g.mat.color.set("#050607");
+        g.mat.opacity = Math.min(0.97, 0.5 + (1 - vlt / 100) * 0.47);
+      }
+    }
+    const tail = TAILS.find((x) => x.id === config.lighting.tails);
+    for (const t of mats.tails) {
+      if (config.lighting.tails === "stock" || !tail) t.mat.color.copy(t.color);
+      else t.mat.color.set(tail.hex);
+      t.mat.emissiveIntensity = config.lighting.tails === "stock" ? t.emissive : 0.15;
+    }
+    for (const h of mats.heads) h.mat.color.copy(config.lighting.heads === "tinted" ? new THREE.Color("#2a2c30") : h.color);
+    const lh = LEATHERS.find((x) => x.id === config.interior.leather)?.hex;
+    for (const i of mats.interior) {
+      i.mat.color.set(lh ?? i.color);
+      i.mat.map = lh ? null : i.map;
+      i.mat.needsUpdate = true;
+    }
+    const tip = EXHAUST_TIPS.find((x) => x.id === config.exhaust.tips);
+    for (const e of mats.exhaust) {
+      if (!tip || config.exhaust.tips === "stock") {
+        e.mat.color.copy(e.color);
+        e.mat.metalness = e.metal;
+        e.mat.roughness = e.rough;
+      } else {
+        e.mat.color.set(tip.hex);
+        e.mat.metalness = tip.metal;
+        e.mat.roughness = tip.rough;
+      }
+    }
+    for (const w of a.wheels) for (const m of w.meshes) m.visible = !swap;
+  }, [config, mats, a, swap]);
+
+  // animated ride height
+  const target = heightDrop(config);
+  const cur = useRef(0);
+  useFrame((_, dt) => {
+    cur.current += (target - cur.current) * Math.min(1, dt * 5);
+    if (bodyRef.current) bodyRef.current.position.y = -cur.current;
+  });
+
+  const finish = wheel?.finishes.find((f) => f.id === config.wheel?.finish) ?? wheel?.finishes[0];
+  const cal = caliperHex(config);
+  const ae = config.aero;
+  const pickFinish = (slot: "lip" | "skirts" | "diffuser" | "wing") => AERO_PRODUCTS.find((p) => p.id === ae.picks?.[slot])?.finish;
+  const aeroFinish = pickFinish("wing") ?? pickFinish("lip") ?? (ae.trim === "black" ? "gloss" : "carbon");
+
+  return (
+    <group>
+      <group ref={bodyRef}>
+        <group rotation={a.rotation} scale={a.scale} position={a.offset}>
+          <primitive object={root} />
+        </group>
+        <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} />
+      </group>
+      <group ref={wheelsRef} />
+      {swap &&
+        finish &&
+        a.wheels.map((w, i) => {
+          const s = w.radius / WHEEL3D_R;
+          return (
+            <group key={i} position={w.center} rotation={[0, w.side === 1 ? 0 : Math.PI, 0]} scale={s}>
+              <Wheel3D dia={Math.min(config.wheel!.dia / s, 24)} width={Math.min(0.36, Math.max(0.2, w.width / s))} design={wheel!.design} finish={finish} caliper={cal} bbk={config.brakes.bbk} />
+            </group>
+          );
+        })}
+    </group>
+  );
+}

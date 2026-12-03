@@ -5,10 +5,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
-import { AERO, BRAKES, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
+import { AERO, AERO_PRODUCTS, BRAKES, aeroFor, makePaints, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
-import type { SceneHandle } from "@/components/three/CarScene";
+import type { SceneCar, SceneHandle } from "@/components/three/CarScene";
+import type { CarAnalysis } from "@/components/three/analyze";
+import type { ModelAnalysis } from "@/lib/models";
+import { useCarModel } from "@/lib/useCarModel";
+import { ModelPicker, ModelStatus } from "@/components/ModelPicker";
 import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
 import { RimIcon } from "@/components/RimIcon";
 import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
@@ -18,6 +22,20 @@ const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) =>
 const CAT_ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", exhaust: "≋", lighting: "✦", interior: "▣", brakes: "◍", tint: "▤" };
 
 export function Studio({ topOffset = 0 }: { topOffset?: number }) {
+  const carForModel = useStore((s) => s.car);
+  const setCarState = useStore((s) => s.setCar);
+  const { state: ms, importUid, choose } = useCarModel(carForModel);
+  const [hintsOverride, setHintsOverride] = useState<Record<string, ModelAnalysis>>({});
+  const [modelOpen, setModelOpen] = useState(false);
+  const [analysis, setAnalysis] = useState<CarAnalysis | null>(null);
+  const [modelErr, setModelErr] = useState(false);
+  const readyModel = ms.status === "ready" && !modelErr ? ms.model : null;
+  const specTire = useSpec()?.oe.tire;
+  const sceneCar = useMemo<SceneCar | null>(
+    () => (readyModel?.glb_url ? { url: readyModel.glb_url, hints: hintsOverride[readyModel.id] ?? readyModel.analysis, tire: specTire, onReady: setAnalysis, onError: () => setModelErr(true) } : null),
+    [readyModel, hintsOverride, specTire],
+  );
+  useEffect(() => setModelErr(false), [readyModel?.id]);
   const h = useHydrated();
   const sp = useSearchParams();
   const router = useRouter();
@@ -93,7 +111,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#060608]">
       {/* 3D viewport */}
-      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} />
+      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} car={sceneCar} />
 
       {/* top-left: car + reference notice */}
       <div className="pointer-events-none absolute left-4 z-10 max-w-sm md:left-6" style={{ top: 80 + topOffset }}>
@@ -110,9 +128,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
               <Car size={14} className="text-warn" /> Add your car to check fitment <ArrowRight size={13} />
             </Link>
           )}
-          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-white/50">
-            <Info size={11} /> Reference 3D body{car ? ` — fitment uses your ${car.model}'s specs` : ""}
-          </div>
+          <ModelStatus state={ms} analysis={analysis} error={modelErr} hasCar={!!car} onOpen={() => setModelOpen(true)} />
         </div>
       </div>
 
@@ -156,7 +172,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
       </div>
 
       {/* left: category rail */}
-      <nav aria-label="Part categories" className="absolute bottom-28 left-4 top-40 z-20 flex flex-col justify-center gap-1 md:left-6">
+      <nav aria-label="Part categories" className="absolute bottom-28 left-4 z-20 flex flex-col justify-center gap-1 md:left-6" style={{ top: 150 + topOffset }}>
         {CATEGORIES.map((c) => {
           const on = cat === c.id && panel;
           const count = lines.filter((l) => l.cat === c.id).length;
@@ -179,7 +195,8 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
             animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
             exit={{ opacity: 0, x: -20 }}
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="glass absolute bottom-28 left-[76px] top-40 z-20 flex w-[min(380px,calc(100vw-96px))] flex-col overflow-hidden rounded-3xl lg:left-[196px]"
+            style={{ top: 150 + topOffset }}
+            className="glass absolute bottom-28 left-[76px] z-20 flex w-[min(380px,calc(100vw-96px))] flex-col overflow-hidden rounded-3xl lg:left-[196px]"
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
@@ -191,7 +208,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
-              <Panel cat={cat} config={config} set={set} />
+              <Panel cat={cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} />
             </div>
           </motion.aside>
         )}
@@ -245,6 +262,24 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         </div>
       </div>
 
+      <AnimatePresence>
+        {modelOpen && car && (
+          <ModelPicker
+            state={ms}
+            car={car}
+            analysis={analysis}
+            onClose={() => setModelOpen(false)}
+            onImport={(c) => { const cands = "candidates" in ms ? ms.candidates : []; importUid(c, cands).then((m) => m && setCarState({ ...car, modelId: m.id })); }}
+            onChoose={(m) => { choose(m); setCarState({ ...car, modelId: m.id }); }}
+            onFlip={async (m) => {
+              const cur = hintsOverride[m.id] ?? m.analysis ?? {};
+              const next = { ...cur, rotY: ((cur.rotY ?? 0) + Math.PI) % (2 * Math.PI) };
+              setHintsOverride((h) => ({ ...h, [m.id]: next }));
+              await fetch("/api/models/import", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: m.id, analysis: next }) });
+            }}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>{!coachDone && <Coach onDone={setCoachDone} />}</AnimatePresence>
       <AnimatePresence>{saveOpen && <SaveDialog onClose={() => setSaveOpen(false)} onSave={(n) => { save(n); notify("Build saved to My builds"); setSaveOpen(false); }} />}</AnimatePresence>
       <AnimatePresence>{compare && <Compare current={config} onClose={() => setCompare(false)} onLoad={(c) => { load(c); setCompare(false); }} />}</AnimatePresence>
@@ -261,92 +296,10 @@ function IconBtn({ children, label, onClick, disabled, boxed }: { children: Reac
 }
 
 /* ───────── option panels ───────── */
-function Panel({ cat, config, set }: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+function Panel({ cat, config, set, canSwap = true }: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void; canSwap?: boolean }) {
   const spec = useSpec();
   const car = useStore((s) => s.car);
-  if (cat === "wheels") {
-    const sel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
-    return (
-      <div className="space-y-5">
-        <button onClick={() => set((c) => ({ ...c, wheel: null }))} className={`flex w-full items-center justify-between rounded-2xl border p-3 text-left text-sm transition ${!config.wheel ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
-          Factory wheels {!config.wheel && <Check size={14} className="text-accent" />}
-        </button>
-        <div className="grid grid-cols-2 gap-2">
-          {WHEELS.map((w, i) => {
-            const dia = spec ? w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a)) : w.sizes[0];
-            const fit = wheelFit(w, dia, spec, car?.trim);
-            const on = config.wheel?.id === w.id;
-            return (
-              <motion.button
-                key={w.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.03 }}
-                whileHover={{ y: -3 }}
-                onClick={() => set((c) => ({ ...c, wheel: { id: w.id, dia: c.wheel?.id === w.id ? c.wheel.dia : dia, finish: c.wheel?.id === w.id ? c.wheel.finish : w.finishes[0].id }, tire: c.tire ?? "michelin-psas4" }))}
-                className={`group relative flex flex-col items-center rounded-2xl border p-3 text-center transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}
-                aria-pressed={on}
-              >
-                <div className="transition-transform duration-700 group-hover:rotate-[72deg]">
-                  <RimIcon design={w.design} color={w.finishes[0].hex === "#0e0e10" || w.finishes[0].hex === "#141416" ? "#55575d" : w.finishes[0].hex} size={64} />
-                </div>
-                <div className="mt-2 text-[11px] text-muted">{w.brand}</div>
-                <div className="text-xs font-medium leading-tight">{w.model}</div>
-                <div className="mt-1 font-mono text-[10px] text-accent2">from {usd(Math.min(...Object.values(w.priceByDia)) * 4)}/set</div>
-                <span className="absolute right-2 top-2 h-2 w-2 rounded-full" title={fit.reason} style={{ background: FIT_COLOR[fit.status] }} />
-              </motion.button>
-            );
-          })}
-        </div>
-        {sel && config.wheel && (
-          <motion.div key={sel.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 rounded-2xl border border-line p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-sm font-medium">
-                  {sel.brand} {sel.model}
-                </div>
-                <div className="text-[11px] text-muted">
-                  {sel.construction} · {sel.blurb}
-                </div>
-              </div>
-              <Link href={`/parts/${sel.id}`} className="text-[11px] text-accent">
-                Details
-              </Link>
-            </div>
-            <div>
-              <div className="hud-label mb-2">
-                <Term k="diameter">Diameter</Term>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {sel.sizes.map((d) => {
-                  const fr = wheelFit(sel, d, spec, car?.trim);
-                  const on = config.wheel!.dia === d;
-                  return (
-                    <button key={d} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, dia: d } }))} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs transition ${on ? "border-accent bg-accent text-black" : "border-line hover:border-line2"}`}>
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#000" : FIT_COLOR[fr.status] }} />
-                      {d}&quot;
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <div className="hud-label mb-2">Finish</div>
-              <div className="flex flex-wrap gap-3">
-                {sel.finishes.map((fi) => (
-                  <button key={fi.id} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, finish: fi.id } }))} className="flex flex-col items-center gap-1" aria-pressed={config.wheel!.finish === fi.id}>
-                    <motion.span animate={{ scale: config.wheel!.finish === fi.id ? 1.12 : 1 }} className={`block h-9 w-9 rounded-full border-2 ${config.wheel!.finish === fi.id ? "border-accent" : "border-transparent"}`} style={{ background: `radial-gradient(circle at 30% 30%, #fff8, ${fi.hex} 55%)`, boxShadow: fi.lip ? `inset 0 0 0 3px ${fi.lip}` : undefined }} />
-                    <span className="max-w-[70px] truncate text-[10px] text-muted">{fi.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <FitDetail />
-          </motion.div>
-        )}
-      </div>
-    );
-  }
+  if (cat === "wheels") return <WheelsPanel config={config} set={set} canSwap={canSwap} />;
   if (cat === "tires") {
     const dia = config.wheel?.dia ?? spec?.oe.dia ?? 18;
     const w = config.wheel ? WHEELS.find((x) => x.id === config.wheel!.id) : undefined;
@@ -383,36 +336,37 @@ function Panel({ cat, config, set }: { cat: Category; config: BuildConfig; set: 
       </div>
     );
   }
-  if (cat === "aero") {
-    const toggles: { k: "lip" | "skirts" | "diffuser"; id: string }[] = [
-      { k: "lip", id: "lip" },
-      { k: "skirts", id: "skirts" },
-      { k: "diffuser", id: "diffuser" },
-    ];
-    return (
-      <div className="space-y-4">
-        <div className="space-y-2">
-          {toggles.map(({ k, id }) => {
-            const o = AERO.find((x) => x.id === id)!;
-            const on = config.aero[k];
-            return <Toggle key={k} on={on} title={o.name} sub={`${usd(o.price[0])}–${usd(o.price[1])} · ${o.note}`} onClick={() => set((c) => ({ ...c, aero: { ...c.aero, [k]: !on } }))} />;
-          })}
-        </div>
-        <div>
-          <div className="hud-label mb-2">Rear</div>
-          <Seg value={config.aero.wing} options={[{ v: "none", l: "None" }, { v: "ducktail", l: "Ducktail" }, { v: "gtwing", l: "GT wing" }]} onChange={(v) => set((c) => ({ ...c, aero: { ...c.aero, wing: v as BuildConfig["aero"]["wing"] } }))} />
-        </div>
-        <div>
-          <div className="hud-label mb-2">Trim pieces</div>
-          <Seg value={config.aero.trim} options={[{ v: "stock", l: "Factory" }, { v: "carbon", l: "Carbon" }, { v: "black", l: "Gloss black" }]} onChange={(v) => set((c) => ({ ...c, aero: { ...c.aero, trim: v as BuildConfig["aero"]["trim"] } }))} />
-        </div>
-        <Note>Aero parts are made per platform. We flag every piece as &ldquo;confirm&rdquo; until a part number for your exact car is attached.</Note>
-      </div>
-    );
-  }
+  if (cat === "aero") return <AeroPanel config={config} set={set} />;
   if (cat === "paint") {
+    const oem = makePaints(car?.make);
+    const custom = config.paint.color.startsWith("hex:") ? config.paint.color.slice(4, 11) : "#3a4a6a";
     return (
       <div className="space-y-5">
+        {oem.length > 0 && (
+          <div>
+            <div className="hud-label mb-2">{car?.make} factory colours</div>
+            <div className="grid grid-cols-4 gap-3">
+              {oem.map((p) => {
+                const id = `hex:${p.hex}|${p.name}`;
+                const on = config.paint.color === id;
+                return (
+                  <button key={p.name} onClick={() => set((c) => ({ ...c, paint: { ...c.paint, color: id, finish: p.finish ?? "gloss", method: "paint" } }))} className="flex flex-col items-center gap-1.5" aria-pressed={on}>
+                    <motion.span animate={{ scale: on ? 1.12 : 1, rotate: on ? 12 : 0 }} className={`block h-11 w-11 rounded-full border-2 ${on ? "border-accent" : "border-line"}`} style={{ background: `radial-gradient(circle at 30% 25%, #ffffff66, ${p.hex} 50%, #000 120%)` }} />
+                    <span className="text-center text-[10px] leading-tight text-muted">{p.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <label className="flex items-center justify-between gap-3 rounded-2xl p-3 text-sm hairline">
+          <span>
+            Any colour
+            <span className="block text-[11px] text-muted">Match a wrap swatch or your own paint code</span>
+          </span>
+          <input type="color" value={custom} onChange={(e) => { const v = e.target.value; set((c) => ({ ...c, paint: { ...c.paint, color: `hex:${v}|Custom ${v}` } })); }} className="h-10 w-14 cursor-pointer rounded-lg border-0 bg-transparent" aria-label="Pick any colour" />
+        </label>
+        <div className="hud-label -mb-3">Popular wrap colours</div>
         <div className="grid grid-cols-4 gap-3">
           {PAINTS.map((p) => {
             const on = config.paint.color === p.id;
@@ -722,3 +676,147 @@ function Compare({ current, onClose, onLoad }: { current: BuildConfig; onClose: 
 }
 
 
+
+/* ───────── Wheels: every brand, filterable ───────── */
+function WheelsPanel({ config, set, canSwap }: { config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void; canSwap: boolean }) {
+  const spec = useSpec();
+  const car = useStore((s) => s.car);
+  const brands = useMemo(() => [...new Set(WHEELS.map((w) => w.brand))], []);
+  const [brand, setBrand] = useState<string>("All");
+  const [q, setQ] = useState("");
+  const [fitOnly, setFitOnly] = useState(false);
+  const sel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
+  const list = WHEELS.filter((w) => (brand === "All" || w.brand === brand) && `${w.brand} ${w.model}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="space-y-4">
+      {!canSwap && <Note>This 3D model has its wheels merged into the body, so new wheels can&rsquo;t be swapped on it. Pick another model with &ldquo;Change model&rdquo; at the top left.</Note>}
+      <button onClick={() => set((c) => ({ ...c, wheel: null }))} className={`flex w-full items-center justify-between rounded-2xl border p-3 text-left text-sm transition ${!config.wheel ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+        Factory wheels {!config.wheel && <Check size={14} className="text-accent" />}
+      </button>
+      <div className="flex items-center gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${WHEELS.length} wheels`} className="min-w-0 flex-1 rounded-full bg-white/5 px-3 py-2 text-xs outline-none hairline placeholder:text-dim focus:bg-white/10" />
+        <button onClick={() => setFitOnly((f) => !f)} className={`shrink-0 rounded-full px-3 py-2 text-[11px] ${fitOnly ? "bg-ok/15 text-ok" : "text-muted hairline"}`}>Fits my car</button>
+      </div>
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+        {["All", ...brands].map((b) => (
+          <button key={b} onClick={() => setBrand(b)} className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] transition ${brand === b ? "bg-white text-black" : "bg-white/5 text-muted hover:text-ink"}`}>{b}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {list.map((w, i) => {
+          const dia = spec ? w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a)) : w.sizes[0];
+          const fit = wheelFit(w, dia, spec, car?.trim);
+          if (fitOnly && fit.status === "nofit") return null;
+          const on = config.wheel?.id === w.id;
+          return (
+            <motion.button
+              key={w.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: Math.min(i, 12) * 0.025 }}
+              whileHover={{ y: -3 }}
+              onClick={() => set((c) => ({ ...c, wheel: { id: w.id, dia: c.wheel?.id === w.id ? c.wheel.dia : dia, finish: c.wheel?.id === w.id ? c.wheel.finish : w.finishes[0].id }, tire: c.tire ?? "michelin-psas4" }))}
+              className={`group relative flex flex-col items-center rounded-2xl border p-3 text-center transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}
+              aria-pressed={on}
+            >
+              <div className="transition-transform duration-700 group-hover:rotate-[72deg]">
+                <RimIcon design={w.design} color={w.finishes[0].hex === "#0e0e10" || w.finishes[0].hex === "#141416" ? "#55575d" : w.finishes[0].hex} size={60} />
+              </div>
+              <div className="mt-2 text-[10px] uppercase tracking-wider text-muted">{w.brand}</div>
+              <div className="text-xs font-medium leading-tight">{w.model}</div>
+              <div className="mt-0.5 text-[10px] text-dim">{w.construction} · {w.sizes[0]}–{w.sizes[w.sizes.length - 1]}&quot;</div>
+              <div className="mt-1 text-[10px] tabular-nums text-accent2">from {usd(Math.min(...Object.values(w.priceByDia)) * 4)}/set</div>
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full" title={fit.reason} style={{ background: FIT_COLOR[fit.status] }} />
+            </motion.button>
+          );
+        })}
+      </div>
+      {sel && config.wheel && (
+        <motion.div key={sel.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="sticky bottom-0 space-y-4 rounded-2xl border border-line bg-[#101115]/95 p-4 backdrop-blur">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-medium">{sel.brand} {sel.model}</div>
+              <div className="text-[11px] text-muted">{sel.construction} · {sel.blurb}</div>
+            </div>
+            <Link href={`/parts/${sel.id}`} className="text-[11px] text-accent">Details</Link>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {sel.sizes.map((d) => {
+              const fr = wheelFit(sel, d, spec, car?.trim);
+              const on = config.wheel!.dia === d;
+              return (
+                <button key={d} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, dia: d } }))} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs tabular-nums transition ${on ? "border-accent bg-accent text-black" : "border-line hover:border-line2"}`}>
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#000" : FIT_COLOR[fr.status] }} />
+                  {d}&quot;
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {sel.finishes.map((fi) => (
+              <button key={fi.id} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, finish: fi.id } }))} className="flex flex-col items-center gap-1" aria-pressed={config.wheel!.finish === fi.id}>
+                <motion.span animate={{ scale: config.wheel!.finish === fi.id ? 1.12 : 1 }} className={`block h-8 w-8 rounded-full border-2 ${config.wheel!.finish === fi.id ? "border-accent" : "border-transparent"}`} style={{ background: `radial-gradient(circle at 30% 30%, #fff8, ${fi.hex} 55%)`, boxShadow: fi.lip ? `inset 0 0 0 3px ${fi.lip}` : undefined }} />
+                <span className="max-w-[64px] truncate text-[10px] text-muted">{fi.name}</span>
+              </button>
+            ))}
+          </div>
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+/* ───────── Aero: by slot, real brands that list your car first ───────── */
+const SLOTS: { slot: "lip" | "skirts" | "diffuser" | "wing"; label: string }[] = [
+  { slot: "lip", label: "Front lip / splitter" },
+  { slot: "skirts", label: "Side skirts" },
+  { slot: "diffuser", label: "Rear diffuser" },
+  { slot: "wing", label: "Spoiler / wing" },
+];
+function AeroPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+  const car = useStore((s) => s.car);
+  const products = useMemo(() => aeroFor(car?.make, car?.model), [car?.make, car?.model]);
+  const isOn = (slot: string) => (slot === "wing" ? config.aero.wing !== "none" : config.aero[slot as "lip" | "skirts" | "diffuser"]);
+  const choose = (slot: "lip" | "skirts" | "diffuser" | "wing", id: string | null) =>
+    set((c) => {
+      const p = id ? AERO_PRODUCTS.find((x) => x.id === id) : undefined;
+      const picks = { ...(c.aero.picks ?? {}), [slot]: id ?? undefined };
+      if (slot === "wing") return { ...c, aero: { ...c.aero, picks, wing: id ? p?.wing ?? "gtwing" : "none" } };
+      return { ...c, aero: { ...c.aero, picks, [slot]: !!id } };
+    });
+  return (
+    <div className="space-y-5">
+      {SLOTS.map(({ slot, label }) => {
+        const list = products.filter((p) => p.slot === slot).sort((a, b) => Number(b.listed) - Number(a.listed));
+        const pick = config.aero.picks?.[slot];
+        return (
+          <div key={slot}>
+            <div className="mb-2 flex items-center justify-between">
+              <div className="hud-label">{label}</div>
+              {isOn(slot) && <button onClick={() => choose(slot, null)} className="text-[11px] text-muted hover:text-ink">Remove</button>}
+            </div>
+            <div className="space-y-1.5">
+              {list.map((p) => {
+                const on = pick === p.id && isOn(slot);
+                return (
+                  <button key={p.id} onClick={() => choose(slot, on ? null : p.id)} className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-left transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+                    <span className="min-w-0">
+                      <span className="block text-[10px] uppercase tracking-wider text-muted">{p.brand}{p.listed && p.makes ? <span className="ml-1.5 text-ok">· lists your car</span> : null}</span>
+                      <span className="block truncate text-xs">{p.name}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-[11px] tabular-nums text-accent2">{usd(p.price[0])}–{usd(p.price[1])}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      <div>
+        <div className="hud-label mb-2">Trim pieces</div>
+        <Seg value={config.aero.trim} options={[{ v: "stock", l: "Factory" }, { v: "carbon", l: "Carbon" }, { v: "black", l: "Gloss black" }]} onChange={(v) => set((c) => ({ ...c, aero: { ...c.aero, trim: v as BuildConfig["aero"]["trim"] } }))} />
+      </div>
+      <Note>Shapes are fitted to your car&rsquo;s measured body. Brand parts are platform-specific — &ldquo;lists your car&rdquo; means the brand sells one for your model; confirm the part number for your year.</Note>
+    </div>
+  );
+}

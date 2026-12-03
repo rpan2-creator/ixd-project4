@@ -1,0 +1,364 @@
+import * as THREE from "three";
+import type { ModelAnalysis } from "@/lib/models";
+
+/* Turns an arbitrary car GLB into a configurable car.
+   Output convention (same as the rest of the studio): metres, +Y up, front = -Z, ground at y = 0,
+   centred on x = 0 / z = 0. */
+
+export type WheelInfo = { center: THREE.Vector3; radius: number; width: number; front: boolean; side: 1 | -1; meshes: THREE.Object3D[] };
+export type AeroFit = {
+  front: number; rear: number;
+  lipY: number; lipHalf: number;
+  sillY: number; sillX: number; sillZ0: number; sillZ1: number;
+  diffY: number; diffHalf: number;
+  deckY: number; deckZ: number; deckHalf: number;
+};
+export type CarAnalysis = {
+  rotation: THREE.Euler; // applied to the raw scene
+  scale: number;
+  offset: THREE.Vector3; // applied after rotation+scale
+  wheels: WheelInfo[];
+  canSwap: boolean;
+  frontGuess: "names" | "lights" | "exhaust" | "default" | "manual";
+  mats: { paint: THREE.Material[]; glass: THREE.Material[]; tails: THREE.Material[]; heads: THREE.Material[]; interior: THREE.Material[]; exhaust: THREE.Material[]; trim: THREE.Material[] };
+  factoryHex: string;
+  fit: AeroFit;
+  size: { length: number; width: number; height: number; wheelbase: number };
+};
+
+const WHEEL_RE = /(wheel|tire|tyre|rim\b|rims|reifen|felge|\brad\b|_rad_|brake|disc\b|disk|caliper|bremse|hub\b|lug|spoke|wheels|pneu|roue)/i;
+const NOT_WHEEL_RE = /(steering|spare|lenkrad|wheel_?arch|wheelarch|wheel_?well|fender|liner|housing|mudflap)/i;
+const JUNK_RE = /(ground|floor|plane\b|shadow|backdrop|studio|platform|turntable|podium|stage|environment|background|sky)/i;
+const GLASS_RE = /(glass|window|windshield|windscreen|scheibe|\bglas\b|vitre|cristal|vidrio|visor)/i;
+const PAINT_RE = /(paint|carpaint|car_paint|body|lack|exterior|coat|karosserie|shell|main_?colou?r|colou?r_?main|bodywork|carroserie|carrosserie)/i;
+const PAINT_NEG = /(glass|window|chrome|tire|tyre|rubber|interior|seat|light|lamp|grill|mirror_?glass|plastic|black|trim|carbon|rim|wheel|brake|logo|badge|emblem|plate|license|engine|chassis|under|leather|dash|emiss|caliper|disc|exhaust|metal_?dark|matte_?black|reflector|bulb|led)/i;
+const TAIL_RE = /(tail|rear_?light|taillight|brake_?light|\bstop|rücklicht|rucklicht|backlight|lamp_?r|light_?r\b|red_?light|light_?red|redglass|red_glass)/i;
+const HEAD_RE = /(head|front_?light|headlight|scheinwerfer|lamp_?f|light_?f\b|projector)/i;
+const INT_RE = /(seat|leather|interior|upholster|leder|cabin|carpet|stitch)/i;
+const EXH_RE = /(exhaust|muffler|tailpipe|auspuff|\btips?\b)/i;
+const TRIM_RE = /(splitter|lip\b|diffuser|mirror_?cap|spoiler|side_?skirt)/i;
+const FRONT_RE = /(front|head|\bfl\b|\bfr\b|_fl|_fr|bonnet|hood|grille|grill|bumper_?f|vorne)/i;
+const REAR_RE = /(rear|tail|back|trunk|boot|\brl\b|\brr\b|_rl|_rr|exhaust|muffler|bumper_?r|hinten|diffuser)/i;
+
+const matsOf = (m: THREE.Mesh) => (Array.isArray(m.material) ? m.material : [m.material]);
+
+function visibleMeshes(root: THREE.Object3D) {
+  const out: THREE.Mesh[] = [];
+  root.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.geometry) out.push(m);
+  });
+  return out;
+}
+
+function meshBox(m: THREE.Mesh) {
+  if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+  return m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld);
+}
+
+function boxOf(meshes: THREE.Mesh[]) {
+  const b = new THREE.Box3();
+  meshes.forEach((m) => b.union(meshBox(m)));
+  return b;
+}
+
+const triCount = (m: THREE.Mesh) => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position?.count ?? 0) / 3;
+
+/** Split one mesh that contains several wheels into one mesh per corner (by triangle centroid). */
+function splitByCorner(mesh: THREE.Mesh, cx: number, cz: number) {
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+  const pos = g.attributes.position;
+  const mw = mesh.matrixWorld;
+  const buckets = new Map<string, number[]>();
+  const v = new THREE.Vector3();
+  for (let t = 0; t < pos.count; t += 3) {
+    let sx = 0, sz = 0;
+    for (let k = 0; k < 3; k++) {
+      v.fromBufferAttribute(pos, t + k).applyMatrix4(mw);
+      sx += v.x; sz += v.z;
+    }
+    const key = `${sx / 3 > cx ? "R" : "L"}${sz / 3 > cz ? "B" : "F"}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key)!.push(t);
+  }
+  const parts: THREE.Mesh[] = [];
+  for (const [key, tris] of buckets) {
+    const ng = new THREE.BufferGeometry();
+    for (const name of Object.keys(g.attributes)) {
+      const a = g.attributes[name] as THREE.BufferAttribute;
+      const arr = new (a.array.constructor as Float32ArrayConstructor)(tris.length * 3 * a.itemSize);
+      tris.forEach((t, i) => {
+        for (let k = 0; k < 3; k++) for (let c = 0; c < a.itemSize; c++) arr[(i * 3 + k) * a.itemSize + c] = a.array[(t + k) * a.itemSize + c];
+      });
+      ng.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+    }
+    if (Array.isArray(mesh.material)) ng.addGroup(0, tris.length * 3, 0);
+    const p = new THREE.Mesh(ng, mesh.material);
+    p.name = `${mesh.name}__${key}`;
+    p.castShadow = p.receiveShadow = true;
+    p.position.copy(mesh.position);
+    p.quaternion.copy(mesh.quaternion);
+    p.scale.copy(mesh.scale);
+    mesh.parent?.add(p);
+    p.updateMatrixWorld(true);
+    parts.push(p);
+  }
+  mesh.visible = false;
+  mesh.userData.splitInto = parts;
+  return parts;
+}
+
+export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireDiaM = 0.66): CarAnalysis {
+  // ── 0. drop studio junk
+  raw.updateMatrixWorld(true);
+  let meshes = visibleMeshes(raw);
+  const all = boxOf(meshes);
+  const allSize = all.getSize(new THREE.Vector3());
+  const maxDim = Math.max(allSize.x, allSize.y, allSize.z);
+  for (const m of meshes) {
+    const b = meshBox(m).getSize(new THREE.Vector3());
+    const flat = [b.x, b.y, b.z].sort((a, c) => a - c);
+    const isPlane = flat[0] < maxDim * 0.004 && flat[1] > maxDim * 0.9;
+    if (isPlane || (JUNK_RE.test(m.name) && !WHEEL_RE.test(m.name) && flat[0] < maxDim * 0.05)) m.visible = false;
+  }
+
+  // ── 1. orientation (up axis + length along Z)
+  const rot = new THREE.Euler(0, 0, 0, "YXZ");
+  const wrap = new THREE.Group();
+  const holder = raw.parent;
+  wrap.add(raw);
+  const apply = () => {
+    wrap.rotation.copy(rot);
+    wrap.updateMatrixWorld(true);
+  };
+  apply();
+  meshes = visibleMeshes(raw);
+  let size = boxOf(meshes).getSize(new THREE.Vector3());
+  if (hints.upFix === "x") rot.z = Math.PI / 2;
+  else if (hints.upFix === "-x") rot.z = -Math.PI / 2;
+  else if (hints.upFix === "z") rot.x = -Math.PI / 2;
+  else if (hints.upFix === "-z") rot.x = Math.PI / 2;
+  else if (size.y > Math.max(size.x, size.z) * 0.98) rot.x = -Math.PI / 2; // Z-up export
+  apply();
+  size = boxOf(meshes).getSize(new THREE.Vector3());
+  if (size.x > size.z) rot.y += Math.PI / 2;
+  apply();
+
+  // ── 2. wheels
+  const detect = () => {
+    const box = boxOf(meshes.filter((m) => m.visible));
+    const S = box.getSize(new THREE.Vector3());
+    const C = box.getCenter(new THREE.Vector3());
+    const cands: { m: THREE.Mesh; b: THREE.Box3 }[] = [];
+    for (const m of [...meshes]) {
+      if (!m.visible) continue;
+      const nm = `${m.name} ${m.parent?.name ?? ""} ${matsOf(m).map((x) => x?.name).join(" ")}`;
+      if (NOT_WHEEL_RE.test(nm)) continue;
+      const b = meshBox(m);
+      const s = b.getSize(new THREE.Vector3());
+      const c = b.getCenter(new THREE.Vector3());
+      const named = WHEEL_RE.test(nm);
+      if (named && (s.x > S.x * 0.5 || s.z > S.z * 0.45)) {
+        // several wheels merged in one mesh → split per corner
+        for (const p of splitByCorner(m, C.x, C.z)) {
+          meshes.push(p);
+          cands.push({ m: p, b: meshBox(p) });
+        }
+        continue;
+      }
+      const low = c.y - box.min.y < S.y * (named ? 0.55 : 0.45);
+      const round = s.y > 0 && s.z / s.y > 0.7 && s.z / s.y < 1.4;
+      const thin = s.x < s.y * 0.9;
+      const outer = Math.abs(c.x - C.x) > S.x * 0.12;
+      const sized = s.y > S.y * 0.12 && s.y < S.y * 0.65;
+      if ((named && low && outer && s.y < S.y * 0.7) || (low && round && thin && outer && sized && triCount(m) > 200)) cands.push({ m, b });
+    }
+    const corners = new Map<string, { m: THREE.Mesh; b: THREE.Box3 }[]>();
+    for (const c of cands) {
+      const cc = c.b.getCenter(new THREE.Vector3());
+      const k = `${cc.x > C.x ? "R" : "L"}${cc.z > C.z ? "B" : "F"}`;
+      if (!corners.has(k)) corners.set(k, []);
+      corners.get(k)!.push(c);
+    }
+    const wheels: WheelInfo[] = [];
+    for (const [k, list] of corners) {
+      // the tyre: biggest roughly-round item in the corner
+      const big = list.filter((x) => x.b.getSize(new THREE.Vector3()).y > S.y * 0.15);
+      if (!big.length) continue;
+      const u = new THREE.Box3();
+      big.forEach((x) => u.union(x.b));
+      const us = u.getSize(new THREE.Vector3());
+      const center = u.getCenter(new THREE.Vector3());
+      const radius = Math.max(us.y, us.z) / 2;
+      // everything inside that cylinder belongs to the wheel (rim, brake, nuts…)
+      const inside = list.filter((x) => {
+        const c = x.b.getCenter(new THREE.Vector3());
+        return Math.hypot(c.y - center.y, c.z - center.z) < radius * 1.05 && Math.abs(c.x - center.x) < Math.max(us.x, radius * 0.7);
+      });
+      const tyre = [...big].sort((p, q) => q.b.getSize(new THREE.Vector3()).y - p.b.getSize(new THREE.Vector3()).y)[0];
+      const tw = Math.min(us.x, tyre.b.getSize(new THREE.Vector3()).x);
+      wheels.push({ center, radius, width: tw, front: k.endsWith("F"), side: k.startsWith("R") ? 1 : -1, meshes: inside.map((x) => x.m) });
+    }
+    // steered front wheels give an inflated width; borrow the rear width
+    const rw = wheels.filter((w) => !w.front).map((w) => w.width);
+    if (rw.length) for (const w of wheels) if (w.front && w.width > Math.min(...rw) * 1.35) w.width = Math.min(...rw);
+    return { wheels, box, S, C };
+  };
+  let { wheels, box, S, C } = detect();
+  const radii = wheels.map((w) => w.radius).sort((a, b) => a - b);
+  let canSwap =
+    !hints.noSwap &&
+    wheels.length === 4 &&
+    radii[3] / radii[0] < 1.3 &&
+    wheels.every((w) => w.center.y - w.radius < box.min.y + S.y * 0.12) &&
+    new Set(wheels.map((w) => `${w.side}${w.front}`)).size === 4;
+
+  // ── 3. which end is the front?
+  let frontGuess: CarAnalysis["frontGuess"] = "default";
+  let vote = 0; // >0 → front is at +Z in current space
+  if (hints.rotY !== undefined) frontGuess = "manual";
+  else {
+    for (const m of meshes) {
+      if (!m.visible) continue;
+      const nm = `${m.name} ${m.parent?.name ?? ""} ${matsOf(m).map((x) => x?.name).join(" ")}`;
+      const c = meshBox(m).getCenter(new THREE.Vector3());
+      const dz = Math.sign(c.z - C.z);
+      if (Math.abs(c.z - C.z) < S.z * 0.25) continue;
+      if (FRONT_RE.test(nm) && !REAR_RE.test(nm)) vote += dz;
+      if (REAR_RE.test(nm) && !FRONT_RE.test(nm)) vote -= dz;
+      // red emissive lamps are at the back
+      for (const mt of matsOf(m)) {
+        const s = mt as THREE.MeshStandardMaterial;
+        if (s?.color && s.color.r > 0.5 && s.color.g < 0.25 && s.color.b < 0.25 && (s.transparent || (s.emissive && s.emissive.r > 0.2))) vote -= dz * 2;
+      }
+    }
+    if (vote !== 0) frontGuess = "names";
+  }
+  const frontAtPlusZ = hints.rotY !== undefined ? false : vote !== 0 ? vote > 0 : true; // glTF default: +Z forward
+  if (frontAtPlusZ) rot.y += Math.PI; // our convention: front = -Z
+  if (hints.rotY) rot.y += hints.rotY;
+  apply();
+  ({ wheels, box, S, C } = detect());
+
+  // ── 4. scale to metres from tyre size, then put on the ground
+  const detDia = wheels.length ? (wheels.reduce((a, w) => a + w.radius, 0) / wheels.length) * 2 : 0;
+  let scale = detDia > 0 ? tireDiaM / detDia : 0;
+  if (!(S.z * scale > 3.2 && S.z * scale < 6.4)) scale = 4.6 / S.z;
+  const groundY = canSwap ? Math.min(...wheels.map((w) => w.center.y - w.radius)) : box.min.y;
+  const offset = new THREE.Vector3(-C.x * scale, -groundY * scale, -C.z * scale);
+  wrap.scale.setScalar(scale);
+  wrap.position.copy(offset);
+  wrap.updateMatrixWorld(true);
+  ({ wheels, box, S, C } = detect());
+  canSwap = canSwap && wheels.length === 4;
+
+  // ── 5. materials
+  const usage = new Map<THREE.Material, { tris: number; box: THREE.Box3; names: string }>();
+  const wheelSet = new Set(wheels.flatMap((w) => w.meshes));
+  for (const m of meshes) {
+    if (!m.visible || wheelSet.has(m)) continue;
+    const b = meshBox(m);
+    for (const mt of matsOf(m)) {
+      if (!mt) continue;
+      const u = usage.get(mt) ?? { tris: 0, box: new THREE.Box3(), names: "" };
+      u.tris += triCount(m);
+      u.box.union(b);
+      u.names += ` ${m.name} ${m.parent?.name ?? ""}`;
+      usage.set(mt, u);
+    }
+  }
+  const mats: CarAnalysis["mats"] = { paint: [], glass: [], tails: [], heads: [], interior: [], exhaust: [], trim: [] };
+  const by = (names?: string[]) => (mt: THREE.Material) => !!names?.includes(mt.name);
+  for (const [mt, u] of usage) {
+    const n = `${mt.name} ${u.names}`;
+    const s = mt as THREE.MeshPhysicalMaterial;
+    const isGlass = by(hints.glass)(mt) || GLASS_RE.test(mt.name) || (s.transparent && s.opacity < 0.95) || (s.transmission ?? 0) > 0.1;
+    if (isGlass && !TAIL_RE.test(mt.name) && !HEAD_RE.test(mt.name)) mats.glass.push(mt);
+    else if (TAIL_RE.test(mt.name)) mats.tails.push(mt);
+    else if (HEAD_RE.test(mt.name)) mats.heads.push(mt);
+    else if (INT_RE.test(n)) mats.interior.push(mt);
+    else if (EXH_RE.test(mt.name)) mats.exhaust.push(mt);
+    else if (TRIM_RE.test(mt.name)) mats.trim.push(mt);
+  }
+  if (hints.paint?.length) mats.paint = [...usage.keys()].filter(by(hints.paint));
+  if (!mats.paint.length) mats.paint = [...usage.keys()].filter((mt) => PAINT_RE.test(mt.name) && !PAINT_NEG.test(mt.name));
+  if (!mats.paint.length) {
+    // largest opaque, non-black material that wraps most of the car
+    const scored = [...usage.entries()]
+      .filter(([mt]) => !mats.glass.includes(mt) && !PAINT_NEG.test(mt.name))
+      .map(([mt, u]) => {
+        const s = mt as THREE.MeshStandardMaterial;
+        const hsl = { h: 0, s: 0, l: 0 };
+        s.color?.getHSL(hsl);
+        const cover = u.box.getSize(new THREE.Vector3()).z / S.z;
+        const score = u.tris * (cover > 0.6 ? 1 : 0.1) * (hsl.l > 0.06 || s.map ? 1 : 0.2) * ((s.metalness ?? 0) > 0.2 || (s as THREE.MeshPhysicalMaterial).clearcoat ? 1.5 : 1);
+        return { mt, score };
+      })
+      .sort((a, b) => b.score - a.score);
+    if (scored[0]) mats.paint = [scored[0].mt];
+  }
+  const p0 = mats.paint[0] as THREE.MeshStandardMaterial | undefined;
+  const factoryHex = p0?.color ? `#${p0.color.getHexString()}` : "#1e2a44";
+
+  // ── 6. anchors for bolt-on aero (raycast the body)
+  const body = meshes.filter((m) => m.visible && !wheelSet.has(m) && !matsOf(m).some((x) => mats.glass.includes(x)));
+  const ray = new THREE.Raycaster();
+  const hit = (o: THREE.Vector3, d: THREE.Vector3) => {
+    ray.set(o, d);
+    ray.far = 20;
+    return ray.intersectObjects(body, false)[0]?.point;
+  };
+  const front = box.min.z;
+  const rear = box.max.z;
+  const halfW = S.x / 2;
+  const H = S.y;
+  const fw = wheels.filter((w) => w.front);
+  const rw = wheels.filter((w) => !w.front);
+  const fz = fw.length ? fw.reduce((a, w) => a + w.center.z, 0) / fw.length : front + S.z * 0.2;
+  const rz = rw.length ? rw.reduce((a, w) => a + w.center.z, 0) / rw.length : rear - S.z * 0.2;
+  const R = wheels[0]?.radius ?? 0.33;
+  const up = new THREE.Vector3(0, 1, 0);
+  const down = new THREE.Vector3(0, -1, 0);
+  const lipY = hit(new THREE.Vector3(0, -1, front + 0.14), up)?.y ?? 0.12;
+  const sillYs = [0.25, 0.5, 0.75].map((t) => hit(new THREE.Vector3(halfW * 0.82, -1, fz + R + (rz - R - fz - R) * t), up)?.y).filter((y): y is number => y !== undefined);
+  const sillY = sillYs.length ? Math.min(...sillYs) : 0.16;
+  const sillX = hit(new THREE.Vector3(halfW + 1, sillY + 0.07, (fz + rz) / 2), new THREE.Vector3(-1, 0, 0))?.x ?? halfW - 0.04;
+  const diffY = hit(new THREE.Vector3(0, -1, rear - 0.16), up)?.y ?? 0.25;
+  let deckZ = rear - Math.min(0.42, S.z * 0.08);
+  let deckY = hit(new THREE.Vector3(0, H + 2, deckZ), down)?.y ?? H * 0.72;
+  // move forward if we hit the very edge of the bumper
+  if (deckY < H * 0.5) {
+    deckZ = rear - S.z * 0.12;
+    deckY = hit(new THREE.Vector3(0, H + 2, deckZ), down)?.y ?? H * 0.72;
+  }
+  const deckHalf = (() => {
+    const x = hit(new THREE.Vector3(halfW + 1, deckY - 0.08, deckZ), new THREE.Vector3(-1, 0, 0))?.x;
+    return x ?? halfW * 0.9;
+  })();
+  const lipHalf = hit(new THREE.Vector3(halfW + 1, lipY + 0.06, front + 0.3), new THREE.Vector3(-1, 0, 0))?.x ?? halfW * 0.9;
+  const frontFace = hit(new THREE.Vector3(0, lipY + 0.05, front - 1), new THREE.Vector3(0, 0, 1))?.z ?? front;
+  const rearFace = hit(new THREE.Vector3(0, diffY + 0.05, rear + 1), new THREE.Vector3(0, 0, -1))?.z ?? rear;
+
+  // detach from the temporary wrapper
+  wrap.remove(raw);
+  holder?.add(raw);
+
+  return {
+    rotation: rot.clone(),
+    scale,
+    offset,
+    wheels,
+    canSwap,
+    frontGuess,
+    mats,
+    factoryHex,
+    fit: {
+      front: frontFace, rear: rearFace,
+      lipY, lipHalf: lipHalf * 0.96,
+      sillY, sillX, sillZ0: fz + R * 1.08, sillZ1: rz - R * 1.08,
+      diffY, diffHalf: Math.min(halfW * 0.7, 0.72),
+      deckY, deckZ, deckHalf: deckHalf * 0.96,
+    },
+    size: { length: S.z, width: S.x, height: S.y, wheelbase: Math.abs(rz - fz) },
+  };
+}

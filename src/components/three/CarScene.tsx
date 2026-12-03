@@ -6,6 +6,20 @@ import * as THREE from "three";
 import type { BuildConfig } from "@/lib/build";
 import type { Category } from "@/lib/catalog";
 import { CarModel } from "./CarModel";
+import { AnyCar } from "./AnyCar";
+import type { CarAnalysis } from "./analyze";
+import type { ModelAnalysis } from "@/lib/models";
+import { Component, type ReactNode } from "react";
+
+export type SceneCar = { url: string; hints?: ModelAnalysis; tire?: string; onReady?: (a: CarAnalysis) => void; onError?: (e: Error) => void };
+
+class CarBoundary extends Component<{ fallback: ReactNode; onError?: (e: Error) => void; children: ReactNode; k: string }, { err: boolean }> {
+  state = { err: false };
+  static getDerivedStateFromError() { return { err: true }; }
+  componentDidCatch(e: Error) { this.props.onError?.(e); }
+  componentDidUpdate(prev: { k: string }) { if (prev.k !== this.props.k && this.state.err) this.setState({ err: false }); }
+  render() { return this.state.err ? this.props.fallback : this.props.children; }
+}
 
 import { CAMS, type CamPreset, type SceneMode } from "./cams";
 export { CAMS };
@@ -29,9 +43,10 @@ type Props = {
   className?: string;
   initial?: CamPreset;
   focalX?: number;
+  car?: SceneCar | null; // the user's own model; falls back to the reference body
 };
 
-export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0 }, ref) {
+export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null }, ref) {
   const s = SCENES[mode];
   const cc = useRef<CameraControls>(null);
   useImperativeHandle(ref, () => ({
@@ -49,7 +64,9 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
         <ambientLight intensity={s.ambient} />
         <directionalLight position={[4, 8, 3]} intensity={mode === "showroom" ? 1.2 : 0.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
         <Suspense fallback={null}>
-          <Car config={config} autoRotate={autoRotate} />
+          <Suspense fallback={null}>
+            <Car config={config} autoRotate={autoRotate} car={car} />
+          </Suspense>
           <Floor color={s.floor} mix={s.mix} />
           <Strips color={s.strips} mode={mode} />
           <Backdrop mode={mode} />
@@ -102,14 +119,20 @@ function Focal({ cc, x }: { cc: React.RefObject<CameraControls | null>; x: numbe
   return null;
 }
 
-function Car({ config, autoRotate }: { config: BuildConfig; autoRotate: boolean }) {
+function Car({ config, autoRotate, car }: { config: BuildConfig; autoRotate: boolean; car?: SceneCar | null }) {
   const g = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     if (autoRotate && g.current) g.current.rotation.y += dt * 0.18;
   });
   return (
     <group ref={g}>
-      <CarModel config={config} />
+      {car?.url ? (
+        <CarBoundary k={car.url} onError={car.onError} fallback={<CarModel config={config} />}>
+          <AnyCar url={car.url} hints={car.hints} config={config} tire={car.tire} onReady={car.onReady} />
+        </CarBoundary>
+      ) : (
+        <CarModel config={config} />
+      )}
       <AoShadow />
     </group>
   );

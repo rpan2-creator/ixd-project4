@@ -1,4 +1,4 @@
-import { AERO, BRAKES, CALIPERS, DATA_DATE, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, INTERIOR, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TINTS, WHEELS, WheelModel, tireById, wheelById, Category } from "./catalog";
+import { AERO, AERO_PRODUCTS, AeroSlot, BRAKES, CALIPERS, DATA_DATE, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, INTERIOR, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TINTS, WHEELS, WheelModel, tireById, wheelById, Category } from "./catalog";
 import type { VehicleSpec } from "./vehicles";
 
 /* ───────── Build configuration (what the 3D studio renders) ───────── */
@@ -6,7 +6,7 @@ export type BuildConfig = {
   wheel: { id: string; dia: number; finish: string } | null; // null = factory wheels
   tire: string | null; // tire model id
   paint: { color: string; finish: "gloss" | "metallic" | "satin" | "matte"; method: "wrap" | "paint" };
-  aero: { lip: boolean; skirts: boolean; diffuser: boolean; wing: "none" | "ducktail" | "gtwing"; trim: "stock" | "carbon" | "black" };
+  aero: { lip: boolean; skirts: boolean; diffuser: boolean; wing: "none" | "trunklip" | "ducktail" | "gtwing" | "swan"; trim: "stock" | "carbon" | "black"; picks?: Partial<Record<AeroSlot, string>> };
   height: string;
   brakes: { caliper: string; bbk: boolean };
   tint: string;
@@ -28,7 +28,9 @@ export const STOCK: BuildConfig = {
   interior: { leather: "stock" },
 };
 
-export const paintHex = (c: BuildConfig, factory = "#1e2a44") => PAINTS.find((p) => p.id === c.paint.color)?.hex || factory;
+/** paint.color: a PAINTS id, "stock", or "hex:#rrggbb|Name" for factory/custom colours. */
+export const paintHex = (c: BuildConfig, factory = "#1e2a44") => (c.paint.color.startsWith("hex:") ? c.paint.color.slice(4, 11) : PAINTS.find((p) => p.id === c.paint.color)?.hex || factory);
+export const paintName = (c: BuildConfig) => (c.paint.color.startsWith("hex:") ? c.paint.color.split("|")[1] || c.paint.color.slice(4, 11) : PAINTS.find((p) => p.id === c.paint.color)?.name ?? "Factory colour");
 export const caliperHex = (c: BuildConfig) => CALIPERS.find((x) => x.id === c.brakes.caliper)?.hex ?? "#55585e";
 export const heightDrop = (c: BuildConfig) => HEIGHTS.find((h) => h.id === c.height)?.drop ?? 0;
 export const tintVlt = (c: BuildConfig) => TINTS.find((t) => t.id === c.tint)?.vlt ?? null;
@@ -142,14 +144,21 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
   }
   const a = c.aero;
   const aeroOn: string[] = [...(a.lip ? ["lip"] : []), ...(a.skirts ? ["skirts"] : []), ...(a.diffuser ? ["diffuser"] : []), ...(a.wing !== "none" ? [a.wing] : []), ...(a.trim === "carbon" ? ["trim-carbon"] : a.trim === "black" ? ["trim-black"] : [])];
+  const slotOf = (id: string): AeroSlot | null => (id === "lip" || id === "skirts" || id === "diffuser" ? id : ["trunklip", "ducktail", "gtwing", "swan"].includes(id) ? "wing" : null);
   for (const id of aeroOn) {
+    const slot = slotOf(id);
+    const pick = slot ? AERO_PRODUCTS.find((p) => p.id === a.picks?.[slot]) : undefined;
+    if (pick) {
+      L.push({ cat: "aero", name: `${pick.brand} ${pick.name}`, detail: pick.note ?? `${pick.finish} finish`, qty: 1, low: pick.price[0], high: pick.price[1], install: pick.install, fit: genericConfirm, reason: v ? `Confirm ${pick.brand} lists your ${v.make} ${v.model}` : "Add your car", source: "Est. range", buy: `${pick.brand} ${v ? `${v.make} ${v.model} ` : ""}${pick.name}` });
+      continue;
+    }
     const o = AERO.find((x) => x.id === id)!;
     L.push({ cat: "aero", name: o.name, detail: o.note ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: genericConfirm, reason: v ? `Needs a ${v.make} ${v.model} ${v.gen}-specific part` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ${v.gen} ` : ""}${o.name}` });
   }
   if (c.paint.color !== "stock") {
     const m = PAINT_METHODS.find((x) => x.id === c.paint.method)!;
     const pf = PAINT_FINISHES.find((x) => x.id === c.paint.finish)!;
-    L.push({ cat: "paint", name: m.name, detail: `${PAINTS.find((x) => x.id === c.paint.color)?.name} · ${pf.name}`, qty: 1, low: m.price[0], high: m.price[1], install: m.install, fit: v ? "fits" : "nodata", reason: m.note ?? "", source: "Shop average" });
+    L.push({ cat: "paint", name: m.name, detail: `${paintName(c)} · ${pf.name}`, qty: 1, low: m.price[0], high: m.price[1], install: m.install, fit: v ? "fits" : "nodata", reason: m.note ?? "", source: "Shop average" });
   }
   const h = HEIGHTS.find((x) => x.id === c.height)!;
   if (h.id !== "stock") {

@@ -59,10 +59,68 @@ export const WHEELS: WheelModel[] = [
   { id: "bbs-cir", brand: "BBS", model: "CI-R", design: "mesh", construction: "Flow formed", sizes: [19, 20], widths: [8.5, 9, 10, 11], offsets: [25, 35, 42, 50, 55], bolts: ["5x112", "5x114.3", "5x120", "5x130"], priceByDia: { 19: 820, 20: 940 }, weightLb18: 20.1, finishes: [F.silver, F.polishedLip, F.black], blurb: "Cross-spoke mesh, the OEM+ favourite for German cars.", url: "https://www.bbs.com/" },
   { id: "hre-ff04", brand: "HRE", model: "FF04 FlowForm", design: "multi10", construction: "Flow formed", sizes: [19, 20, 21], widths: [8.5, 9.5, 10.5, 11], offsets: [25, 35, 45, 52, 63], bolts: ["5x112", "5x114.3", "5x120", "5x130"], priceByDia: { 19: 720, 20: 790, 21: 880 }, weightLb18: 21.2, finishes: [F.silver, F.anthracite], blurb: "Ten fine spokes that make every wheel look bigger.", url: "https://www.hrewheels.com/" },
   { id: "vossen-hf5", brand: "Vossen", model: "HF-5", design: "split5", construction: "Cast", sizes: [19, 20, 22], widths: [8.5, 9.5, 10.5], offsets: [20, 30, 38, 45], bolts: ["5x112", "5x114.3", "5x120", "6x139.7"], priceByDia: { 19: 480, 20: 530, 22: 640 }, weightLb18: 23.4, finishes: [F.black, F.bronze, F.gunmetal], blurb: "Split five-spoke with real visual punch at a mid budget.", url: "https://vossenwheels.com/" },
-  { id: "apex-ec7", brand: "Apex", model: "EC-7", design: "five", construction: "Flow formed", sizes: [18, 19], widths: [8.5, 9.5, 10, 10.5], offsets: [22, 25, 35, 45], bolts: ["5x112", "5x120"], priceByDia: { 18: 395, 19: 425 }, weightLb18: 19.9, finishes: [F.anthracite, F.silver, F.matteBlack], blurb: "Thick-spoked track wheel built for curbs and heat cycles.", url: "https://www.apexraceparts.com/" },
+  { id: "apex-ec7", brand: "Apex", model: "EC-7", design: "seven", construction: "Flow formed", sizes: [18, 19], widths: [8.5, 9.5, 10, 10.5], offsets: [22, 25, 35, 45], bolts: ["5x112", "5x120"], priceByDia: { 18: 395, 19: 425 }, weightLb18: 19.9, finishes: [F.anthracite, F.silver, F.matteBlack], blurb: "Thick-spoked track wheel built for curbs and heat cycles.", url: "https://www.apexraceparts.com/" },
   { id: "gram-57cr", brand: "Gram Lights", model: "57CR", design: "y5", construction: "Cast", sizes: [17, 18, 19], widths: [8, 9, 9.5, 10.5], offsets: [22, 35, 38, 45], bolts: ["4x100", "5x100", "5x114.3"], priceByDia: { 17: 360, 18: 410, 19: 460 }, weightLb18: 18.9, finishes: [F.gunmetal, F.white, F.bronze], blurb: "JDM Y-spoke look on a cast budget.", url: "https://www.rayswheels.co.jp/" },
   { id: "forgestar-f14", brand: "Forgestar", model: "F14", design: "seven", construction: "Flow formed", sizes: [18, 19, 20], widths: [8.5, 9.5, 10, 11], offsets: [20, 29, 35, 45, 50], bolts: ["5x114.3", "5x115", "5x120", "6x135", "6x139.7", "5x127"], priceByDia: { 18: 300, 19: 340, 20: 380 }, weightLb18: 20.8, finishes: [F.black, F.silver, F.bronze], blurb: "Seven-spoke staple for muscle cars and trucks.", url: "https://www.forgestar.com/" },
+  ...more(),
 ];
+
+/* Brand line-up. Prices are estimated street prices per wheel (USD) and are labelled "est.";
+   live prices come from the Parts page web search. `design` picks the closest parametric 3D rim. */
+function more(): WheelModel[] {
+  const ALL = ["5x100", "5x108", "5x112", "5x114.3", "5x120", "5x130"];
+  const w = (id: string, brand: string, model: string, design: RimDesign, construction: WheelModel["construction"], sizes: number[], p0: number, weight: number, finishes: Finish[], blurb: string, url: string, bolts = ALL): WheelModel => ({
+    id, brand, model, design, construction, sizes,
+    widths: [8.5, 9, 9.5, 10, 10.5, 11],
+    offsets: [20, 25, 30, 35, 40, 45, 50],
+    bolts,
+    priceByDia: Object.fromEntries(sizes.map((d, i) => [d, Math.round(p0 * (1 + i * 0.09))])),
+    weightLb18: weight, finishes, blurb, url,
+  });
+  return [
+    // Apex
+    w("apex-sm10", "Apex", "SM-10", "multi10", "Flow formed", [18, 19, 20], 420, 20.6, [F.silver, F.anthracite, F.matteBlack], "Ten-spoke OEM+ look, BMW-first fitments.", "https://www.apexraceparts.com/"),
+    w("apex-vs5rs", "Apex", "VS-5RS", "five", "Forged", [18, 19, 20], 980, 17.6, [F.anthracite, F.silver, F.bronze], "Forged five-spoke with a deep concave face.", "https://www.apexraceparts.com/"),
+    w("apex-arc8", "Apex", "ARC-8", "y5", "Flow formed", [18, 19], 440, 19.8, [F.anthracite, F.silver], "Track-focused split spoke with big brake clearance.", "https://www.apexraceparts.com/"),
+    // HRE
+    w("hre-ff10", "HRE", "FF10 FlowForm", "split5", "Flow formed", [19, 20, 21], 760, 21.0, [F.silver, F.anthracite, F.black], "Split five-spoke FlowForm, the classic HRE look for less.", "https://www.hrewheels.com/"),
+    w("hre-p101", "HRE", "P101 Series", "multi10", "Forged", [19, 20, 21], 2600, 18.4, [F.silver, F.anthracite, F.bronze], "Monoblock forged, made to order for your exact offset.", "https://www.hrewheels.com/"),
+    w("hre-p200", "HRE", "P200 Series", "y5", "Forged", [19, 20, 21], 2900, 18.1, [F.silver, F.gunmetal, F.black], "Forged Y-spoke with motorsport proportions.", "https://www.hrewheels.com/"),
+    w("hre-527m", "HRE", "527M", "five", "Forged", [19, 20, 21], 2400, 17.9, [F.silver, F.black, F.bronze], "Clean forged five-spoke, OEM+ for M cars.", "https://www.hrewheels.com/"),
+    // Vossen
+    w("vossen-hf2", "Vossen", "HF-2", "twin5", "Cast", [19, 20, 21, 22], 470, 23.0, [F.black, F.silver, F.bronze], "Twin five-spoke hybrid forged with tapered spokes.", "https://vossenwheels.com/"),
+    w("vossen-hf3", "Vossen", "HF-3", "y5", "Cast", [19, 20, 22], 490, 23.6, [F.gunmetal, F.black], "Deep directional Y-spoke concave.", "https://vossenwheels.com/"),
+    w("vossen-evo4", "Vossen", "EVO-4 Forged", "split5", "Forged", [20, 21, 22], 1850, 20.4, [F.silver, F.black, F.gunmetal], "Forged split-spoke made per car.", "https://vossenwheels.com/"),
+    // BBS
+    w("bbs-lm", "BBS", "LM", "mesh", "Forged", [18, 19, 20], 1450, 20.0, [F.silver, F.gold, F.polishedLip], "The two-piece mesh legend with polished lip.", "https://www.bbs.com/"),
+    w("bbs-fir", "BBS", "FI-R", "y5", "Forged", [19, 20, 21], 2200, 17.2, [F.black, F.silver, F.bronze], "Ultra-light forged one-piece, Y-spoke.", "https://www.bbs.com/"),
+    w("bbs-chr", "BBS", "CH-R", "mesh", "Flow formed", [19, 20], 780, 21.4, [F.silver, F.black], "Satin cross-spoke, big-brake friendly.", "https://www.bbs.com/"),
+    w("bbs-ria", "BBS", "RI-A", "mesh", "Forged", [17, 18, 19], 1100, 16.5, [F.gold, F.black, F.silver], "Forged motorsport mesh, very light.", "https://www.bbs.com/"),
+    // Volk / RAYS
+    w("volk-ce28n", "Volk Racing", "CE28N", "multi10", "Forged", [17, 18, 19], 950, 15.9, [F.bronze, F.white, F.black], "Ten thin forged spokes, iconic on JDM track cars.", "https://www.rayswheels.co.jp/"),
+    w("volk-ze40", "Volk Racing", "ZE40", "twin5", "Forged", [18, 19, 20], 1150, 17.0, [F.bronze, F.black, F.gunmetal], "Twin-spoke forged with machined edges.", "https://www.rayswheels.co.jp/"),
+    w("volk-g025", "Volk Racing", "G025", "y5", "Forged", [19, 20, 21], 1350, 19.0, [F.black, F.silver], "Luxury-sport Y spoke, deep concave.", "https://www.rayswheels.co.jp/"),
+    // Enkei
+    w("enkei-nt03rr", "Enkei", "NT03RR", "split5", "Flow formed", [17, 18], 430, 17.5, [F.silver, F.matteBlack, F.gold], "Split five-spoke race wheel with a rib design.", "https://www.enkei.com/"),
+    w("enkei-ts10", "Enkei", "TS-10", "multi10", "Flow formed", [17, 18, 19], 330, 18.9, [F.black, F.silver], "Ten-spoke daily wheel on a budget.", "https://www.enkei.com/"),
+    // Work / Advan / Rotiform
+    w("work-cr-kiwami", "Work", "Emotion CR Kiwami", "split5", "Cast", [17, 18, 19], 460, 19.5, [F.white, F.black, F.gold], "JDM split five-spoke with step lip.", "https://www.work-wheels.co.jp/"),
+    w("advan-gt", "Advan", "GT Beyond", "five", "Forged", [18, 19, 20], 1300, 18.0, [F.black, F.silver, F.gunmetal], "Forged five-spoke with racing lug pockets.", "https://www.advan.com/"),
+    w("advan-rzdf", "Advan", "RZ-DF2", "y5", "Flow formed", [18, 19], 560, 19.3, [F.black, F.white], "Flow-formed Y spoke for track and street.", "https://www.advan.com/"),
+    w("rotiform-blq", "Rotiform", "BLQ", "mesh", "Cast", [18, 19, 20], 360, 24.0, [F.silver, F.black, F.gold], "Euro mesh, stance-scene favourite.", "https://www.rotiform.com/"),
+    w("rotiform-lasr", "Rotiform", "LAS-R", "multi10", "Cast", [18, 19, 20], 340, 23.4, [F.silver, F.matteBlack], "Turbofan-inspired face.", "https://www.rotiform.com/"),
+    // Titan 7 / Forgeline / Vorsteiner / Velgen / Konig
+    w("titan7-ts5", "Titan 7", "T-S5", "split5", "Forged", [18, 19, 20], 650, 18.1, [F.bronze, F.black, F.silver], "Forged split five-spoke at a flow-form price.", "https://www.titan-7.com/"),
+    w("titan7-td7", "Titan 7", "T-D7", "seven", "Forged", [18, 19], 620, 17.6, [F.bronze, F.silver], "Forged seven-spoke track wheel.", "https://www.titan-7.com/"),
+    w("forgeline-gs1r", "Forgeline", "GS1R", "y5", "Forged", [18, 19, 20], 1450, 17.8, [F.black, F.silver, F.bronze], "US-made forged monoblock, motorsport bred.", "https://www.forgeline.com/"),
+    w("vorsteiner-vff103", "Vorsteiner", "V-FF 103", "y5", "Flow formed", [19, 20, 21], 640, 21.3, [F.gunmetal, F.black, F.silver], "Directional Y-spoke flow form.", "https://www.vorsteiner.com/"),
+    w("vorsteiner-vfn504", "Vorsteiner", "VFN 504", "five", "Forged", [19, 20, 21], 1650, 19.0, [F.silver, F.black], "Forged five-spoke from the aero specialists.", "https://www.vorsteiner.com/"),
+    w("velgen-vf5", "Velgen", "VF5", "five", "Flow formed", [18, 19, 20], 380, 21.5, [F.matteBlack, F.gunmetal], "Budget flow-formed five-spoke.", "https://www.velgenwheels.com/"),
+    w("konig-hypergram", "Konig", "Hypergram", "six", "Flow formed", [15, 17, 18], 260, 17.9, [F.bronze, F.black, F.white], "Six-spoke tuner classic at entry price.", "https://www.konigwheels.com/"),
+    w("fifteen52-tarmac", "fifteen52", "Tarmac", "five", "Cast", [17, 18, 19], 300, 22.0, [F.white, F.black, F.silver], "Rally-inspired five-spoke.", "https://www.fifteen52.com/"),
+    w("adv1-adv5", "ADV.1", "ADV5.0 Track", "split5", "Forged", [19, 20, 21], 2800, 18.6, [F.black, F.silver, F.bronze], "Bespoke forged split-spoke.", "https://www.adv1wheels.com/"),
+  ];
+}
 
 export type TireModel = { id: string; brand: string; model: string; type: "Summer" | "All-season" | "Track" | "All-terrain"; pricePerInch: number; base: number; blurb: string; url: string; treadwear: string };
 export const TIRES: TireModel[] = [
@@ -79,6 +137,8 @@ export const AERO: Option[] = [
   { id: "lip", name: "Carbon front lip", price: [350, 900], install: [100, 250], note: "Vehicle-specific part" },
   { id: "skirts", name: "Carbon side skirt extensions", price: [400, 1100], install: [150, 300], note: "Vehicle-specific part" },
   { id: "diffuser", name: "Carbon rear diffuser", price: [500, 1400], install: [150, 350], note: "Vehicle-specific part" },
+  { id: "trunklip", name: "Trunk lip spoiler", price: [150, 500], install: [60, 150], note: "Bolt-on or tape" },
+  { id: "swan", name: "Swan-neck GT wing", price: [1200, 3500], install: [300, 700], note: "Trunk drilling usually required" },
   { id: "ducktail", name: "Carbon ducktail spoiler", price: [300, 800], install: [80, 200], note: "Bonded or bolt-on" },
   { id: "gtwing", name: "Carbon GT wing", price: [900, 2400], install: [250, 600], note: "Trunk drilling usually required" },
   { id: "trim-carbon", name: "Carbon trim pieces (replace/overlay)", price: [600, 1800], install: [150, 400] },
@@ -174,3 +234,78 @@ export const LEATHERS = [
   { id: "white", name: "Ivory", hex: "#d9d2c2" },
 ];
 export const INTERIOR: Option[] = [{ id: "retrim", name: "Leather re-trim (seats + door cards)", price: [1500, 4500], install: [0, 0], note: "Price includes labour" }];
+
+/* ───────── Brand aero (vehicle-specific). `slot` drives the 3D part; `wing` the wing shape. ───────── */
+export type AeroSlot = "lip" | "skirts" | "diffuser" | "wing";
+export type AeroProduct = {
+  id: string; brand: string; name: string; slot: AeroSlot;
+  wing?: "trunklip" | "ducktail" | "gtwing" | "swan";
+  finish: "carbon" | "gloss" | "matte" | "paint";
+  price: [number, number]; install: [number, number];
+  makes?: string[]; // platforms the brand lists (empty = many)
+  url: string; note?: string;
+};
+const ADRO = ["BMW M4", "BMW M3", "BMW M2", "Toyota Supra", "Toyota GR86", "Subaru BRZ", "Tesla Model 3", "Tesla Model Y", "Honda Civic", "Hyundai Elantra N", "Porsche 911"];
+const VERUS = ["Toyota GR86", "Subaru BRZ", "Toyota Supra", "Honda Civic", "Ford Mustang", "Mazda MX-5", "Chevrolet Corvette", "Subaru WRX", "Toyota GR Corolla"];
+const VORST = ["BMW M4", "BMW M3", "BMW M2", "Porsche 911", "Lamborghini Huracan", "Audi RS5", "Audi A5", "Audi S5", "Mercedes-Benz C-Class", "Toyota Supra"];
+export const AERO_PRODUCTS: AeroProduct[] = [
+  { id: "adro-lip", brand: "ADRO", name: "Carbon front lip", slot: "lip", finish: "carbon", price: [1100, 1600], install: [150, 300], makes: ADRO, url: "https://www.adro.com/" },
+  { id: "adro-skirts", brand: "ADRO", name: "Carbon side skirts", slot: "skirts", finish: "carbon", price: [1300, 1900], install: [200, 350], makes: ADRO, url: "https://www.adro.com/" },
+  { id: "adro-diffuser", brand: "ADRO", name: "Carbon rear diffuser", slot: "diffuser", finish: "carbon", price: [1500, 2300], install: [200, 400], makes: ADRO, url: "https://www.adro.com/" },
+  { id: "adro-swan", brand: "ADRO", name: "AT-R4 swan-neck wing", slot: "wing", wing: "swan", finish: "carbon", price: [2900, 3800], install: [350, 700], makes: ADRO, url: "https://www.adro.com/", note: "Trunk drilling required" },
+  { id: "adro-ducktail", brand: "ADRO", name: "Carbon ducktail", slot: "wing", wing: "ducktail", finish: "carbon", price: [900, 1300], install: [100, 250], makes: ADRO, url: "https://www.adro.com/" },
+  { id: "verus-ucw", brand: "Verus Engineering", name: "UCW swan-neck rear wing", slot: "wing", wing: "swan", finish: "matte", price: [1500, 2200], install: [300, 600], makes: VERUS, url: "https://verusengineering.com/", note: "Track-validated downforce" },
+  { id: "verus-splitter", brand: "Verus Engineering", name: "Front splitter", slot: "lip", finish: "matte", price: [700, 1100], install: [200, 400], makes: VERUS, url: "https://verusengineering.com/" },
+  { id: "verus-diffuser", brand: "Verus Engineering", name: "Rear diffuser", slot: "diffuser", finish: "matte", price: [600, 950], install: [150, 300], makes: VERUS, url: "https://verusengineering.com/" },
+  { id: "vorsteiner-lip", brand: "Vorsteiner", name: "Aero front spoiler", slot: "lip", finish: "carbon", price: [1200, 1800], install: [150, 300], makes: VORST, url: "https://www.vorsteiner.com/" },
+  { id: "vorsteiner-ducktail", brand: "Vorsteiner", name: "Aero decklid spoiler", slot: "wing", wing: "ducktail", finish: "carbon", price: [800, 1200], install: [100, 250], makes: VORST, url: "https://www.vorsteiner.com/" },
+  { id: "vorsteiner-diffuser", brand: "Vorsteiner", name: "Aero rear diffuser", slot: "diffuser", finish: "carbon", price: [1400, 2100], install: [200, 400], makes: VORST, url: "https://www.vorsteiner.com/" },
+  { id: "apr-gtc300", brand: "APR Performance", name: "GTC-300 adjustable wing", slot: "wing", wing: "gtwing", finish: "carbon", price: [1100, 1700], install: [300, 600], url: "https://www.aprperformance.com/" },
+  { id: "apr-lip", brand: "APR Performance", name: "Front air dam / splitter", slot: "lip", finish: "carbon", price: [600, 1000], install: [150, 300], url: "https://www.aprperformance.com/" },
+  { id: "voltex-type7", brand: "Voltex", name: "Type 7 GT wing", slot: "wing", wing: "swan", finish: "carbon", price: [3200, 4500], install: [350, 700], url: "https://www.voltex.jp/" },
+  { id: "maxton-lip", brand: "Maxton Design", name: "Front splitter V.2", slot: "lip", finish: "gloss", price: [250, 420], install: [100, 200], url: "https://maxtondesign.com/" },
+  { id: "maxton-skirts", brand: "Maxton Design", name: "Side skirts diffusers", slot: "skirts", finish: "gloss", price: [220, 380], install: [100, 200], url: "https://maxtondesign.com/" },
+  { id: "maxton-diffuser", brand: "Maxton Design", name: "Rear valance", slot: "diffuser", finish: "gloss", price: [300, 520], install: [100, 250], url: "https://maxtondesign.com/" },
+  { id: "maxton-lip-spoiler", brand: "Maxton Design", name: "Trunk lip spoiler", slot: "wing", wing: "trunklip", finish: "gloss", price: [160, 260], install: [60, 150], url: "https://maxtondesign.com/" },
+  { id: "oem-lip-spoiler", brand: "OEM Performance", name: "Factory performance trunk spoiler", slot: "wing", wing: "trunklip", finish: "paint", price: [450, 900], install: [100, 250], url: "", note: "M Performance / TRD / Mugen / S line accessory" },
+  { id: "generic-gtwing", brand: "Generic", name: "Carbon GT wing (universal)", slot: "wing", wing: "gtwing", finish: "carbon", price: [400, 900], install: [250, 600], url: "" },
+];
+export const aeroFor = (make?: string, model?: string) => {
+  const k = `${make ?? ""} ${model ?? ""}`.toLowerCase();
+  return AERO_PRODUCTS.map((p) => ({ ...p, listed: !p.makes || p.makes.some((m) => k.includes(m.toLowerCase()) || m.toLowerCase().includes(k.trim())) }));
+};
+
+/* ───────── Factory colours by make (approximate swatches, for "your car's colour") ───────── */
+export const MAKE_PAINTS: Record<string, { name: string; hex: string; finish?: "gloss" | "metallic" | "matte" }[]> = {
+  BMW: [
+    { name: "Isle of Man Green", hex: "#0f5e48", finish: "metallic" }, { name: "São Paulo Yellow", hex: "#e8c21a" }, { name: "Brooklyn Grey", hex: "#8c9091", finish: "metallic" },
+    { name: "Portimao Blue", hex: "#1c4f9c", finish: "metallic" }, { name: "Toronto Red", hex: "#9b1a22", finish: "metallic" }, { name: "Alpine White", hex: "#eeeeea" },
+    { name: "Black Sapphire", hex: "#0c0d10", finish: "metallic" }, { name: "Skyscraper Grey", hex: "#7b7f86", finish: "metallic" }, { name: "Frozen Portimao Blue", hex: "#2a4a82", finish: "matte" },
+  ],
+  Audi: [
+    { name: "Nardo Grey", hex: "#7d8085" }, { name: "Glacier White", hex: "#eceeee", finish: "metallic" }, { name: "Mythos Black", hex: "#0d0e10", finish: "metallic" },
+    { name: "Navarra Blue", hex: "#1b3c78", finish: "metallic" }, { name: "Tango Red", hex: "#9f1218", finish: "metallic" }, { name: "Daytona Grey", hex: "#4a4d52", finish: "metallic" },
+    { name: "District Green", hex: "#2f4a3c", finish: "metallic" }, { name: "Ascari Blue", hex: "#1e3a8a", finish: "metallic" }, { name: "Turbo Blue", hex: "#3a86d6" },
+  ],
+  Toyota: [
+    { name: "Track bRED", hex: "#c0141b" }, { name: "Neptune Blue", hex: "#284e8f", finish: "metallic" }, { name: "Halo", hex: "#f1f0ec" },
+    { name: "Raven", hex: "#0e0f11" }, { name: "Steel", hex: "#7e8285", finish: "metallic" }, { name: "Trueno Blue", hex: "#3d7cc9", finish: "metallic" },
+    { name: "Nitro Yellow", hex: "#e9c51b" }, { name: "Renaissance Red", hex: "#a3121c", finish: "metallic" },
+  ],
+  Honda: [
+    { name: "Championship White", hex: "#f2f1ea" }, { name: "Rallye Red", hex: "#c0141b" }, { name: "Boost Blue", hex: "#2a5bb8", finish: "metallic" },
+    { name: "Sonic Grey", hex: "#7c8287" }, { name: "Crystal Black", hex: "#0e0f12", finish: "metallic" }, { name: "Phoenix Yellow", hex: "#f0c419" },
+  ],
+  Subaru: [{ name: "WR Blue", hex: "#1f3f9c", finish: "metallic" }, { name: "Solar Orange", hex: "#e26a1d" }, { name: "Ice Silver", hex: "#c9ccce", finish: "metallic" }, { name: "Crystal White", hex: "#eeeeea" }],
+  Porsche: [{ name: "GT Silver", hex: "#a6a9ad", finish: "metallic" }, { name: "Guards Red", hex: "#c8102e" }, { name: "Shark Blue", hex: "#1d5fb3" }, { name: "Python Green", hex: "#6fbf3c" }, { name: "Chalk", hex: "#d4d1c8" }, { name: "Gentian Blue", hex: "#1c3a6e", finish: "metallic" }, { name: "Lava Orange", hex: "#e2581d" }],
+  Ford: [{ name: "Grabber Blue", hex: "#1a6fc4" }, { name: "Race Red", hex: "#c0151d" }, { name: "Oxford White", hex: "#efefea" }, { name: "Shadow Black", hex: "#0d0e10" }, { name: "Eruption Green", hex: "#2f6b4c", finish: "metallic" }, { name: "Twister Orange", hex: "#e0611c", finish: "metallic" }],
+  Chevrolet: [{ name: "Torch Red", hex: "#c3121a" }, { name: "Rapid Blue", hex: "#1a64b6" }, { name: "Accelerate Yellow", hex: "#f0c21a", finish: "metallic" }, { name: "Arctic White", hex: "#eeeeea" }, { name: "Black", hex: "#0d0e10" }],
+  Nissan: [{ name: "Ikazuchi Yellow", hex: "#ecc21a" }, { name: "Seiran Blue", hex: "#2a5ca8" }, { name: "Passion Red", hex: "#b3141c" }, { name: "Bayside Blue", hex: "#1f4fa0", finish: "metallic" }, { name: "Pearl White", hex: "#f0efe9" }],
+  Tesla: [{ name: "Ultra Red", hex: "#a5121a", finish: "metallic" }, { name: "Stealth Grey", hex: "#3f4247", finish: "metallic" }, { name: "Pearl White", hex: "#eeeeea" }, { name: "Deep Blue", hex: "#1c2f62", finish: "metallic" }, { name: "Quicksilver", hex: "#a5a8ab", finish: "metallic" }],
+  "Mercedes-Benz": [{ name: "Selenite Grey", hex: "#5a5d61", finish: "metallic" }, { name: "Polar White", hex: "#efefea" }, { name: "Obsidian Black", hex: "#0b0c0e", finish: "metallic" }, { name: "Spectral Blue", hex: "#1f3f78", finish: "metallic" }, { name: "Green Hell Magno", hex: "#40513a", finish: "matte" }],
+  Volkswagen: [{ name: "Lapiz Blue", hex: "#1f4fae", finish: "metallic" }, { name: "Kings Red", hex: "#b1141b", finish: "metallic" }, { name: "Pure White", hex: "#efefea" }, { name: "Moonstone Grey", hex: "#8a8e90" }],
+  Hyundai: [{ name: "Performance Blue", hex: "#2b6fb8" }, { name: "Cyber Grey", hex: "#7b7f84", finish: "metallic" }, { name: "Ultimate Red", hex: "#b3141c", finish: "metallic" }],
+  Mazda: [{ name: "Soul Red Crystal", hex: "#9c0f18", finish: "metallic" }, { name: "Machine Grey", hex: "#6c7075", finish: "metallic" }, { name: "Zircon Sand", hex: "#b9b3a6", finish: "metallic" }],
+  Lexus: [{ name: "Infrared", hex: "#b3121b", finish: "metallic" }, { name: "Ultrasonic Blue", hex: "#2f5ea9", finish: "metallic" }, { name: "Nori Green", hex: "#3c4a3c", finish: "metallic" }],
+};
+export const makePaints = (make?: string) => (make && MAKE_PAINTS[make]) || [];

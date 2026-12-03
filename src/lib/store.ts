@@ -17,6 +17,7 @@ export type MyCar = {
   apiSpec?: VehicleSpec;
   mods: string[]; // current modifications
   photo?: string; // data URL, stays on device
+  modelId?: string; // chosen 3D model in the library
 };
 
 export type Goals = {
