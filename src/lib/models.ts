@@ -90,7 +90,7 @@ export const thumb = (h: SketchfabHit, w = 640) => {
 };
 
 export async function searchSketchfabModels(q: string, count = 24): Promise<SketchfabHit[]> {
-  const r = await fetch(`https://api.sketchfab.com/v3/search?type=models&downloadable=true&archives_flavours=false&count=${count}&q=${encodeURIComponent(q)}`, { cache: "no-store" });
+  const r = await fetch(`https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=${count}&q=${encodeURIComponent(q)}`, { cache: "no-store" });
   if (!r.ok) return [];
   const j = await r.json();
   return j.results ?? [];
