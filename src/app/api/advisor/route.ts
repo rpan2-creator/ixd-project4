@@ -4,6 +4,8 @@ import { STYLES } from "@/lib/inspiration";
 
 // Advisor — LLM slot. With ANTHROPIC_API_KEY set, the model only converts the user's words
 // into structured intent. Parts, prices and fitment always come from the catalog + rules engine.
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   const { q = "" } = await req.json().catch(() => ({}));
   let intent: Intent = parseIntent(String(q));
@@ -16,7 +18,7 @@ export async function POST(req: Request) {
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         body: JSON.stringify({
           model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5",
-          max_tokens: 300,
+          max_tokens: 3000,
           system: `Convert a car owner's modification goal into JSON only: {"styles":[...],"budgetMax":number|null,"season":"all-season"|"summer"|null,"color":string|null,"keywords":[string]}. Allowed styles: ${STYLES.join(", ")}. Allowed colors: nardo, arctic, obsidian, rosso, racing-green, miami, papaya, purple, chalk, lime. Never invent parts or prices.`,
           messages: [{ role: "user", content: String(q) }],
         }),
