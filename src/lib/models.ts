@@ -56,8 +56,8 @@ const LICENSE_URL: Record<string, string> = {
 /** Sketchfab search results carry only a label; detail responses may carry a slug. */
 export function licenseSlug(l?: { slug?: string; label?: string } | null): string | null {
   if (!l) return null;
-  if (l.slug) return l.slug;
-  const t = (l.label ?? "").toLowerCase();
+  const t = (l.label ?? l.slug ?? "").toLowerCase();
+  if (l.slug && !l.label) return { standard: "st", "free-standard": "st" }[l.slug] ?? l.slug;
   if (/noncommercial|non-commercial|noderiv|editorial/.test(t)) return "nc";
   if (/cc0|public domain/.test(t)) return "cc0";
   if (/sharealike/.test(t)) return "by-sa";
