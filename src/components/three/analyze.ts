@@ -296,7 +296,8 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       if (list.length < 2) continue;
       const real = list.filter((m) => !isPlaceholder(m));
       const keep = real[0] ?? list[0];
-      for (const m of list) if (m !== keep && (isPlaceholder(m) || real.length > 1)) hide(m);
+      // only drop untextured placeholders that sit on top of a real part
+      if (real.length) for (const m of list) if (m !== keep && isPlaceholder(m)) hide(m);
     }
   }
 
@@ -320,9 +321,10 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   for (const [mt, u] of usage) {
     const s = mt as THREE.MeshPhysicalMaterial;
     // broken exports: everything alpha-blended. Opaque-named materials become opaque again.
-    if (s.transparent && !GLASS_RE.test(mt.name) && OPAQUE_RE.test(mt.name) && !TAIL_RE.test(mt.name)) {
+    if ((s.transparent || (s.transmission ?? 0) > 0) && !GLASS_RE.test(mt.name) && OPAQUE_RE.test(mt.name) && !TAIL_RE.test(mt.name)) {
       s.transparent = false;
       s.opacity = 1;
+      if (s.transmission) s.transmission = 0;
       s.depthWrite = true;
       s.needsUpdate = true;
     }
@@ -339,7 +341,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       }
     }
     const intShare = meshNames.filter((x) => INT_RE.test(x)).length / Math.max(1, meshNames.length);
-    const isGlass = by(hints.glass)(mt) || GLASS_RE.test(mt.name) || (s.transmission ?? 0) > 0.1 || (s.transparent && s.opacity < 0.9 && !OPAQUE_RE.test(mt.name));
+    const isGlass = by(hints.glass)(mt) || GLASS_RE.test(mt.name) || (!OPAQUE_RE.test(mt.name) && ((s.transmission ?? 0) > 0.1 || (s.transparent && s.opacity < 0.9)));
     if (TAIL_RE.test(mt.name)) mats.tails.push(mt);
     else if (HEAD_RE.test(mt.name)) mats.heads.push(mt);
     else if (isGlass) mats.glass.push(mt);
