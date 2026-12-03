@@ -1,59 +1,59 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { partById, vehicleById } from "@/lib/data";
-import { buildBudget, checkWheelFit, finishHex, usd } from "@/lib/logic";
-import { Build, MyVehicle, decodeBuild } from "@/lib/store";
-import { CarRender, CarStage } from "@/components/CarRender";
-import { Btn, Chip, DemoNote, FitBadge, PageHero } from "@/components/ui";
+import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo } from "react";
+import { Box } from "lucide-react";
+import { decodeConfig, lineItems, totals, usd } from "@/lib/build";
+import { matchSpec } from "@/lib/vehicles";
+import { useStore } from "@/lib/store";
+import { FitBadge, PageHero } from "@/components/ui";
 
-function ShareInner() {
+const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
+
+function Inner() {
   const sp = useSearchParams();
-  const [data, setData] = useState<{ b: Build; v?: MyVehicle } | null | undefined>(undefined);
-  useEffect(() => setData(decodeBuild(sp.get("d") ?? "")), [sp]);
-  if (data === undefined) return <div className="h-screen" />;
-  if (!data) return <PageHero kicker="Share" title="LINK EXPIRED" desc="分享链接无效。" />;
-  const { b, v } = data;
-  const ver = b.versions.find((x) => x.id === b.activeVersion) ?? b.versions[0];
-  const w = partById(ver.config.wheelPartId)!;
-  const wv = w.wheelVariants!.find((x) => x.sku === ver.config.wheelSku)!;
-  const t = partById(ver.config.tirePartId ?? "");
-  const tv = t?.tireVariants?.find((x) => x.sku === ver.config.tireSku);
-  const cat = vehicleById(v?.vehicleId ?? "");
-  const fit = checkWheelFit(wv, cat, v?.trim);
-  const bud = buildBudget(ver.config, cat);
+  const router = useRouter();
+  const load = useStore((s) => s.load);
+  const config = decodeConfig(sp.get("c"));
+  const [year, make, model, trim] = (sp.get("car") ?? "").split("|");
+  const spec = useMemo(() => (make ? matchSpec(make, model, Number(year)) : undefined), [make, model, year]);
+  if (!config) return <PageHero kicker="Shared build" title="LINK NOT VALID" desc="This share link is incomplete or expired." />;
+  const L = lineItems(config, spec, trim);
+  const t = totals(L);
   return (
     <>
-      <PageHero kicker="Shared build · 分享页 / 询价清单" title={b.name} desc={v ? `${v.year} ${v.make} ${v.model} ${v.trim} · ${v.location}` : undefined} />
-      <div className="mx-auto grid max-w-6xl gap-6 px-5 md:px-10 lg:grid-cols-[1.4fr_1fr]">
-        <CarStage caption="概念渲染">
-          <div className="px-4 pb-4 pt-12">
-            <CarRender bodyHex={ver.config.bodyHex} design={w.design} finish={finishHex(w, ver.config.finish)} dia={wv.dia} drop={ver.config.drop} caliper={ver.config.caliperHex} className="w-full" />
+      <PageHero kicker="Shared build · read-only" title={make ? `${model?.toUpperCase()} BUILD` : "SHARED BUILD"} desc={make ? `${year} ${make} ${model} ${trim}` : "No car attached to this link"} />
+      <div className="mx-auto grid max-w-[1400px] gap-6 px-5 md:px-10 lg:grid-cols-[1.4fr_1fr]">
+        <div className="h-[460px] overflow-hidden rounded-3xl border border-line">
+          <CarScene config={config} className="h-full w-full" initial="hero" />
+        </div>
+        <div className="glass space-y-3 rounded-3xl p-5">
+          {L.map((l) => (
+            <div key={l.name} className="flex items-center justify-between gap-2 text-sm">
+              <div className="min-w-0">
+                <div className="truncate">{l.name}</div>
+                <div className="truncate font-mono text-[11px] text-muted">{l.detail}</div>
+              </div>
+              <FitBadge status={l.fit} size="sm" />
+            </div>
+          ))}
+          <div className="border-t border-line pt-3 font-mono">
+            {usd(t.low)}–{usd(t.high)} <span className="text-[11px] text-muted">est. all-in</span>
           </div>
-        </CarStage>
-        <div className="glass space-y-3 rounded-3xl p-5 text-sm">
-          <div className="flex justify-between"><span className="text-muted">目标</span><span>{b.goal || "—"}</span></div>
-          <div className="flex justify-between"><span className="text-muted">轮毂</span><span className="text-right">{w.brand} {w.model}<br /><span className="font-mono text-xs">{wv.dia}x{wv.width} ET{wv.offset} {wv.bolt} · {ver.config.finish}</span></span></div>
-          <div className="flex justify-between"><span className="text-muted">轮胎</span><span className="font-mono text-xs">{tv ? `${t!.brand} ${tv.size}` : "—"}</span></div>
-          <div className="flex items-center justify-between"><span className="text-muted">适配</span><FitBadge status={fit.status} size="sm" /></div>
-          <div className="flex justify-between"><span className="text-muted">预估</span><span className="font-mono">{usd(bud.low)}–{usd(bud.high)}</span></div>
-          <div className="flex flex-wrap gap-1"><Chip>{b.status}</Chip><Chip>USD · 演示数据</Chip></div>
-          <div>
-            <div className="hud-label mb-1">待确认问题</div>
-            <ul className="space-y-1 text-xs text-muted">{fit.questions.map((q) => <li key={q}>· {q}</li>)}</ul>
-          </div>
-          <DemoNote>由 OFFSET 生成。同车型案例不代表适配保证，最终报价以商家为准。</DemoNote>
-          <Btn href="/" className="w-full">在 OFFSET 中打开</Btn>
+          <button onClick={() => { load(config); router.push("/studio"); }} className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-medium text-black">
+            <Box size={14} /> Open on my car
+          </button>
+          <p className="text-[11px] text-muted">Shared from OFFSET. Fitment is re-checked against your own car when you open it.</p>
         </div>
       </div>
     </>
   );
 }
 
-export default function SharePage() {
+export default function Share() {
   return (
     <Suspense>
-      <ShareInner />
+      <Inner />
     </Suspense>
   );
 }

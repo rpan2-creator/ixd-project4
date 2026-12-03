@@ -1,10 +1,10 @@
-import { Btn } from "@/components/ui";
+import Link from "next/link";
 export default function NotFound() {
   return (
     <div className="flex min-h-[80vh] flex-col items-center justify-center text-center">
       <div className="font-display text-7xl">404</div>
-      <p className="mt-3 text-muted">没有找到这个页面 —— 可能是案例已被车主删除。</p>
-      <div className="mt-6"><Btn href="/">回到发现页</Btn></div>
+      <p className="mt-3 text-muted">This page doesn&apos;t exist — the build may have been removed.</p>
+      <Link href="/" className="mt-6 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-black">Back home</Link>
     </div>
   );
 }

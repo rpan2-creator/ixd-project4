@@ -2,8 +2,8 @@
 import { animate, motion, useInView, useMotionValue, useSpring, useTransform } from "framer-motion";
 import Link from "next/link";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { FIT_COLOR, FIT_LABEL, FitStatus } from "@/lib/logic";
-import { GLOSSARY } from "@/lib/data";
+import { FIT_COLOR, FIT_LABEL, FitStatus } from "@/lib/build";
+import { GLOSSARY } from "@/lib/glossary";
 import { Info, X } from "lucide-react";
 
 export function useHydrated() {
@@ -199,7 +199,7 @@ export function Chip({ children, tone = "default", className = "" }: { children:
 }
 
 export function SourceChip({ source }: { source: string }) {
-  const tone = source === "平台审核" ? "ok" : source === "社区验证" ? "accent" : source === "商家提供" ? "warn" : "default";
+  const tone = source === "Verified" ? "ok" : source === "Community" ? "accent" : source === "Shop" ? "warn" : "default";
   return <Chip tone={tone as "ok"}>{source}</Chip>;
 }
 
@@ -223,14 +223,14 @@ export function Term({ k, children }: { k: keyof typeof GLOSSARY | string; child
         >
           <span className="mb-1 flex items-center justify-between">
             <b className="text-sm">{g.term}</b>
-            <button onClick={() => setOpen(false)} aria-label="关闭" className="text-muted hover:text-ink">
+            <button onClick={() => setOpen(false)} aria-label="Close" className="text-muted hover:text-ink">
               <X size={14} />
             </button>
           </span>
           <span className="block text-accent2">{g.short}</span>
           <span className="mt-2 block text-muted">{g.long}</span>
           <span className="mt-3 block rounded-lg bg-white/5 p-2 text-[11px]">
-            <span className="hud-label block">向卖家 / 店家确认</span>
+            <span className="hud-label block">Ask your shop</span>
             {g.ask}
           </span>
         </motion.span>
@@ -295,7 +295,7 @@ export function DemoNote({ children }: { children: ReactNode }) {
 export function Completeness({ pct }: { pct: number }) {
   const c = pct >= 85 ? "var(--ok)" : pct >= 60 ? "var(--warn)" : "var(--bad)";
   return (
-    <div className="flex items-center gap-2" title={`数据完整度 ${pct}%`}>
+    <div className="flex items-center gap-2" title={`Data completeness ${pct}%`}>
       <div className="h-1 w-16 overflow-hidden rounded-full bg-white/10">
         <motion.div className="h-full rounded-full" style={{ background: c }} initial={{ width: 0 }} whileInView={{ width: `${pct}%` }} viewport={{ once: true }} transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }} />
       </div>

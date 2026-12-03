@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
-import { matchCases, parseIntent, type Intent } from "@/lib/advisor";
-import { STYLES, VEHICLES } from "@/lib/data";
+import { parseIntent, type Intent } from "@/lib/advisor";
+import { STYLES } from "@/lib/inspiration";
 
-// AI-01 / AI-02 — LLM API slot.
-// Set ANTHROPIC_API_KEY (and optionally ANTHROPIC_MODEL) in Vercel → the LLM only
-// parses intent into structured filters; case retrieval & facts stay on platform data (PRD §5.2).
+// Advisor — LLM slot. With ANTHROPIC_API_KEY set, the model only converts the user's words
+// into structured intent. Parts, prices and fitment always come from the catalog + rules engine.
 export async function POST(req: Request) {
-  const { q = "", vehicleId } = await req.json().catch(() => ({}));
+  const { q = "" } = await req.json().catch(() => ({}));
   let intent: Intent = parseIntent(String(q));
-  let engine: "rules-demo" | "llm" = "rules-demo";
-
+  let engine: "rules" | "llm" = "rules";
   const key = process.env.ANTHROPIC_API_KEY;
   if (key && q) {
     try {
@@ -19,27 +17,18 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5",
           max_tokens: 300,
-          system:
-            "You convert a car owner's wheel/tire modification goal into JSON filters. Only output JSON: {\"styles\":[...],\"budgetMax\":number|null,\"vehicleId\":string|null,\"usage\":string|null,\"keywords\":[string]}. " +
-            `Allowed styles: ${STYLES.map((s) => s.id).join(", ")}. Allowed vehicleId: ${VEHICLES.map((v) => v.id).join(", ")}. Never invent prices or fitment.`,
+          system: `Convert a car owner's modification goal into JSON only: {"styles":[...],"budgetMax":number|null,"season":"all-season"|"summer"|null,"color":string|null,"keywords":[string]}. Allowed styles: ${STYLES.join(", ")}. Allowed colors: nardo, arctic, obsidian, rosso, racing-green, miami, papaya, purple, chalk, lime. Never invent parts or prices.`,
           messages: [{ role: "user", content: String(q) }],
         }),
       });
       const j = await r.json();
       const text: string = j?.content?.[0]?.text ?? "";
-      const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-      intent = {
-        styles: (parsed.styles ?? []).filter((s: string) => STYLES.some((x) => x.id === s)),
-        budgetMax: parsed.budgetMax ?? undefined,
-        vehicleId: VEHICLES.some((v) => v.id === parsed.vehicleId) ? parsed.vehicleId : undefined,
-        usage: parsed.usage ?? undefined,
-        keywords: parsed.keywords ?? [],
-      };
+      const p = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+      intent = { styles: (p.styles ?? []).filter((s: string) => (STYLES as string[]).includes(s)), budgetMax: p.budgetMax ?? undefined, season: p.season ?? undefined, color: p.color ?? undefined, track: (p.styles ?? []).includes("Track"), keywords: p.keywords ?? [] };
       engine = "llm";
     } catch {
       /* fall back to rules */
     }
   }
-  const res = matchCases(intent, vehicleId);
-  return NextResponse.json({ ...res, engine });
+  return NextResponse.json({ intent, engine });
 }

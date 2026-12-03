@@ -2,21 +2,23 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Loader2, Send, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { CASES, img, vehicleById } from "@/lib/data";
-import type { AdvisorResult } from "@/lib/advisor";
-import { useActiveVehicle, useStore } from "@/lib/store";
-import { Chip } from "./ui";
+import { ArrowUpRight, Box, Loader2, Send, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Intent, suggest } from "@/lib/advisor";
+import { lineItems, usd } from "@/lib/build";
+import { BUILDS, img } from "@/lib/inspiration";
+import { useSpec, useStore } from "@/lib/store";
+import { Chip, FitBadge } from "./ui";
 
-const EXAMPLES = ["想更运动，但日常通勤舒适，预算 3000 美元", "911 低调高级感，不要太夸张", "M4 赛道日用，轻量优先", "特斯拉 Model 3 想好看但别掉续航"];
+const EXAMPLES = ["Sporty but still comfortable to commute, about $4k", "Clean OEM+ look, grey, nothing loud", "Track days, light wheels, aggressive aero", "Lowered show car, black, budget doesn't matter"];
 
 export function Advisor({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(false);
-  const [res, setRes] = useState<AdvisorResult | null>(null);
-  const [typed, setTyped] = useState("");
+  const [res, setRes] = useState<{ intent: Intent; engine: string; out: ReturnType<typeof suggest> } | null>(null);
   const [fb, setFb] = useState<"up" | "down" | null>(null);
-  const v = useActiveVehicle();
+  const spec = useSpec();
+  const car = useStore((s) => s.car);
+  const load = useStore((s) => s.load);
   const notify = useStore((s) => s.notify);
   const router = useRouter();
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -28,55 +30,28 @@ export function Advisor({ open, onClose }: { open: boolean; onClose: () => void 
     return () => window.removeEventListener("keydown", esc);
   }, [open, onClose]);
 
-  useEffect(() => {
-    if (!res) return;
-    setTyped("");
-    let i = 0;
-    const t = setInterval(() => {
-      i += 2;
-      setTyped(res.summary.slice(0, i));
-      if (i >= res.summary.length) clearInterval(t);
-    }, 14);
-    return () => clearInterval(t);
-  }, [res]);
-
   async function ask(text = q) {
     if (!text.trim()) return;
     setQ(text);
     setLoading(true);
     setFb(null);
     try {
-      const r = await fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: text, vehicleId: v?.vehicleId }) });
-      setRes(await r.json());
+      const r = await fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: text }) });
+      const j = await r.json();
+      setRes({ intent: j.intent, engine: j.engine, out: suggest(j.intent, spec, car?.trim) });
     } finally {
       setLoading(false);
     }
   }
 
-  function apply() {
-    if (!res) return;
-    const p = new URLSearchParams();
-    if (res.intent.styles[0]) p.set("style", res.intent.styles[0]);
-    if (res.intent.budgetMax) p.set("budget", String(res.intent.budgetMax));
-    if (res.intent.vehicleId) p.set("vehicle", res.intent.vehicleId);
-    onClose();
-    router.push(`/?${p.toString()}#feed`);
-  }
+  const lines = res?.out.best ? lineItems(res.out.best.config, spec, car?.trim) : [];
 
   return (
     <AnimatePresence>
       {open && (
         <>
           <motion.div className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.aside
-            role="dialog"
-            aria-label="AI 改装顾问"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 260, damping: 32 }}
-            className="fixed right-0 top-0 z-[95] flex h-full w-full max-w-lg flex-col border-l border-line bg-bg2/95 backdrop-blur-xl"
-          >
+          <motion.aside role="dialog" aria-label="Advisor" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", stiffness: 260, damping: 32 }} className="fixed right-0 top-0 z-[95] flex h-full w-full max-w-lg flex-col border-l border-line bg-bg2/95 backdrop-blur-xl">
             <div className="flex items-center justify-between border-b border-line px-6 py-5">
               <div className="flex items-center gap-3">
                 <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-fuchsia-500/15">
@@ -84,23 +59,22 @@ export function Advisor({ open, onClose }: { open: boolean; onClose: () => void 
                   <span className="absolute inset-0 animate-ping rounded-full border border-fuchsia-400/30" />
                 </div>
                 <div>
-                  <div className="font-display text-sm">Mod Advisor</div>
-                  <div className="text-[11px] text-muted">AI 改装顾问 · 只引用平台案例库</div>
+                  <div className="font-display text-sm">Advisor</div>
+                  <div className="text-[11px] text-muted">Describe a goal — get a build from the catalog</div>
                 </div>
               </div>
-              <button onClick={onClose} className="rounded-full p-2 hairline hover:bg-white/5" aria-label="关闭">
+              <button onClick={onClose} className="rounded-full p-2 hairline hover:bg-white/5" aria-label="Close">
                 <X size={16} />
               </button>
             </div>
-
             <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
               {!res && !loading && (
                 <div>
-                  <p className="text-sm text-muted">用一句话描述你的目标，我会转成风格、预算和筛选条件，并从案例库里推荐相似案例。</p>
+                  <p className="text-sm text-muted">{car ? `Suggestions are checked against your ${car.year} ${car.make} ${car.model}.` : "Tip: add your car first so suggestions are fitment-checked."}</p>
                   <div className="mt-4 flex flex-col gap-2">
                     {EXAMPLES.map((e, i) => (
                       <motion.button key={e} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.06 }} onClick={() => ask(e)} className="rounded-xl border border-line bg-white/[0.02] px-4 py-3 text-left text-sm hover:border-fuchsia-400/40 hover:bg-fuchsia-400/5">
-                        “{e}”
+                        &ldquo;{e}&rdquo;
                       </motion.button>
                     ))}
                   </div>
@@ -108,74 +82,82 @@ export function Advisor({ open, onClose }: { open: boolean; onClose: () => void 
               )}
               {loading && (
                 <div className="flex items-center gap-3 text-sm text-muted">
-                  <Loader2 className="animate-spin text-fuchsia-300" size={16} /> 正在解析你的目标并检索案例库…
+                  <Loader2 className="animate-spin text-fuchsia-300" size={16} /> Reading your goal and checking the catalog…
                 </div>
               )}
               {res && !loading && (
                 <div className="space-y-5">
                   <div className="flex flex-wrap gap-2">
-                    <Chip tone="ai">AI 整理</Chip>
-                    <Chip>{res.engine === "llm" ? "LLM API" : "演示规则引擎 · 接入 LLM 后替换"}</Chip>
-                  </div>
-                  <p className="text-sm leading-relaxed">{typed}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {res.intent.styles.map((s) => (
-                      <Chip key={s} tone="accent">风格 · {s}</Chip>
+                    <Chip tone="ai">AI-organised</Chip>
+                    <Chip>{res.engine === "llm" ? "LLM intent" : "Rules engine (LLM not configured)"}</Chip>
+                    {res.intent.keywords.map((k) => (
+                      <Chip key={k} tone="accent">
+                        {k}
+                      </Chip>
                     ))}
-                    {res.intent.budgetMax && <Chip tone="accent">预算 ≤ ${res.intent.budgetMax.toLocaleString()}</Chip>}
-                    {res.intent.vehicleId && <Chip tone="accent">车型 · {vehicleById(res.intent.vehicleId)?.model}</Chip>}
-                    {res.intent.usage && <Chip tone="accent">{res.intent.usage}</Chip>}
                   </div>
-                  {res.unsure.length > 0 && (
-                    <div className="rounded-xl border border-warn/20 bg-warn/5 p-3 text-xs text-warn">
-                      <div className="hud-label mb-1 !text-warn">信息不足 · 不确定</div>
-                      {res.unsure.map((u) => (
+                  {res.out.best ? (
+                    <div className="rounded-2xl border border-line p-4">
+                      <div className="mb-2 flex items-center justify-between">
+                        <div className="hud-label">Suggested build</div>
+                        <span className="font-mono text-sm">
+                          {usd(res.out.best.low)}–{usd(res.out.best.high)}
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5 text-sm">
+                        {lines.map((l) => (
+                          <li key={l.name} className="flex items-center justify-between gap-2">
+                            <span className="truncate">{l.name}</span>
+                            <FitBadge status={l.fit} size="sm" />
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        onClick={() => {
+                          load(res.out.best!.config);
+                          notify("Advisor build loaded in 3D");
+                          onClose();
+                          router.push("/studio");
+                        }}
+                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-accent py-2.5 text-sm font-medium text-black"
+                      >
+                        <Box size={14} /> Load in 3D
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-warn/20 bg-warn/5 p-3 text-sm text-warn">No catalog combination fits that budget and car. Try a higher budget or fewer changes.</div>
+                  )}
+                  {res.out.unsure.length > 0 && (
+                    <div className="text-xs text-muted">
+                      {res.out.unsure.map((u) => (
                         <div key={u}>· {u}</div>
                       ))}
                     </div>
                   )}
-                  <div className="space-y-3">
-                    {res.matches.map((m, i) => {
-                      const c = CASES.find((x) => x.id === m.caseId)!;
-                      return (
-                        <motion.a
-                          key={m.caseId}
-                          href={`/cases/${c.id}`}
-                          initial={{ opacity: 0, y: 16 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: 0.15 + i * 0.08 }}
-                          className="group flex gap-3 rounded-2xl border border-line p-2 hover:border-line2 hover:bg-white/[0.03]"
-                        >
-                          <img src={img(c.cover, 300)} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
-                          <div className="min-w-0 flex-1 py-1">
-                            <div className="flex items-center justify-between">
-                              <div className="truncate text-sm font-medium">{c.title}</div>
-                              <ArrowUpRight size={14} className="text-muted transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent" />
+                  {res.out.builds.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="hud-label">Similar real builds</div>
+                      {res.out.builds.map((m) => {
+                        const b = BUILDS.find((x) => x.id === m.id)!;
+                        return (
+                          <a key={b.id} href={`/explore/${b.id}`} className="group flex gap-3 rounded-2xl border border-line p-2 hover:border-line2">
+                            <img src={img(b.photo, 300)} alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover" />
+                            <div className="min-w-0 flex-1 py-1">
+                              <div className="flex items-center justify-between text-sm">
+                                {b.title}
+                                <ArrowUpRight size={14} className="text-muted group-hover:text-accent" />
+                              </div>
+                              <div className="text-[11px] text-muted">{m.reasons.join(" · ")}</div>
                             </div>
-                            <ul className="mt-1 space-y-0.5 text-[11px] text-muted">
-                              {m.reasons.slice(0, 3).map((r) => (
-                                <li key={r}>✓ {r}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        </motion.a>
-                      );
-                    })}
-                    {res.matches.length === 0 && <div className="text-sm text-muted">案例库中暂无匹配案例。</div>}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button onClick={apply} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-black">应用到发现页筛选</button>
-                    <span className="ml-auto text-[11px] text-muted">推荐有帮助吗？</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-muted">Was this useful?</span>
                     {(["up", "down"] as const).map((k) => (
-                      <button
-                        key={k}
-                        aria-label={k === "up" ? "有帮助" : "有误"}
-                        onClick={() => {
-                          setFb(k);
-                          notify(k === "up" ? "已记录：推荐被采纳" : "已记录：推荐有误，感谢纠错");
-                        }}
-                        className={`rounded-full p-2 hairline ${fb === k ? "bg-white/10 text-accent" : "text-muted"}`}
-                      >
+                      <button key={k} aria-label={k === "up" ? "Useful" : "Wrong"} onClick={() => { setFb(k); notify(k === "up" ? "Thanks — feedback saved" : "Thanks — we'll review this suggestion"); }} className={`rounded-full p-2 hairline ${fb === k ? "bg-white/10 text-accent" : "text-muted"}`}>
                         {k === "up" ? <ThumbsUp size={14} /> : <ThumbsDown size={14} />}
                       </button>
                     ))}
@@ -183,35 +165,14 @@ export function Advisor({ open, onClose }: { open: boolean; onClose: () => void 
                 </div>
               )}
             </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                ask();
-              }}
-              className="border-t border-line p-4"
-            >
+            <form onSubmit={(e) => { e.preventDefault(); ask(); }} className="border-t border-line p-4">
               <div className="flex items-end gap-2 rounded-2xl border border-line2 bg-black/30 p-2 focus-within:border-fuchsia-400/50">
-                <textarea
-                  ref={inputRef}
-                  rows={2}
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      ask();
-                    }
-                  }}
-                  placeholder="例如：想更运动，但日常通勤舒适，预算有限"
-                  className="flex-1 resize-none bg-transparent px-2 py-1 text-sm outline-none placeholder:text-dim"
-                  aria-label="描述你的改装目标"
-                />
-                <button type="submit" disabled={loading} className="rounded-xl bg-fuchsia-500/80 p-2.5 text-white transition hover:bg-fuchsia-500" aria-label="发送">
+                <textarea ref={inputRef} rows={2} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }} placeholder="e.g. sportier but comfortable, under $4,000" className="flex-1 resize-none bg-transparent px-2 py-1 text-sm outline-none placeholder:text-dim" aria-label="Describe your goal" />
+                <button type="submit" disabled={loading} className="rounded-xl bg-fuchsia-500/80 p-2.5 text-white transition hover:bg-fuchsia-500" aria-label="Send">
                   <Send size={14} />
                 </button>
               </div>
-              <p className="mt-2 text-[10px] text-dim">AI 不会臆造 fitment、价格或店铺信息；缺少数据时会明确说明。</p>
+              <p className="mt-2 text-[10px] text-dim">The Advisor only uses catalog parts. Fitment and prices come from the rules engine, never from the AI.</p>
             </form>
           </motion.aside>
         </>

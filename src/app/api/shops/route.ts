@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { SHOPS } from "@/lib/data";
+import { SHOPS } from "@/lib/shops";
 
 // Maps / Places API slot (PRD §5.3). Set GOOGLE_PLACES_API_KEY to use Places Text Search (New).
 export async function GET(req: Request) {

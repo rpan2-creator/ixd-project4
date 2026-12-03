@@ -1,711 +1,670 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Camera, Check, ChevronRight, Columns2, Copy, Image as ImageIcon, Loader2, Pencil, Plus, RotateCcw, Save, Share2, Sparkles, Undo2, X } from "lucide-react";
-import { CASES, STYLES, img, partById, vehicleById } from "@/lib/data";
-import { BuildConfig, buildBudget, checkWheelFit, finishHex, tireParts, usd, wheelParts } from "@/lib/logic";
-import { Build, BuildStatus, BuildVersion, encodeBuild, uid, useActiveVehicle, useStore } from "@/lib/store";
-import { CarRender, CarStage, WheelSVG } from "@/components/CarRender";
-import { Btn, Chip, DemoNote, FitBadge, PageHero, Term, Ticker, useHydrated } from "@/components/ui";
+import { ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
+import { AERO, BRAKES, CALIPERS, CATEGORIES, Category, HEIGHTS, PAINTS, PAINT_FINISHES, PAINT_METHODS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
+import { BuildConfig, FIT_COLOR, STOCK, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
+import { useSpec, useStore } from "@/lib/store";
+import type { SceneHandle } from "@/components/three/CarScene";
+import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
+import { RimIcon } from "@/components/RimIcon";
+import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
 
-const BODY = ["#0d0d0f", "#e9eaec", "#bfc3c8", "#7d8085", "#a3141b", "#1c4ea8", "#1f4a3c", "#d6d3cc", "#c46a1a"];
-const CALIPER = ["#d8261c", "#f2c230", "#111111", "#c9ccd1", "#2f6fdc"];
-const STATUSES: BuildStatus[] = ["想法", "比较中", "已购买", "已安装"];
+const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
-const DEFAULT_CFG: BuildConfig = { wheelPartId: "bbs-cir", wheelSku: "CIR-2085-112-35", finish: "Platinum Silver", tirePartId: "michelin-ps4s", tireSku: "PS4S-2553519", drop: 0.2, bodyHex: "#0d0d0f", caliperHex: "#d8261c" };
+const CAT_ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", brakes: "◍", tint: "▤" };
 
 export function Studio() {
   const h = useHydrated();
   const sp = useSearchParams();
   const router = useRouter();
-  const builds = useStore((s) => s.builds);
-  const upsert = useStore((s) => s.upsertBuild);
-  const myV = useActiveVehicle();
-  const buildId = sp.get("build");
-  const build = builds.find((b) => b.id === buildId);
+  const config = useStore((s) => s.config);
+  const set = useStore((s) => s.set);
+  const load = useStore((s) => s.load);
+  const undo = useStore((s) => s.undo);
+  const redo = useStore((s) => s.redo);
+  const reset = useStore((s) => s.reset);
+  const past = useStore((s) => s.past.length);
+  const future = useStore((s) => s.future.length);
+  const car = useStore((s) => s.car);
+  const saved = useStore((s) => s.saved);
+  const save = useStore((s) => s.save);
+  const notify = useStore((s) => s.notify);
+  const coachDone = useStore((s) => s.coachDone);
+  const setCoachDone = useStore((s) => s.setCoachDone);
+  const spec = useSpec();
+  const [cat, setCat] = useState<Category>((sp.get("cat") as Category) ?? "wheels");
+  const [panel, setPanel] = useState(true);
+  const [mode, setMode] = useState<SceneMode>("studio");
+  const [cam, setCam] = useState<CamPreset>("hero");
+  const [compare, setCompare] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const scene = useRef<SceneHandle>(null);
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const on = () => setWide(window.innerWidth >= 900);
+    on();
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
 
-  if (!h) return <div className="h-screen" />;
-  if (!build)
-    return (
-      <StartScreen
-        builds={builds}
-        onCreate={(b) => {
-          upsert(b);
-          router.replace(`/studio?build=${b.id}`);
-        }}
-        myVehicleId={myV?.id}
-      />
-    );
-  return <Workspace build={build} initialTab={sp.get("tab") === "photo" ? "photo" : "render"} />;
-}
-
-/* ───────── Step 5: create plan ───────── */
-function StartScreen({ builds, onCreate, myVehicleId }: { builds: Build[]; onCreate: (b: Build) => void; myVehicleId?: string }) {
-  const [goal, setGoal] = useState("");
-  const [style, setStyle] = useState("OEM+");
-  const [budget, setBudget] = useState(4000);
-  const [usage, setUsage] = useState("日常通勤");
-  const myV = useActiveVehicle();
-  const create = () => {
-    const vid = uid();
-    let cfg = { ...DEFAULT_CFG };
-    const cat = vehicleById(myV?.vehicleId ?? "");
-    if (cat) {
-      // pick first wheel SKU that matches the user's bolt pattern
-      for (const p of wheelParts()) {
-        const v = p.wheelVariants!.find((x) => x.bolt === cat.bolt && checkWheelFit(x, cat, myV?.trim).status !== "nofit");
-        if (v) {
-          cfg = { ...cfg, wheelPartId: p.id, wheelSku: v.sku, finish: p.finishes![0].name };
-          break;
-        }
-      }
+  // shared links: /studio?c=<encoded>
+  useEffect(() => {
+    const c = decodeConfig(sp.get("c"));
+    if (c) {
+      load(c);
+      router.replace("/studio");
     }
-    onCreate({ id: uid(), name: goal ? goal.slice(0, 18) : `${style} 方案`, myVehicleId, goal, style, budget, usage, versions: [{ id: vid, name: "版本 A", config: cfg, createdAt: Date.now() }], activeVersion: vid, status: "想法", updatedAt: Date.now() });
+  }, [sp, load, router]);
+
+  const lines = useMemo(() => lineItems(config, spec, car?.trim), [config, spec, car?.trim]);
+  const t = totals(lines);
+  const f = fitSummary(lines);
+
+  const goto = (p: CamPreset) => {
+    setCam(p);
+    scene.current?.goto(p);
   };
+  const pickCat = (c: Category) => {
+    setCat(c);
+    setPanel(true);
+    const camFor: Partial<Record<Category, CamPreset>> = { wheels: "wheel", tires: "wheel", brakes: "wheel", aero: "rear", paint: "hero", height: "side", tint: "front" };
+    if (camFor[c]) goto(camFor[c]!);
+  };
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input,textarea,select")) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [undo, redo]);
+
+  if (!h) return <div className="h-[100svh] bg-[#060608]" />;
+
   return (
-    <>
-      <PageHero kicker="P4 · Build Studio · Step 5" title="START A BUILD" desc="选择目标、风格、预算和日常使用需求；也可以从案例一键复制方向，再更换或增删零件。" />
-      <div className="mx-auto grid max-w-[1400px] gap-8 px-5 md:px-10 lg:grid-cols-[1.1fr_1fr]">
-        <div className="glass space-y-6 rounded-3xl p-6 md:p-8">
-          <label className="block">
-            <span className="hud-label">改装目标</span>
-            <textarea value={goal} onChange={(e) => setGoal(e.target.value)} rows={2} placeholder="想更运动一点，但日常通勤要舒服" className="mt-2 w-full rounded-xl border border-line bg-black/30 p-3 text-sm outline-none focus:border-accent" />
-          </label>
-          <div>
-            <span className="hud-label">目标风格</span>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {STYLES.map((s) => (
-                <button key={s.id} onClick={() => setStyle(s.id)} className={`relative overflow-hidden rounded-xl border p-3 text-left transition ${style === s.id ? "border-accent" : "border-line hover:border-line2"}`}>
-                  <img src={img(s.img, 400)} alt="" className={`absolute inset-0 h-full w-full object-cover transition ${style === s.id ? "opacity-40" : "opacity-15"}`} />
-                  <span className="relative block font-display text-xs">{s.label}</span>
-                  <span className="relative block text-[10px] text-muted">{s.desc}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <div className="flex justify-between">
-              <span className="hud-label">预算上限</span>
-              <span className="font-mono text-sm text-accent">
-                <Ticker value={budget} format={usd} />
+    <div className="relative h-[100svh] overflow-hidden bg-[#060608]">
+      {/* 3D viewport */}
+      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} />
+
+      {/* top-left: car + reference notice */}
+      <div className="pointer-events-none absolute left-4 top-20 z-10 max-w-sm md:left-6">
+        <div className="pointer-events-auto">
+          {car ? (
+            <Link href="/garage" className="group flex items-center gap-2" data-cursor="hover">
+              <span className={`h-2 w-2 rounded-full ${spec ? "bg-ok" : "bg-warn"}`} />
+              <span className="font-display text-lg leading-tight md:text-2xl">
+                {car.year} {car.make} <span className="text-accent">{car.model}</span>
               </span>
-            </div>
-            <input type="range" min={1500} max={10000} step={250} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="mt-3 w-full" aria-label="预算上限" />
-          </div>
-          <div>
-            <span className="hud-label">日常使用</span>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {["日常通勤", "周末山路", "赛道日 + 日常", "展示 / 车聚"].map((u) => (
-                <button key={u} onClick={() => setUsage(u)} className={`rounded-full border px-3 py-1.5 text-xs ${usage === u ? "border-accent bg-accent/10" : "border-line text-muted"}`}>
-                  {u}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted">{myV ? `车辆：${myV.year} ${myV.make} ${myV.model}` : "未添加车辆 —— 适配状态将显示「暂无数据」"}</span>
-            <Btn onClick={create}>
-              <Plus size={14} /> 创建方案
-            </Btn>
-          </div>
-        </div>
-        <div className="space-y-4">
-          <div className="hud-label">或：从案例复制方向</div>
-          {CASES.filter((c) => !myV || c.vehicleId === myV.vehicleId).concat(myV ? [] : []).slice(0, 4).map((c) => (
-            <Link key={c.id} href={`/cases/${c.id}`} className="group flex items-center gap-4 rounded-2xl border border-line p-2 hover:border-line2" data-cursor="hover">
-              <img src={img(c.cover, 300)} alt="" className="h-16 w-24 rounded-xl object-cover" />
-              <div className="flex-1">
-                <div className="text-sm">{c.title}</div>
-                <div className="text-xs text-muted">{c.styles.join(" · ")}</div>
-              </div>
-              <ChevronRight size={16} className="text-muted group-hover:text-accent" />
             </Link>
-          ))}
-          {builds.length > 0 && (
-            <>
-              <div className="hud-label pt-4">继续已有方案</div>
-              {builds.slice(0, 4).map((b) => (
-                <Link key={b.id} href={`/studio?build=${b.id}`} className="flex items-center justify-between rounded-2xl border border-line p-4 text-sm hover:border-line2">
-                  {b.name} <Chip>{b.status}</Chip>
-                </Link>
-              ))}
-            </>
+          ) : (
+            <Link href="/garage" className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm" data-cursor="hover">
+              <Car size={14} className="text-warn" /> Add your car to check fitment <ArrowRight size={13} />
+            </Link>
           )}
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-white/50">
+            <Info size={11} /> Reference 3D body{car ? ` — fitment uses your ${car.model}'s specs` : ""}
+          </div>
         </div>
       </div>
-    </>
+
+      {/* top-right: view controls */}
+      <div className="absolute right-4 top-20 z-10 flex flex-col items-end gap-2 md:right-6">
+        <div className="glass flex rounded-full p-1">
+          {(["hero", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
+            <button key={p} onClick={() => goto(p)} className="relative rounded-full px-2.5 py-1.5 text-[11px]" data-cursor="hover">
+              {cam === p && <motion.span layoutId="cam" className="absolute inset-0 rounded-full bg-white" />}
+              <span className={`relative ${cam === p ? "text-black" : "text-muted"}`}>{CAMS[p].label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <div className="glass flex rounded-full p-1">
+            {([
+              ["studio", Warehouse, "Studio"],
+              ["showroom", Sun, "Showroom"],
+              ["night", Moon, "Night"],
+            ] as const).map(([m, Icon, l]) => (
+              <button key={m} onClick={() => setMode(m)} title={l} aria-label={l} className={`rounded-full p-2 transition ${mode === m ? "bg-white text-black" : "text-muted hover:text-ink"}`}>
+                <Icon size={14} />
+              </button>
+            ))}
+          </div>
+          <div className="glass flex rounded-full p-1">
+            <IconBtn label="Undo (⌘Z)" onClick={undo} disabled={!past}>
+              <Undo2 size={14} />
+            </IconBtn>
+            <IconBtn label="Redo (⇧⌘Z)" onClick={redo} disabled={!future}>
+              <Redo2 size={14} />
+            </IconBtn>
+            <IconBtn label="Reset to factory" onClick={() => { reset(); notify("Reset to factory"); }}>
+              <RotateCcw size={14} />
+            </IconBtn>
+            <IconBtn label="Save image" onClick={() => { const c = document.querySelector("canvas"); if (!c) return; const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "offset-build.png"; a.click(); }}>
+              <Camera size={14} />
+            </IconBtn>
+          </div>
+        </div>
+      </div>
+
+      {/* left: category rail */}
+      <nav aria-label="Part categories" className="absolute bottom-28 left-4 top-40 z-20 flex flex-col justify-center gap-1 md:left-6">
+        {CATEGORIES.map((c) => {
+          const on = cat === c.id && panel;
+          const count = lines.filter((l) => l.cat === c.id).length;
+          return (
+            <button key={c.id} onClick={() => (on ? setPanel(false) : pickCat(c.id))} className={`group relative flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${on ? "bg-white text-black" : "glass text-ink hover:bg-white/10"}`} data-cursor="hover" aria-pressed={on}>
+              <span className="w-4 text-center text-sm">{CAT_ICON[c.id]}</span>
+              <span className="hidden text-xs font-medium lg:block">{c.label}</span>
+              {count > 0 && <span className={`ml-auto h-1.5 w-1.5 rounded-full ${on ? "bg-accent" : "bg-accent"}`} />}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* option panel */}
+      <AnimatePresence>
+        {panel && (
+          <motion.aside
+            key={cat}
+            initial={{ opacity: 0, x: -30, filter: "blur(6px)" }}
+            animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, x: -20 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            className="glass absolute bottom-28 left-[76px] top-40 z-20 flex w-[min(380px,calc(100vw-96px))] flex-col overflow-hidden rounded-3xl lg:left-[196px]"
+          >
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <div>
+                <div className="font-display text-base">{CATEGORIES.find((c) => c.id === cat)!.label}</div>
+                <div className="text-[11px] text-muted">{CATEGORIES.find((c) => c.id === cat)!.hint}</div>
+              </div>
+              <button onClick={() => setPanel(false)} className="rounded-full p-1.5 text-muted hover:text-ink" aria-label="Close panel">
+                <ChevronLeft size={16} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <Panel cat={cat} config={config} set={set} />
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* bottom build bar */}
+      <div className="absolute inset-x-3 bottom-3 z-30 md:inset-x-6 md:bottom-5">
+        <div className="glass mx-auto flex max-w-5xl flex-wrap items-center gap-3 rounded-[28px] p-2 pl-5 md:flex-nowrap">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <span className="h-2 w-2 rounded-full" style={{ background: lines.length ? FIT_COLOR[f.worst] : "var(--none)" }} />
+              {lines.length ? `${f.counts.fits} fit · ${f.counts.confirm} to confirm${f.counts.nofit ? ` · ${f.counts.nofit} don't fit` : ""}${f.counts.nodata ? ` · ${f.counts.nodata} no data` : ""}` : "Factory configuration — pick a category to start"}
+            </div>
+            <div className="no-scrollbar mt-1 flex gap-1.5 overflow-x-auto">
+              {lines.filter((l) => l.partId || ["aero", "paint", "height", "brakes", "tint"].includes(l.cat)).map((l) => (
+                <button key={l.name} onClick={() => pickCat(l.cat)} className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] hairline hover:bg-white/10">
+                  {l.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="font-mono text-base md:text-lg">
+              <Ticker value={t.low} format={usd} />
+              <span className="text-muted">–</span>
+              <Ticker value={t.high} format={usd} />
+            </div>
+            <div className="text-[10px] text-muted">est. parts + install, {lines.length} items</div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <IconBtn label="Compare with a saved build" onClick={() => setCompare(true)} disabled={!saved.length} boxed>
+              <Columns2 size={15} />
+            </IconBtn>
+            <IconBtn label="Save build" onClick={() => setSaveOpen(true)} boxed>
+              <Save size={15} />
+            </IconBtn>
+            <IconBtn
+              label="Copy share link"
+              boxed
+              onClick={async () => {
+                await navigator.clipboard.writeText(`${location.origin}/share?c=${encodeConfig(config)}${car ? `&car=${encodeURIComponent(`${car.year}|${car.make}|${car.model}|${car.trim}`)}` : ""}`);
+                notify("Share link copied");
+              }}
+            >
+              <Share2 size={15} />
+            </IconBtn>
+            <button onClick={() => router.push("/review")} disabled={!lines.length} className="group flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-black disabled:opacity-40" data-cursor="hover">
+              Review & buy <ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <AnimatePresence>{!coachDone && <Coach onDone={setCoachDone} />}</AnimatePresence>
+      <AnimatePresence>{saveOpen && <SaveDialog onClose={() => setSaveOpen(false)} onSave={(n) => { save(n); notify("Build saved to My builds"); setSaveOpen(false); }} />}</AnimatePresence>
+      <AnimatePresence>{compare && <Compare current={config} onClose={() => setCompare(false)} onLoad={(c) => { load(c); setCompare(false); }} />}</AnimatePresence>
+    </div>
   );
 }
 
-/* ───────── Steps 6–8: preview, compare, fitment, budget ───────── */
-function Workspace({ build, initialTab }: { build: Build; initialTab: "render" | "photo" }) {
-  const upsert = useStore((s) => s.upsertBuild);
-  const notify = useStore((s) => s.notify);
-  const vehicles = useStore((s) => s.vehicles);
-  const myV = vehicles.find((v) => v.id === build.myVehicleId) ?? vehicles[0];
-  const cat = vehicleById(myV?.vehicleId ?? "");
-  const version = build.versions.find((v) => v.id === build.activeVersion) ?? build.versions[0];
-  const [cfg, setCfg] = useState<BuildConfig>(version.config);
-  const [tab, setTab] = useState<"render" | "photo" | "case">(initialTab);
-  const [spin, setSpin] = useState("0");
-  const [compare, setCompare] = useState(false);
-  const [editingName, setEditingName] = useState(false);
-  const fromCase = CASES.find((c) => c.id === build.fromCaseId);
-
-  useEffect(() => setCfg(version.config), [version.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const wheel = partById(cfg.wheelPartId)!;
-  const wv = wheel.wheelVariants!.find((v) => v.sku === cfg.wheelSku) ?? wheel.wheelVariants![0];
-  const fit = checkWheelFit(wv, cat, myV?.trim);
-  const budget = buildBudget(cfg, cat);
-  const dirty = JSON.stringify(cfg) !== JSON.stringify(version.config);
-
-  const patch = (p: Partial<BuildConfig>) => setCfg((c) => ({ ...c, ...p }));
-  const save = (asNew = false) => {
-    const now = Date.now();
-    let versions: BuildVersion[];
-    let active = build.activeVersion;
-    if (asNew) {
-      const id = uid();
-      versions = [...build.versions, { id, name: `版本 ${String.fromCharCode(65 + build.versions.length)}`, config: cfg, createdAt: now }];
-      active = id;
-    } else versions = build.versions.map((v) => (v.id === version.id ? { ...v, config: cfg } : v));
-    upsert({ ...build, versions, activeVersion: active, updatedAt: now, status: versions.length > 1 && build.status === "想法" ? "比较中" : build.status });
-    notify(asNew ? "已保存为新版本" : "方案已保存");
-  };
-
+function IconBtn({ children, label, onClick, disabled, boxed }: { children: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; boxed?: boolean }) {
   return (
-    <div className="pt-24">
-      {/* header */}
-      <div className="mx-auto max-w-[1500px] px-5 md:px-8">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <Link href="/builds" className="hud-label hover:text-ink">
-            My Builds
-          </Link>
-          <ChevronRight size={12} className="text-dim" />
-          {editingName ? (
-            <input autoFocus defaultValue={build.name} onBlur={(e) => { upsert({ ...build, name: e.target.value || build.name }); setEditingName(false); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} className="rounded bg-white/5 px-2 font-display text-lg outline-none" />
-          ) : (
-            <button onClick={() => setEditingName(true)} className="group flex items-center gap-2 font-display text-lg">
-              {build.name} <Pencil size={12} className="text-muted opacity-0 group-hover:opacity-100" />
-            </button>
-          )}
-          <select value={build.status} onChange={(e) => upsert({ ...build, status: e.target.value as BuildStatus })} className="rounded-full border border-line bg-black/30 px-3 py-1 text-xs" aria-label="方案状态">
-            {STATUSES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {myV ? (
-              <Chip tone={cat ? "ok" : "warn"}>
-                {myV.year} {myV.make} {myV.model} {myV.trim}
-              </Chip>
-            ) : (
-              <Link href="/garage">
-                <Chip tone="warn">添加车辆以检查适配 →</Chip>
-              </Link>
-            )}
-            <ShareButton build={build} />
-          </div>
+    <motion.button whileTap={{ scale: 0.88 }} onClick={onClick} disabled={disabled} title={label} aria-label={label} className={`group relative rounded-full p-2 text-muted transition hover:text-ink disabled:opacity-30 ${boxed ? "h-11 w-11 bg-white/5 hairline" : ""} flex items-center justify-center`}>
+      {children}
+    </motion.button>
+  );
+}
+
+/* ───────── option panels ───────── */
+function Panel({ cat, config, set }: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+  const spec = useSpec();
+  const car = useStore((s) => s.car);
+  if (cat === "wheels") {
+    const sel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
+    return (
+      <div className="space-y-5">
+        <button onClick={() => set((c) => ({ ...c, wheel: null }))} className={`flex w-full items-center justify-between rounded-2xl border p-3 text-left text-sm transition ${!config.wheel ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+          Factory wheels {!config.wheel && <Check size={14} className="text-accent" />}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          {WHEELS.map((w, i) => {
+            const dia = spec ? w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a)) : w.sizes[0];
+            const fit = wheelFit(w, dia, spec, car?.trim);
+            const on = config.wheel?.id === w.id;
+            return (
+              <motion.button
+                key={w.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                whileHover={{ y: -3 }}
+                onClick={() => set((c) => ({ ...c, wheel: { id: w.id, dia: c.wheel?.id === w.id ? c.wheel.dia : dia, finish: c.wheel?.id === w.id ? c.wheel.finish : w.finishes[0].id }, tire: c.tire ?? "michelin-psas4" }))}
+                className={`group relative flex flex-col items-center rounded-2xl border p-3 text-center transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}
+                aria-pressed={on}
+              >
+                <div className="transition-transform duration-700 group-hover:rotate-[72deg]">
+                  <RimIcon design={w.design} color={w.finishes[0].hex === "#0e0e10" || w.finishes[0].hex === "#141416" ? "#55575d" : w.finishes[0].hex} size={64} />
+                </div>
+                <div className="mt-2 text-[11px] text-muted">{w.brand}</div>
+                <div className="text-xs font-medium leading-tight">{w.model}</div>
+                <div className="mt-1 font-mono text-[10px] text-accent2">from {usd(Math.min(...Object.values(w.priceByDia)) * 4)}/set</div>
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full" title={fit.reason} style={{ background: FIT_COLOR[fit.status] }} />
+              </motion.button>
+            );
+          })}
         </div>
-        <div className="mb-4 flex flex-wrap gap-2 text-xs text-muted">
-          <span>目标：{build.goal || "—"}</span>·<span>风格：{build.style}</span>·<span>预算 ≤ {usd(build.budget)}</span>·<span>{build.usage}</span>
-          {fromCase && (
-            <>
-              ·
-              <Link href={`/cases/${fromCase.id}`} className="text-accent">
-                来自案例 {fromCase.title}
+        {sel && config.wheel && (
+          <motion.div key={sel.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4 rounded-2xl border border-line p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-sm font-medium">
+                  {sel.brand} {sel.model}
+                </div>
+                <div className="text-[11px] text-muted">
+                  {sel.construction} · {sel.blurb}
+                </div>
+              </div>
+              <Link href={`/parts/${sel.id}`} className="text-[11px] text-accent">
+                Details
               </Link>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="mx-auto grid max-w-[1500px] gap-5 px-5 md:px-8 xl:grid-cols-[1fr_360px]">
-        <div className="space-y-5">
-          {/* stage */}
-          <div className="relative">
-            <div className="absolute left-4 top-4 z-10 flex gap-1 rounded-full bg-black/50 p-1 backdrop-blur">
-              {([
-                ["render", "概念渲染", Sparkles],
-                ["photo", "我的照片", Camera],
-                ["case", "案例对照", Columns2],
-              ] as const).map(([k, l, Icon]) => (
-                <button key={k} onClick={() => setTab(k)} disabled={k === "case" && !fromCase} className="relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs disabled:opacity-30">
-                  {tab === k && <motion.span layoutId="stage-tab" className="absolute inset-0 rounded-full bg-white" />}
-                  <span className={`relative flex items-center gap-1.5 ${tab === k ? "text-black" : "text-muted"}`}>
-                    <Icon size={12} /> {l}
-                  </span>
-                </button>
-              ))}
             </div>
-            <AnimatePresence mode="wait">
-              {tab === "render" && (
-                <motion.div key="r" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <CarStage>
-                    <div className="px-2 pb-6 pt-16 md:px-10">
-                      <CarRender bodyHex={cfg.bodyHex} design={wheel.design} finish={finishHex(wheel, cfg.finish)} dia={wv.dia} drop={cfg.drop} caliper={cfg.caliperHex} spinKey={spin} className="w-full" />
-                    </div>
-                    <div className="absolute right-4 top-4 flex items-center gap-2">
-                      <Chip tone="ai">概念效果 · 不代表实际尺寸 / 安装结果</Chip>
-                    </div>
-                    <div className="absolute bottom-4 left-4 font-mono text-[10px] text-muted">
-                      {wheel.brand} {wheel.model} · {wv.dia}x{wv.width} ET{wv.offset} · {cfg.finish}
-                    </div>
-                  </CarStage>
-                </motion.div>
-              )}
-              {tab === "photo" && (
-                <motion.div key="p" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <PhotoPreview photo={myV?.photo} prompt={`${build.style} style, ${wheel.brand} ${wheel.model} wheels in ${cfg.finish}, ${wv.dia} inch`} finish={finishHex(wheel, cfg.finish)} />
-                </motion.div>
-              )}
-              {tab === "case" && fromCase && (
-                <motion.div key="c" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid gap-3 md:grid-cols-2">
-                  <div className="relative overflow-hidden rounded-3xl border border-line">
-                    <img src={img(fromCase.cover, 1200)} alt="案例图（示意）" className="aspect-[4/3] h-full w-full object-cover" />
-                    <span className="absolute left-3 top-14 rounded-full bg-black/60 px-2 py-0.5 text-[10px]">案例图 · {fromCase.title}</span>
-                  </div>
-                  <CarStage caption="我的方案 · 概念渲染">
-                    <div className="flex aspect-[4/3] items-center px-4">
-                      <CarRender bodyHex={cfg.bodyHex} design={wheel.design} finish={finishHex(wheel, cfg.finish)} dia={wv.dia} drop={cfg.drop} caliper={cfg.caliperHex} className="w-full" />
-                    </div>
-                  </CarStage>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* version bar */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="hud-label mr-1">版本</span>
-            {build.versions.map((v) => (
-              <button key={v.id} onClick={() => upsert({ ...build, activeVersion: v.id })} className={`relative rounded-full border px-3 py-1.5 text-xs transition ${v.id === version.id ? "border-accent text-ink" : "border-line text-muted hover:text-ink"}`}>
-                {v.name}
-                {v.id === version.id && dirty && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent" />}
-              </button>
-            ))}
-            <div className="ml-auto flex flex-wrap gap-2">
-              <Btn variant="ghost" onClick={() => setCfg(version.config)} disabled={!dirty}>
-                <Undo2 size={13} /> 撤销
-              </Btn>
-              <Btn variant="ghost" onClick={() => save(true)}>
-                <Copy size={13} /> 存为新版本
-              </Btn>
-              <Btn onClick={() => save(false)} disabled={!dirty}>
-                <Save size={13} /> 保存
-              </Btn>
-              <Btn variant="line" onClick={() => setCompare(true)} disabled={build.versions.length < 2}>
-                <Columns2 size={13} /> 比较版本
-              </Btn>
-            </div>
-          </div>
-
-          {/* configurator cards (ref: Colors / Wheels / Lights row) */}
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Panel title="Wheels · 轮毂款式" className="lg:col-span-2">
-              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-                {wheelParts().map((p) => {
-                  const on = p.id === cfg.wheelPartId;
-                  const vv = (cat && p.wheelVariants!.find((x) => x.bolt === cat.bolt)) || p.wheelVariants![0];
+            <div>
+              <div className="hud-label mb-2">
+                <Term k="diameter">Diameter</Term>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {sel.sizes.map((d) => {
+                  const fr = wheelFit(sel, d, spec, car?.trim);
+                  const on = config.wheel!.dia === d;
                   return (
-                    <motion.button
-                      key={p.id}
-                      whileHover={{ y: -4 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => {
-                        patch({ wheelPartId: p.id, wheelSku: vv.sku, finish: p.finishes![0].name });
-                        setSpin(p.id + Date.now());
-                      }}
-                      className={`group flex w-[120px] shrink-0 flex-col items-center rounded-2xl border p-2 transition ${on ? "border-accent bg-accent/5" : "border-line hover:border-line2"}`}
-                      aria-pressed={on}
-                    >
-                      <div className="transition-transform duration-700 group-hover:rotate-[60deg]">
-                        <WheelSVG standalone design={p.design!} finish={p.finishes![0].hex} dia={vv.dia} size={84} />
-                      </div>
-                      <div className="mt-1 w-full truncate text-center text-[11px]">{p.brand}</div>
-                      <div className="w-full truncate text-center text-[10px] text-muted">{p.model}</div>
-                      <div className="font-mono text-[10px] text-accent2">from {usd(Math.min(...p.wheelVariants!.map((x) => x.price)))}</div>
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </Panel>
-            <Panel title="Finish · 颜色">
-              <div className="flex flex-wrap gap-3">
-                {wheel.finishes!.map((f) => (
-                  <button key={f.name} onClick={() => patch({ finish: f.name })} className="group flex flex-col items-center gap-1" aria-pressed={cfg.finish === f.name} title={f.name}>
-                    <motion.span animate={{ scale: cfg.finish === f.name ? 1.15 : 1 }} className={`block h-10 w-10 rounded-full border-2 ${cfg.finish === f.name ? "border-accent" : "border-transparent"}`} style={{ background: `radial-gradient(circle at 30% 30%, #fff8, ${f.hex} 55%)` }} />
-                    <span className="max-w-[72px] truncate text-[10px] text-muted">{f.name}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="hud-label mb-2 mt-4">车身 Body（仅预览）</div>
-              <div className="flex flex-wrap gap-2">
-                {BODY.map((c) => (
-                  <button key={c} onClick={() => patch({ bodyHex: c })} className={`h-6 w-6 rounded-full border-2 transition hover:scale-110 ${cfg.bodyHex === c ? "border-accent" : "border-line"}`} style={{ background: c }} aria-label={`车身颜色 ${c}`} />
-                ))}
-              </div>
-              <div className="hud-label mb-2 mt-4">卡钳 Caliper（仅预览）</div>
-              <div className="flex gap-2">
-                {CALIPER.map((c) => (
-                  <button key={c} onClick={() => patch({ caliperHex: c })} className={`h-6 w-6 rounded-md border-2 transition hover:scale-110 ${cfg.caliperHex === c ? "border-accent" : "border-line"}`} style={{ background: c }} aria-label={`卡钳颜色 ${c}`} />
-                ))}
-              </div>
-            </Panel>
-            <Panel title="Size · 规格 SKU" className="lg:col-span-2">
-              <div className="grid gap-2 sm:grid-cols-2">
-                {wheel.wheelVariants!.map((v) => {
-                  const f = checkWheelFit(v, cat, myV?.trim);
-                  const on = v.sku === cfg.wheelSku;
-                  return (
-                    <button key={v.sku} onClick={() => { patch({ wheelSku: v.sku }); setSpin(v.sku + Date.now()); }} className={`flex items-center justify-between rounded-xl border p-3 text-left transition ${on ? "border-accent bg-accent/5" : "border-line hover:border-line2"}`}>
-                      <div>
-                        <div className="font-mono text-sm">
-                          {v.dia}x{v.width} ET{v.offset}
-                        </div>
-                        <div className="font-mono text-[10px] text-muted">
-                          {v.bolt} · CB {v.cb} · {v.weightLb}lb · {usd(v.price)}/只
-                        </div>
-                      </div>
-                      <FitBadge status={f.status} size="sm" />
+                    <button key={d} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, dia: d } }))} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs transition ${on ? "border-accent bg-accent text-black" : "border-line hover:border-line2"}`}>
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#000" : FIT_COLOR[fr.status] }} />
+                      {d}&quot;
                     </button>
                   );
                 })}
               </div>
-              <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-muted">
-                <Term k="diameter">直径</Term>
-                <Term k="width">宽度</Term>
-                <Term k="offset">偏距 ET</Term>
-                <Term k="bolt">孔距</Term>
-              </div>
-            </Panel>
-            <Panel title="Tires · 轮胎 & 高度">
-              <select
-                value={`${cfg.tirePartId}|${cfg.tireSku}`}
-                onChange={(e) => {
-                  const [p, s] = e.target.value.split("|");
-                  patch({ tirePartId: p, tireSku: s });
-                }}
-                className="w-full rounded-xl border border-line bg-black/30 px-3 py-2 text-xs"
-                aria-label="选择轮胎"
-              >
-                {tireParts().map((p) => (
-                  <optgroup key={p.id} label={`${p.brand} ${p.model}`}>
-                    {p.tireVariants!.map((t) => (
-                      <option key={t.sku} value={`${p.id}|${t.sku}`}>
-                        {t.size} · {usd(t.price)} {t.dia !== wv.dia ? "（直径不匹配）" : ""}
-                      </option>
-                    ))}
-                  </optgroup>
+            </div>
+            <div>
+              <div className="hud-label mb-2">Finish</div>
+              <div className="flex flex-wrap gap-3">
+                {sel.finishes.map((fi) => (
+                  <button key={fi.id} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, finish: fi.id } }))} className="flex flex-col items-center gap-1" aria-pressed={config.wheel!.finish === fi.id}>
+                    <motion.span animate={{ scale: config.wheel!.finish === fi.id ? 1.12 : 1 }} className={`block h-9 w-9 rounded-full border-2 ${config.wheel!.finish === fi.id ? "border-accent" : "border-transparent"}`} style={{ background: `radial-gradient(circle at 30% 30%, #fff8, ${fi.hex} 55%)`, boxShadow: fi.lip ? `inset 0 0 0 3px ${fi.lip}` : undefined }} />
+                    <span className="max-w-[70px] truncate text-[10px] text-muted">{fi.name}</span>
+                  </button>
                 ))}
-              </select>
-              {(() => {
-                const tv = partById(cfg.tirePartId ?? "")?.tireVariants?.find((t) => t.sku === cfg.tireSku);
-                return tv && tv.dia !== wv.dia ? <div className="mt-2 text-[11px] text-bad">⚠ 轮胎 {tv.dia}" 与轮毂 {wv.dia}" 不匹配</div> : null;
-              })()}
-              <div className="mt-4 flex justify-between">
-                <span className="hud-label">车身高度（视觉）</span>
-                <span className="font-mono text-[10px] text-muted">{cfg.drop < 0.1 ? "原厂" : cfg.drop < 0.5 ? "微降" : "低趴"}</span>
               </div>
-              <input type="range" min={0} max={1} step={0.05} value={cfg.drop} onChange={(e) => patch({ drop: Number(e.target.value) })} className="mt-2 w-full" aria-label="车身高度" />
-              <p className="mt-2 text-[10px] text-muted">降低车身会影响偏距与间隙判断，需要专业确认。</p>
-            </Panel>
+            </div>
+            <FitDetail />
+          </motion.div>
+        )}
+      </div>
+    );
+  }
+  if (cat === "tires") {
+    const dia = config.wheel?.dia ?? spec?.oe.dia ?? 18;
+    const w = config.wheel ? WHEELS.find((x) => x.id === config.wheel!.id) : undefined;
+    const fit = w ? wheelFit(w, dia, spec, car?.trim) : undefined;
+    const rec = recommendTire(spec, dia, fit?.variant?.width ?? spec?.oe.width ?? 8.5);
+    return (
+      <div className="space-y-3">
+        <div className="rounded-2xl border border-line p-3 text-xs">
+          <div className="hud-label mb-1">
+            <Term k="tiresize">Recommended size</Term>
+          </div>
+          <div className="font-mono text-lg">{config.wheel ? rec.size : spec?.oe.tire ?? "—"}</div>
+          <div className="text-muted">{config.wheel ? `${rec.diffPct >= 0 ? "+" : ""}${rec.diffPct}% overall diameter vs factory (keep within ±3%)` : "Factory size"}</div>
+        </div>
+        {TIRES.map((tr) => {
+          const on = config.tire === tr.id;
+          return (
+            <button key={tr.id} onClick={() => set((c) => ({ ...c, tire: on ? null : tr.id }))} className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3 text-left transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+              <div>
+                <div className="text-sm">
+                  {tr.brand} {tr.model}
+                </div>
+                <div className="text-[11px] text-muted">
+                  {tr.type} · UTQG {tr.treadwear} · {tr.blurb}
+                </div>
+              </div>
+              <div className="shrink-0 text-right font-mono text-xs">
+                {usd((tr.base + tr.pricePerInch * dia) * 4)}
+                <div className="text-[10px] text-muted">set of 4</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  if (cat === "aero") {
+    const toggles: { k: "lip" | "skirts" | "diffuser"; id: string }[] = [
+      { k: "lip", id: "lip" },
+      { k: "skirts", id: "skirts" },
+      { k: "diffuser", id: "diffuser" },
+    ];
+    return (
+      <div className="space-y-4">
+        <div className="space-y-2">
+          {toggles.map(({ k, id }) => {
+            const o = AERO.find((x) => x.id === id)!;
+            const on = config.aero[k];
+            return <Toggle key={k} on={on} title={o.name} sub={`${usd(o.price[0])}–${usd(o.price[1])} · ${o.note}`} onClick={() => set((c) => ({ ...c, aero: { ...c.aero, [k]: !on } }))} />;
+          })}
+        </div>
+        <div>
+          <div className="hud-label mb-2">Rear</div>
+          <Seg value={config.aero.wing} options={[{ v: "none", l: "None" }, { v: "ducktail", l: "Ducktail" }, { v: "gtwing", l: "GT wing" }]} onChange={(v) => set((c) => ({ ...c, aero: { ...c.aero, wing: v as BuildConfig["aero"]["wing"] } }))} />
+        </div>
+        <div>
+          <div className="hud-label mb-2">Trim pieces</div>
+          <Seg value={config.aero.trim} options={[{ v: "stock", l: "Factory" }, { v: "carbon", l: "Carbon" }, { v: "black", l: "Gloss black" }]} onChange={(v) => set((c) => ({ ...c, aero: { ...c.aero, trim: v as BuildConfig["aero"]["trim"] } }))} />
+        </div>
+        <Note>Aero parts are made per platform. We flag every piece as &ldquo;confirm&rdquo; until a part number for your exact car is attached.</Note>
+      </div>
+    );
+  }
+  if (cat === "paint") {
+    return (
+      <div className="space-y-5">
+        <div className="grid grid-cols-4 gap-3">
+          {PAINTS.map((p) => {
+            const on = config.paint.color === p.id;
+            return (
+              <button key={p.id} onClick={() => set((c) => ({ ...c, paint: { ...c.paint, color: p.id } }))} className="flex flex-col items-center gap-1.5" aria-pressed={on}>
+                <motion.span animate={{ scale: on ? 1.12 : 1, rotate: on ? 12 : 0 }} className={`block h-11 w-11 rounded-full border-2 ${on ? "border-accent" : "border-line"}`} style={{ background: p.hex ? `radial-gradient(circle at 30% 25%, #ffffff66, ${p.hex} 50%, #000 120%)` : "conic-gradient(from 0deg, #1e2a44, #3a4a6a, #1e2a44)" }} />
+                <span className="text-center text-[10px] leading-tight text-muted">{p.name}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div>
+          <div className="hud-label mb-2">Finish</div>
+          <Seg value={config.paint.finish} options={PAINT_FINISHES.map((x) => ({ v: x.id, l: x.name }))} onChange={(v) => set((c) => ({ ...c, paint: { ...c.paint, finish: v as BuildConfig["paint"]["finish"] } }))} />
+        </div>
+        <div>
+          <div className="hud-label mb-2">Method</div>
+          <div className="space-y-2">
+            {PAINT_METHODS.map((m) => (
+              <Toggle key={m.id} on={config.paint.method === m.id} radio title={m.name} sub={`${usd(m.price[0])}–${usd(m.price[1])} · ${m.note}`} onClick={() => set((c) => ({ ...c, paint: { ...c.paint, method: m.id as "wrap" | "paint" } }))} />
+            ))}
           </div>
         </div>
-
-        {/* right rail: fitment + budget */}
-        <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
-          <div className="glass rounded-3xl p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="hud-label">Fitment · Step 7</span>
-              <AnimatePresence mode="wait">
-                <motion.span key={fit.status} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }}>
-                  <FitBadge status={fit.status} />
-                </motion.span>
-              </AnimatePresence>
-            </div>
-            <div className="space-y-1.5 text-[11px]">
-              {fit.checks.map((c) => (
-                <motion.div layout key={c.key} className="flex items-center gap-2">
-                  <span className={`flex h-4 w-4 items-center justify-center rounded-full ${c.ok === true ? "bg-ok/20 text-ok" : c.ok === false ? "bg-bad/20 text-bad" : "bg-warn/20 text-warn"}`}>{c.ok === true ? <Check size={10} /> : c.ok === false ? <X size={10} /> : "?"}</span>
-                  <span className="w-16 text-muted">{c.label}</span>
-                  <span className="flex-1 truncate font-mono" title={c.detail}>
-                    {c.detail}
-                  </span>
-                </motion.div>
-              ))}
-              {fit.checks.length === 0 && <div className="text-muted">{fit.gaps.join("；")}</div>}
-            </div>
-            <Link href={`/parts/${wheel.id}?sku=${wv.sku}`} className="mt-4 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-xs hover:bg-white/10">
-              匹配依据 · 信息缺口 · 待确认问题 <ArrowRight size={12} />
-            </Link>
-            <p className="mt-2 text-[10px] text-dim">状态由数据规则判定，AI 仅负责解释。</p>
-          </div>
-
-          <div className="glass rounded-3xl p-5">
-            <div className="hud-label mb-2">Budget · Step 8</div>
-            <div className="font-display text-3xl">
-              <Ticker value={budget.low} format={usd} />
-              <span className="text-lg text-muted"> – </span>
-              <Ticker value={budget.high} format={usd} className="text-xl text-muted" />
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-              <motion.div className="h-full rounded-full" animate={{ width: `${Math.min(100, (budget.high / build.budget) * 100)}%`, background: budget.high > build.budget ? "var(--bad)" : budget.low > build.budget * 0.85 ? "var(--warn)" : "var(--ok)" }} />
-            </div>
-            <div className="mt-1 flex justify-between text-[10px] text-muted">
-              <span>预算上限 {usd(build.budget)}</span>
-              <span>{budget.high > build.budget ? `可能超出 ${usd(budget.high - build.budget)}` : "在预算内"}</span>
-            </div>
-            <div className="mt-3 space-y-1 text-[11px]">
-              {budget.lines.slice(0, 4).map((l) => (
-                <div key={l.label} className="flex justify-between gap-2">
-                  <span className="truncate text-muted">{l.label}</span>
-                  <span className="font-mono">{l.low === l.high ? usd(l.low) : `${usd(l.low)}–${usd(l.high)}`}</span>
-                </div>
-              ))}
-            </div>
-            <Link href={`/budget?build=${build.id}`} className="mt-4 flex items-center justify-between rounded-xl bg-accent px-3 py-2.5 text-xs font-medium text-black">
-              预算明细与下一步 <ArrowRight size={12} />
-            </Link>
-            <p className="mt-2 text-[10px] text-dim">
-              USD · NY · 数据日期见明细 · 最终报价以商家为准
-            </p>
-          </div>
-        </aside>
       </div>
-
-      <AnimatePresence>{compare && <VersionCompare build={build} vehicleId={cat?.id} trim={myV?.trim} onClose={() => setCompare(false)} />}</AnimatePresence>
+    );
+  }
+  if (cat === "height") {
+    return (
+      <div className="space-y-2">
+        {HEIGHTS.map((o) => (
+          <Toggle key={o.id} radio on={config.height === o.id} title={o.name} sub={o.id === "stock" ? "No change" : `${usd(o.price[0])}–${usd(o.price[1])} + install ${usd(o.install[0])}–${usd(o.install[1])} · ${o.note}`} onClick={() => set((c) => ({ ...c, height: o.id }))} />
+        ))}
+        <Note>Lowering changes wheel clearance. Any wheel on a lowered car is marked &ldquo;confirm with a pro&rdquo;.</Note>
+      </div>
+    );
+  }
+  if (cat === "brakes") {
+    const dia = config.wheel?.dia ?? spec?.oe.dia ?? 18;
+    const bbk = BRAKES.find((b) => b.id === "bbk")!;
+    const canBbk = dia >= (bbk.minDia ?? 0);
+    return (
+      <div className="space-y-4">
+        <div>
+          <div className="hud-label mb-2">Caliper colour</div>
+          <div className="flex flex-wrap gap-3">
+            {CALIPERS.map((c) => (
+              <button key={c.id} onClick={() => set((x) => ({ ...x, brakes: { ...x.brakes, caliper: c.id } }))} className="flex flex-col items-center gap-1" aria-pressed={config.brakes.caliper === c.id}>
+                <motion.span animate={{ scale: config.brakes.caliper === c.id ? 1.15 : 1 }} className={`block h-9 w-9 rounded-lg border-2 ${config.brakes.caliper === c.id ? "border-accent" : "border-line"}`} style={{ background: c.hex }} />
+                <span className="text-[10px] text-muted">{c.name}</span>
+              </button>
+            ))}
+          </div>
+          {!config.wheel && <p className="mt-2 text-[11px] text-muted">Tip: caliper colour shows best with an aftermarket wheel selected.</p>}
+        </div>
+        <Toggle on={config.brakes.bbk} title={bbk.name} sub={canBbk ? `${usd(bbk.price[0])}–${usd(bbk.price[1])} · ${bbk.note}` : `Needs ≥ ${bbk.minDia} in wheels — you have ${dia} in`} disabled={!canBbk && !config.brakes.bbk} onClick={() => set((c) => ({ ...c, brakes: { ...c.brakes, bbk: !c.brakes.bbk } }))} />
+      </div>
+    );
+  }
+  // tint
+  return (
+    <div className="space-y-2">
+      {TINTS.map((o) => (
+        <Toggle key={o.id} radio on={config.tint === o.id} title={o.name} sub={o.vlt === null ? "Factory glass" : `${usd(o.price[0])}–${usd(o.price[1])} · ${o.vlt < 70 ? "below NY front-side limit (70%)" : "NY-legal on front sides"}`} onClick={() => set((c) => ({ ...c, tint: o.id }))} />
+      ))}
+      <Note>
+        <Term k="vlt">VLT</Term> laws vary by state. We show New York&apos;s rule by default; your shop should confirm.
+      </Note>
     </div>
   );
 }
 
-function Panel({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
+function FitDetail() {
+  const spec = useSpec();
+  const car = useStore((s) => s.car);
+  const config = useStore((s) => s.config);
+  if (!config.wheel) return null;
+  const w = WHEELS.find((x) => x.id === config.wheel!.id)!;
+  const f = wheelFit(w, config.wheel.dia, spec, car?.trim, config.height);
   return (
-    <div className={`rounded-3xl border border-line bg-bg2 p-4 ${className}`}>
-      <div className="hud-label mb-3">{title}</div>
-      {children}
+    <div className="rounded-xl bg-black/30 p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="font-mono text-xs">{f.variant ? `${f.variant.dia}x${f.variant.width} ET${f.variant.offset} · ${f.variant.bolt}` : "—"}</span>
+        <FitBadge status={f.status} size="sm" />
+      </div>
+      <div className="space-y-1 text-[11px]">
+        {f.checks.map((c) => (
+          <div key={c.label} className="flex items-center gap-2">
+            <span className={c.ok === true ? "text-ok" : c.ok === false ? "text-bad" : "text-warn"}>{c.ok === true ? "✓" : c.ok === false ? "✕" : "?"}</span>
+            <span className="w-24 text-muted">{c.term ? <Term k={c.term}>{c.label}</Term> : c.label}</span>
+            <span className="truncate font-mono">{c.part}</span>
+            <span className="ml-auto truncate text-dim">{c.mine}</span>
+          </div>
+        ))}
+        {!f.checks.length && <Link href="/garage" className="text-accent">Add your car to run fitment checks →</Link>}
+      </div>
     </div>
   );
 }
 
-function ShareButton({ build }: { build: Build }) {
-  const notify = useStore((s) => s.notify);
-  const v = useStore((s) => s.vehicles.find((x) => x.id === build.myVehicleId));
+function Toggle({ on, title, sub, onClick, radio, disabled }: { on: boolean; title: string; sub?: string; onClick: () => void; radio?: boolean; disabled?: boolean }) {
   return (
-    <button
-      onClick={async () => {
-        const url = `${location.origin}/share?d=${encodeBuild(build, v)}`;
-        try {
-          if (navigator.share) await navigator.share({ title: build.name, url });
-          else {
-            await navigator.clipboard.writeText(url);
-            notify("分享链接已复制");
-          }
-        } catch {}
-      }}
-      className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs hairline hover:bg-white/5"
-    >
-      <Share2 size={12} /> 分享 / 询价清单
+    <button onClick={onClick} disabled={disabled} aria-pressed={on} className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition disabled:opacity-40 ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+      <span className={`relative flex h-5 w-9 shrink-0 items-center rounded-full transition ${radio ? "w-5 justify-center" : ""} ${on ? "bg-accent" : "bg-white/10"}`}>
+        {radio ? on && <Check size={12} className="text-black" /> : <motion.span layout className="h-4 w-4 rounded-full bg-white shadow" style={{ marginLeft: on ? 18 : 2 }} />}
+      </span>
+      <span>
+        <span className="block text-sm">{title}</span>
+        {sub && <span className="block text-[11px] text-muted">{sub}</span>}
+      </span>
     </button>
   );
 }
 
-/* AI-05 visual preview on the user's own photo — with wait/cancel/retry/undo/versions (NFR 性能) */
-function PhotoPreview({ photo: initial, prompt, finish }: { photo?: string; prompt: string; finish: string }) {
-  const [photo, setPhoto] = useState(initial);
-  const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
-  const [progress, setProgress] = useState(0);
-  const [results, setResults] = useState<{ src: string; engine: string }[]>([]);
-  const [idx, setIdx] = useState(-1);
-  const [showOriginal, setShowOriginal] = useState(false);
-  const cancelRef = useRef(false);
-
-  async function demoResult(src: string): Promise<string> {
-    // Labelled demo fallback: colour-grade + vignette + tint wheels area (NOT a real render).
-    const im = new Image();
-    im.src = src;
-    await im.decode();
-    const c = document.createElement("canvas");
-    c.width = im.width;
-    c.height = im.height;
-    const x = c.getContext("2d")!;
-    x.filter = "contrast(1.15) saturate(1.1) brightness(0.92)";
-    x.drawImage(im, 0, 0);
-    x.filter = "none";
-    const g = x.createRadialGradient(c.width / 2, c.height / 2, c.width * 0.2, c.width / 2, c.height / 2, c.width * 0.75);
-    g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(0,0,0,.55)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, c.width, c.height);
-    x.globalCompositeOperation = "color";
-    x.fillStyle = finish + "55";
-    x.fillRect(0, c.height * 0.62, c.width, c.height * 0.38);
-    x.globalCompositeOperation = "source-over";
-    return c.toDataURL("image/jpeg", 0.85);
-  }
-
-  async function run() {
-    if (!photo) return;
-    cancelRef.current = false;
-    setState("running");
-    setProgress(0);
-    const t = setInterval(() => setProgress((p) => Math.min(95, p + Math.random() * 12)), 220);
-    try {
-      const r = await fetch("/api/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: photo.slice(0, 200), prompt }) });
-      const j = await r.json();
-      await new Promise((res) => setTimeout(res, 2200));
-      if (cancelRef.current) return;
-      const src = j.image ?? (await demoResult(photo));
-      setResults((rs) => [...rs, { src, engine: j.engine }]);
-      setIdx(results.length);
-      setProgress(100);
-      setState("done");
-    } catch {
-      if (!cancelRef.current) setState("error");
-    } finally {
-      clearInterval(t);
-    }
-  }
-
-  if (!photo)
-    return (
-      <CarStage>
-        <div className="flex aspect-[16/8] flex-col items-center justify-center gap-4 p-10 text-center">
-          <ImageIcon size={32} className="text-muted" />
-          <div className="text-sm">上传自己的车辆照片，生成 AI 概念预览</div>
-          <p className="max-w-md text-xs text-muted">照片仅在本地使用；接入图像编辑 API 后会在上传前再次说明用途。预览为概念效果，不承诺尺寸、材料或实际安装结果。</p>
-          <label className="cursor-pointer rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-black">
-            选择照片
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => setPhoto(r.result as string); r.readAsDataURL(f); }} />
-          </label>
-        </div>
-      </CarStage>
-    );
-
-  const shown = showOriginal || idx < 0 ? photo : results[idx]?.src;
+function Seg({ value, options, onChange }: { value: string; options: { v: string; l: string }[]; onChange: (v: string) => void }) {
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-line bg-black">
-      <div className={`relative ${state === "running" ? "scan" : ""}`}>
-        <AnimatePresence mode="wait">
-          <motion.img key={shown} src={shown} alt={showOriginal || idx < 0 ? "原图" : "AI 概念预览"} initial={{ opacity: 0, filter: "blur(10px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0 }} className="max-h-[560px] w-full object-contain" />
-        </AnimatePresence>
-        {state === "running" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 backdrop-blur-[2px]">
-            <Loader2 className="animate-spin text-accent" />
-            <div className="mt-3 font-mono text-sm">{Math.round(progress)}%</div>
-            <div className="text-xs text-muted">正在生成概念预览…</div>
-            <button onClick={() => { cancelRef.current = true; setState("idle"); }} className="mt-3 rounded-full px-3 py-1 text-xs hairline">
-              取消
-            </button>
-          </div>
-        )}
-      </div>
-      <div className="absolute right-4 top-4 flex flex-col items-end gap-1">
-        {idx >= 0 && !showOriginal && <Chip tone="ai">AI 生成预览 · 概念效果</Chip>}
-        {idx >= 0 && !showOriginal && results[idx]?.engine !== "api" && <Chip tone="warn">演示降级：未接入图像 API</Chip>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-line bg-bg2 p-3">
-        <Btn onClick={run} disabled={state === "running"}>
-          <Sparkles size={13} /> {results.length ? "重新生成" : "生成预览"}
-        </Btn>
-        {state === "error" && (
-          <Btn variant="ghost" onClick={run}>
-            <RotateCcw size={13} /> 失败，重试
-          </Btn>
-        )}
-        {idx >= 0 && (
-          <button onPointerDown={() => setShowOriginal(true)} onPointerUp={() => setShowOriginal(false)} onPointerLeave={() => setShowOriginal(false)} className="rounded-full px-3 py-2 text-xs hairline">
-            按住看原图
-          </button>
-        )}
-        {idx >= 0 && (
-          <button onClick={() => setIdx(-1)} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs hairline">
-            <Undo2 size={12} /> 撤销（保留原图）
-          </button>
-        )}
-        <div className="ml-auto flex gap-1.5">
-          {results.map((r, i) => (
-            <button key={i} onClick={() => setIdx(i)} className={`h-10 w-14 overflow-hidden rounded-lg border-2 ${i === idx ? "border-accent" : "border-transparent"}`} aria-label={`预览版本 ${i + 1}`}>
-              <img src={r.src} alt="" className="h-full w-full object-cover" />
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="p-3 pt-0">
-        <DemoNote>视觉模型可能改变车型细节、零件比例或场景；预览不作为购买或安全依据。配置 IMAGE_API_URL / IMAGE_API_KEY 后接入真实图像编辑 API。</DemoNote>
-      </div>
+    <div className="flex rounded-full p-1 hairline">
+      {options.map((o) => (
+        <button key={o.v} onClick={() => onChange(o.v)} className="relative flex-1 rounded-full px-2 py-1.5 text-xs">
+          {value === o.v && <motion.span layoutId={`seg-${options.map((x) => x.v).join("")}`} className="absolute inset-0 rounded-full bg-white" />}
+          <span className={`relative ${value === o.v ? "text-black" : "text-muted"}`}>{o.l}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
-/* FR-09: side-by-side version compare */
-function VersionCompare({ build, vehicleId, trim, onClose }: { build: Build; vehicleId?: string; trim?: string; onClose: () => void }) {
-  const [a, setA] = useState(build.versions[0].id);
-  const [b, setB] = useState(build.versions[1]?.id ?? build.versions[0].id);
-  const cat = vehicleById(vehicleId ?? "");
-  const cols = useMemo(
-    () =>
-      [a, b].map((id) => {
-        const v = build.versions.find((x) => x.id === id)!;
-        const w = partById(v.config.wheelPartId)!;
-        const wv = w.wheelVariants!.find((x) => x.sku === v.config.wheelSku)!;
-        const t = partById(v.config.tirePartId ?? "");
-        const tv = t?.tireVariants?.find((x) => x.sku === v.config.tireSku);
-        return { v, w, wv, t, tv, fit: checkWheelFit(wv, cat, trim), budget: buildBudget(v.config, cat) };
-      }),
-    [a, b, build, cat, trim]
-  );
-  const cheaper = cols[0].budget.high <= cols[1].budget.high ? 0 : 1;
+function Note({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-xl bg-white/[0.03] p-3 text-[11px] leading-relaxed text-muted">{children}</p>;
+}
+
+/* first-visit coach marks */
+function Coach({ onDone }: { onDone: () => void }) {
+  const [i, setI] = useState(0);
+  const tips = [
+    { t: "Pick a category", d: "Wheels, aero, paint and more live on the left. Changes render instantly.", pos: "left-[90px] top-1/2 lg:left-[210px]" },
+    { t: "Drag to orbit", d: "Rotate, zoom, or jump to a preset view. Tap the glowing dots on the car to edit that part.", pos: "right-6 top-36" },
+    { t: "Watch fit & price", d: "Every change is checked against your car and priced. When you're happy, Review & buy.", pos: "bottom-28 right-6" },
+  ];
+  const tip = tips[i];
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] overflow-y-auto bg-black/85 p-4 backdrop-blur-md" role="dialog" aria-label="版本比较">
-      <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 200, damping: 26 }} className="mx-auto max-w-6xl rounded-3xl border border-line bg-bg2 p-5 md:p-8">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="font-display text-2xl">COMPARE</h2>
-          <button onClick={onClose} className="rounded-full p-2 hairline" aria-label="关闭">
-            <X size={16} />
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-40 bg-black/40">
+      <motion.div key={i} initial={{ opacity: 0, y: 10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} className={`absolute w-72 rounded-2xl bg-white p-4 text-black shadow-2xl ${tip.pos}`}>
+        <div className="font-mono text-[10px] text-black/50">
+          {i + 1} / {tips.length}
+        </div>
+        <div className="mt-1 font-medium">{tip.t}</div>
+        <p className="mt-1 text-sm text-black/70">{tip.d}</p>
+        <div className="mt-3 flex justify-between">
+          <button onClick={onDone} className="text-xs text-black/50">
+            Skip
+          </button>
+          <button onClick={() => (i < tips.length - 1 ? setI(i + 1) : onDone())} className="rounded-full bg-black px-3 py-1.5 text-xs text-white">
+            {i < tips.length - 1 ? "Next" : "Start building"}
           </button>
         </div>
-        <div className="grid gap-5 md:grid-cols-2">
-          {cols.map((c, i) => (
-            <motion.div key={i} initial={{ opacity: 0, x: i ? 40 : -40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} className="space-y-3">
-              <select value={i ? b : a} onChange={(e) => (i ? setB : setA)(e.target.value)} className="w-full rounded-full border border-line bg-black/30 px-4 py-2 text-sm">
-                {build.versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-              <CarStage>
-                <CarRender bodyHex={c.v.config.bodyHex} design={c.w.design} finish={finishHex(c.w, c.v.config.finish)} dia={c.wv.dia} drop={c.v.config.drop} caliper={c.v.config.caliperHex} className="w-full" />
-              </CarStage>
-              <div className="divide-y divide-line rounded-2xl border border-line text-sm">
-                <Row k="轮毂" v={`${c.w.brand} ${c.w.model}`} />
-                <Row k="规格" v={`${c.wv.dia}x${c.wv.width} ET${c.wv.offset}`} mono />
-                <Row k="颜色" v={c.v.config.finish} />
-                <Row k="轮胎" v={c.tv ? `${c.t!.brand} ${c.tv.size}` : "—"} />
-                <Row k="重量 / 只" v={`${c.wv.weightLb} lb`} mono />
-                <Row k="适配" v={<FitBadge status={c.fit.status} size="sm" />} />
-                <Row k="预估总价" v={<span className={`font-mono ${i === cheaper ? "text-ok" : ""}`}>{usd(c.budget.low)}–{usd(c.budget.high)}</span>} />
-              </div>
-            </motion.div>
-          ))}
-        </div>
-        <p className="mt-5 text-center text-xs text-muted">
-          差价约 {usd(Math.abs(cols[0].budget.high - cols[1].budget.high))} · 视觉为概念渲染 · 价格为演示数据
-        </p>
       </motion.div>
     </motion.div>
   );
 }
 
-function Row({ k, v, mono }: { k: string; v: React.ReactNode; mono?: boolean }) {
+function SaveDialog({ onClose, onSave }: { onClose: () => void; onSave: (name: string) => void }) {
+  const car = useStore((s) => s.car);
+  const [name, setName] = useState(car ? `${car.model} build` : "My build");
   return (
-    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-      <span className="text-xs text-muted">{k}</span>
-      <span className={`text-right ${mono ? "font-mono text-xs" : "text-sm"}`}>{v}</span>
-    </div>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
+      <motion.form initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); onSave(name); }} className="glass w-full max-w-sm rounded-3xl p-6">
+        <div className="font-display text-lg">Save build</div>
+        <p className="mt-1 text-xs text-muted">Saved on this device. Accounts and cloud sync come with sign-in.</p>
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="mt-4 w-full rounded-xl border border-line bg-black/40 px-3 py-3 text-sm outline-none focus:border-accent" aria-label="Build name" />
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm text-muted">
+            Cancel
+          </button>
+          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-black">Save</button>
+        </div>
+      </motion.form>
+    </motion.div>
   );
 }
+
+function Compare({ current, onClose, onLoad }: { current: BuildConfig; onClose: () => void; onLoad: (c: BuildConfig) => void }) {
+  const saved = useStore((s) => s.saved);
+  const spec = useSpec();
+  const car = useStore((s) => s.car);
+  const [id, setId] = useState(saved[0]?.id);
+  const other = saved.find((s) => s.id === id);
+  const cols = [
+    { name: "Current", c: current },
+    { name: other?.name ?? "—", c: other?.config ?? STOCK },
+  ].map((x) => {
+    const L = lineItems(x.c, spec, car?.trim);
+    return { ...x, L, t: totals(L), f: fitSummary(L) };
+  });
+  const cats = CATEGORIES.map((c) => c.id);
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md" onClick={onClose}>
+      <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(e) => e.stopPropagation()} className="glass max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <div className="font-display text-xl">Compare</div>
+          <div className="flex items-center gap-2">
+            <select value={id} onChange={(e) => setId(e.target.value)} className="rounded-full border border-line bg-black/40 px-3 py-1.5 text-xs" aria-label="Saved build">
+              {saved.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <button onClick={onClose} className="rounded-full p-2 hairline" aria-label="Close">
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-[110px_1fr_1fr] gap-px overflow-hidden rounded-2xl border border-line bg-line text-sm">
+          <div className="bg-bg2 p-3" />
+          {cols.map((c) => (
+            <div key={c.name} className="bg-bg2 p-3 font-medium">
+              {c.name}
+            </div>
+          ))}
+          {cats.map((k) => (
+            <div key={k} className="contents">
+              <div className="bg-bg2 p-3 text-xs text-muted">{CATEGORIES.find((c) => c.id === k)!.label}</div>
+              {cols.map((c) => (
+                <div key={c.name} className="bg-bg2 p-3 text-xs">
+                  {c.L.filter((l) => l.cat === k).map((l) => l.name).join(", ") || <span className="text-dim">Factory</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+          <div className="bg-bg2 p-3 text-xs text-muted">Fit</div>
+          {cols.map((c) => (
+            <div key={c.name} className="bg-bg2 p-3">
+              <FitBadge status={c.f.worst} size="sm" />
+            </div>
+          ))}
+          <div className="bg-bg2 p-3 text-xs text-muted">Est. total</div>
+          {cols.map((c, i) => (
+            <div key={c.name} className={`bg-bg2 p-3 font-mono ${cols[i].t.high <= cols[1 - i].t.high ? "text-ok" : ""}`}>
+              {usd(c.t.low)}–{usd(c.t.high)}
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          {other && (
+            <button onClick={() => onLoad(other.config)} className="flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-black">
+              <Sparkles size={14} /> Show &ldquo;{other.name}&rdquo; in 3D
+            </button>
+          )}
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+

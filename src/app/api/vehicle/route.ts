@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { VEHICLES } from "@/lib/data";
 
-// Vehicle data API slot (PRD §5.3). Uses NHTSA vPIC (free, no key) for make/model completion,
-// falls back to the curated dataset. Swap for a commercial Trim-level API via VEHICLE_API_URL later.
+// Vehicle data — NHTSA vPIC (free, public, every US make/model). Cached for a day.
+const V = "https://vpic.nhtsa.dot.gov/api/vehicles";
+const opts = { next: { revalidate: 86400 } } as const;
+
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const make = u.searchParams.get("make");
@@ -10,19 +11,19 @@ export async function GET(req: Request) {
   const vin = u.searchParams.get("vin");
   try {
     if (vin) {
-      const r = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${encodeURIComponent(vin)}?format=json`, { next: { revalidate: 86400 } });
-      const j = await r.json();
+      const j = await (await fetch(`${V}/DecodeVinValues/${encodeURIComponent(vin)}?format=json`, opts)).json();
       const x = j?.Results?.[0] ?? {};
-      return NextResponse.json({ source: "NHTSA vPIC", year: x.ModelYear, make: x.Make, model: x.Model, trim: x.Trim });
+      if (!x.Make) return NextResponse.json({ source: "NHTSA vPIC", error: x.ErrorText || "VIN not recognised" }, { status: 404 });
+      return NextResponse.json({ source: "NHTSA vPIC", year: Number(x.ModelYear), make: x.Make, model: x.Model, trim: x.Trim || x.Series || "", body: x.BodyClass });
     }
     if (make && year) {
-      const r = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear/make/${encodeURIComponent(make)}/modelyear/${year}/vehicletype/car?format=json`, { next: { revalidate: 86400 } });
-      const j = await r.json();
-      const models: string[] = Array.from(new Set<string>((j?.Results ?? []).map((m: { Model_Name: string }) => m.Model_Name))).sort();
+      const types = ["car", "mpv", "truck"];
+      const all = await Promise.all(types.map((t) => fetch(`${V}/GetModelsForMakeYear/make/${encodeURIComponent(make)}/modelyear/${year}/vehicletype/${t}?format=json`, opts).then((r) => r.json()).catch(() => ({ Results: [] }))));
+      const models = Array.from(new Set<string>(all.flatMap((j) => (j?.Results ?? []).map((m: { Model_Name: string }) => m.Model_Name.trim())))).sort((a, b) => a.localeCompare(b));
       return NextResponse.json({ source: "NHTSA vPIC", models });
     }
-  } catch {
-    /* fall through */
+  } catch (e) {
+    return NextResponse.json({ source: "NHTSA vPIC", error: String(e) }, { status: 502 });
   }
-  return NextResponse.json({ source: "curated-demo", vehicles: VEHICLES.map(({ id, make, model, gen, years, trims }) => ({ id, make, model, gen, years, trims })) });
+  return NextResponse.json({ error: "Pass make & year, or vin" }, { status: 400 });
 }

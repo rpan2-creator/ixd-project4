@@ -1,0 +1,213 @@
+"use client";
+import { CameraControls, ContactShadows, Environment, Html, Lightformer, MeshReflectorMaterial, useProgress, useTexture } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Suspense, forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import * as THREE from "three";
+import type { BuildConfig } from "@/lib/build";
+import type { Category } from "@/lib/catalog";
+import { CarModel } from "./CarModel";
+
+import { CAMS, type CamPreset, type SceneMode } from "./cams";
+export { CAMS };
+export type { CamPreset, SceneMode };
+
+const SCENES: Record<SceneMode, { bg: string; floor: string; mix: number; strips: string; ambient: number }> = {
+  studio: { bg: "#060608", floor: "#0a0a0c", mix: 3.5, strips: "#ffffff", ambient: 0.15 },
+  showroom: { bg: "#c9cacd", floor: "#b8b9bc", mix: 1.4, strips: "#ffffff", ambient: 0.6 },
+  night: { bg: "#05060c", floor: "#07080d", mix: 5, strips: "#ff6a2a", ambient: 0.08 },
+};
+
+export type SceneHandle = { goto: (p: CamPreset) => void };
+
+type Props = {
+  config: BuildConfig;
+  mode?: SceneMode;
+  autoRotate?: boolean;
+  hotspots?: boolean;
+  onHotspot?: (c: Category) => void;
+  interactive?: boolean;
+  className?: string;
+  initial?: CamPreset;
+  focalX?: number;
+};
+
+export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0 }, ref) {
+  const s = SCENES[mode];
+  const cc = useRef<CameraControls>(null);
+  useImperativeHandle(ref, () => ({
+    goto: (p) => {
+      const c = CAMS[p];
+      cc.current?.setLookAt(...c.pos, ...c.target, true);
+    },
+  }));
+  return (
+    <div className={className}>
+      <div className="relative h-full w-full">
+      <Canvas shadows dpr={[1, 1.8]} camera={{ position: CAMS[initial].pos, fov: 30, near: 0.1, far: 80 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: mode === "showroom" ? 1.0 : 1.25 }}>
+        <color attach="background" args={[s.bg]} />
+        <fog attach="fog" args={[s.bg, 12, 26]} />
+        <ambientLight intensity={s.ambient} />
+        <directionalLight position={[4, 8, 3]} intensity={mode === "showroom" ? 1.2 : 0.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
+        <Suspense fallback={null}>
+          <Car config={config} autoRotate={autoRotate} />
+          <Floor color={s.floor} mix={s.mix} />
+          <Strips color={s.strips} mode={mode} />
+          <Backdrop mode={mode} />
+          {hotspots && onHotspot && <Hotspots onHit={onHotspot} />}
+        </Suspense>
+        <Environment resolution={512} frames={1}>
+          <color attach="background" args={[mode === "showroom" ? "#9a9b9f" : "#0a0a0d"]} />
+          {/* overhead softbox + strip lights: these become the reflections on the paint */}
+          <Lightformer form="rect" intensity={mode === "night" ? 1.5 : 3} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
+          {[-3, -1, 1, 3].map((z) => (
+            <Lightformer key={z} form="rect" intensity={mode === "night" ? 3 : 6} position={[0, 4, z]} rotation-x={Math.PI / 2} scale={[10, 0.25, 1]} />
+          ))}
+          <Lightformer form="rect" intensity={4} position={[-6, 1.5, 0]} rotation-y={Math.PI / 2} scale={[14, 0.4, 1]} />
+          <Lightformer form="rect" intensity={4} position={[6, 1.5, 0]} rotation-y={-Math.PI / 2} scale={[14, 0.4, 1]} color={mode === "night" ? "#ff7a3a" : "#ffffff"} />
+          <Lightformer form="rect" intensity={2} position={[0, 1, -8]} scale={[12, 2, 1]} />
+          <Lightformer form="rect" intensity={2} position={[0, 1, 8]} rotation-y={Math.PI} scale={[12, 2, 1]} color={mode === "night" ? "#ff5a1f" : "#ffffff"} />
+          <Lightformer form="ring" color={mode === "night" ? "#ff5a1f" : "#cfd8ff"} intensity={mode === "night" ? 8 : 3} scale={6} position={[-10, 4, -12]} target={[0, 0, 0]} />
+        </Environment>
+        <CameraControls
+          ref={cc}
+          makeDefault
+          enabled={interactive}
+          minDistance={2.2}
+          maxDistance={11}
+          maxPolarAngle={Math.PI / 2 - 0.04}
+          smoothTime={0.6}
+          dollySpeed={0.5}
+        />
+        <Target cc={cc} initial={initial} />
+        <Focal cc={cc} x={focalX} />
+      </Canvas>
+      <Loader />
+      </div>
+    </div>
+  );
+});
+
+function Target({ cc, initial }: { cc: React.RefObject<CameraControls | null>; initial: CamPreset }) {
+  useEffect(() => {
+    const c = CAMS[initial];
+    cc.current?.setLookAt(...c.pos, ...c.target, false);
+  }, [cc, initial]);
+  return null;
+}
+
+function Focal({ cc, x }: { cc: React.RefObject<CameraControls | null>; x: number }) {
+  useEffect(() => {
+    cc.current?.setFocalOffset(x, 0, 0, true);
+  }, [cc, x]);
+  return null;
+}
+
+function Car({ config, autoRotate }: { config: BuildConfig; autoRotate: boolean }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (autoRotate && g.current) g.current.rotation.y += dt * 0.18;
+  });
+  return (
+    <group ref={g}>
+      <CarModel config={config} />
+      <AoShadow />
+    </group>
+  );
+}
+
+function AoShadow() {
+  const tex = useTexture("/models/ferrari_ao.png");
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0.002, 0]} renderOrder={2}>
+      <planeGeometry args={[0.655 * 4, 1.3 * 4]} />
+      <meshBasicMaterial map={tex} blending={THREE.MultiplyBlending} toneMapped={false} transparent premultipliedAlpha />
+    </mesh>
+  );
+}
+
+function Floor({ color, mix }: { color: string; mix: number }) {
+  return (
+    <>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]} receiveShadow>
+        <circleGeometry args={[18, 64]} />
+        <MeshReflectorMaterial blur={[300, 80]} resolution={1024} mixBlur={1} mixStrength={mix} roughness={0.85} depthScale={1.1} minDepthThreshold={0.4} maxDepthThreshold={1.3} color={color} metalness={0.5} mirror={0.4} />
+      </mesh>
+      <ContactShadows position={[0, 0.003, 0]} opacity={0.55} scale={10} blur={2.4} far={1.2} />
+    </>
+  );
+}
+
+/* visible strip lights overhead — the "studio" look from the references */
+function Strips({ color, mode }: { color: string; mode: SceneMode }) {
+  if (mode === "showroom") return null;
+  return (
+    <group>
+      {[-1.8, 0, 1.8].map((z, i) => (
+        <mesh key={z} position={[0, 5.2, z]} rotation={[Math.PI / 2, 0, i === 1 ? 0.2 : -0.15]}>
+          <planeGeometry args={[7, 0.09]} />
+          <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+
+    </group>
+  );
+}
+
+const HOTSPOTS: { c: Category; label: string; pos: [number, number, number] }[] = [
+  { c: "wheels", label: "Wheels", pos: [-1.05, 0.62, -1.15] },
+  { c: "paint", label: "Paint", pos: [-0.75, 0.95, 0.4] },
+  { c: "aero", label: "Aero", pos: [0, 1.05, 2.0] },
+  { c: "brakes", label: "Brakes", pos: [-1.05, 0.38, 1.5] },
+  { c: "tint", label: "Tint", pos: [-0.55, 1.12, -0.25] },
+  { c: "height", label: "Height", pos: [-1.1, 0.2, 0.2] },
+];
+
+function Hotspots({ onHit }: { onHit: (c: Category) => void }) {
+  return (
+    <>
+      {HOTSPOTS.map((h) => (
+        <Html key={h.c} position={h.pos} center zIndexRange={[20, 0]} occlude={false}>
+          <button onClick={() => onHit(h.c)} className="group/hs relative flex h-7 w-7 items-center justify-center" aria-label={`Edit ${h.label}`}>
+            <span className="absolute inset-0 animate-ping rounded-full bg-white/30" />
+            <span className="relative h-3 w-3 rounded-full border-2 border-white bg-[var(--accent)] shadow-[0_0_12px_rgba(255,90,31,.8)] transition group-hover/hs:scale-125" />
+            <span className="pointer-events-none absolute left-8 whitespace-nowrap rounded-full bg-black/70 px-2 py-0.5 text-[10px] text-white opacity-0 backdrop-blur transition group-hover/hs:opacity-100">{h.label}</span>
+          </button>
+        </Html>
+      ))}
+    </>
+  );
+}
+
+function Loader() {
+  const { active, progress } = useProgress();
+  return (
+    <div className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center transition-opacity duration-700 ${active ? "opacity-100" : "opacity-0"}`}>
+      <div className="font-mono text-xs tracking-[0.3em] text-white/60">LOADING 3D</div>
+      <div className="mt-3 h-px w-40 overflow-hidden bg-white/10">
+        <div className="h-full bg-[var(--accent)] transition-all" style={{ width: `${progress}%` }} />
+      </div>
+      <div className="mt-2 font-mono text-[10px] text-white/40">{Math.round(progress)}%</div>
+    </div>
+  );
+}
+
+function Backdrop({ mode }: { mode: SceneMode }) {
+  const tex = useRef<THREE.CanvasTexture | null>(null);
+  if (!tex.current && typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d")!;
+    const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grd.addColorStop(0, mode === "night" ? "rgba(255,90,31,0.35)" : mode === "showroom" ? "rgba(255,255,255,0.7)" : "rgba(120,130,160,0.28)");
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 256, 256);
+    tex.current = new THREE.CanvasTexture(c);
+  }
+  return (
+    <mesh position={[0, 2.2, 9]} rotation={[0, Math.PI, 0]}>
+      <planeGeometry args={[26, 9]} />
+      <meshBasicMaterial map={tex.current ?? undefined} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}

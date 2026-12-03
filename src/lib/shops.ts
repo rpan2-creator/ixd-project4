@@ -1,0 +1,11 @@
+export type Shop = { id: string; name: string; services: string[]; dist: number; rating: number; reviews: number; ratingSource: string; open: string; openNow: boolean; phone: string; addr: string; x: number; y: number };
+// Sample shops for the prototype (labelled as sample in the UI). Live data: Google Places via /api/shops.
+export const SHOPS: Shop[] = [
+  { id: "s1", name: "Atlantic Euro Works", services: ["Wheels & tires", "Alignment", "Suspension", "Euro specialist"], dist: 1.2, rating: 4.8, reviews: 312, ratingSource: "Sample", open: "Mon–Sat 8:00–18:00", openNow: true, phone: "+1 718-555-0142", addr: "Atlantic Ave, Brooklyn, NY", x: 46, y: 58 },
+  { id: "s2", name: "Queens Motorsport Lab", services: ["Wheels & tires", "Alignment", "Brakes", "Aero install"], dist: 4.6, rating: 4.7, reviews: 188, ratingSource: "Sample", open: "Tue–Sat 9:00–19:00", openNow: true, phone: "+1 718-555-0199", addr: "Long Island City, Queens, NY", x: 62, y: 34 },
+  { id: "s3", name: "Hudson Wrap & Tint", services: ["Wrap", "Tint", "PPF"], dist: 3.1, rating: 4.6, reviews: 96, ratingSource: "Sample", open: "Mon–Fri 8:30–17:30", openNow: false, phone: "+1 201-555-0110", addr: "Jersey City, NJ", x: 22, y: 46 },
+  { id: "s4", name: "EV Garage Hoboken", services: ["Wheels & tires", "TPMS", "EV service"], dist: 2.4, rating: 4.9, reviews: 141, ratingSource: "Sample", open: "Mon–Sat 9:00–18:00", openNow: true, phone: "+1 201-555-0175", addr: "Hoboken, NJ", x: 28, y: 30 },
+  { id: "s5", name: "Garden State Tire & Align", services: ["Wheels & tires", "Alignment", "TPMS"], dist: 7.8, rating: 4.3, reviews: 402, ratingSource: "Sample", open: "Daily 7:30–20:00", openNow: true, phone: "+1 973-555-0133", addr: "Newark, NJ", x: 10, y: 70 },
+  { id: "s6", name: "Bushwick Paint & Body", services: ["Paint", "Wrap", "Aero install"], dist: 3.6, rating: 4.5, reviews: 77, ratingSource: "Sample", open: "Mon–Fri 9:00–18:00", openNow: true, phone: "+1 718-555-0186", addr: "Bushwick, Brooklyn, NY", x: 70, y: 52 },
+];
+export const SERVICE_FOR: Record<string, string> = { wheels: "Wheels & tires", tires: "Wheels & tires", aero: "Aero install", paint: "Wrap", height: "Suspension", brakes: "Brakes", tint: "Tint" };

@@ -1,95 +1,86 @@
 "use client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { BuildConfig } from "./logic";
+import { BuildConfig, STOCK } from "./build";
+import { VehicleSpec, vehicleSpec } from "./vehicles";
 
-export type MyVehicle = {
-  id: string;
-  vehicleId: string; // catalog id ("" if unknown / not in dataset)
+export type MyCar = {
   year: number;
   make: string;
   model: string;
   trim: string;
+  specId?: string; // curated spec id when matched
+  specSource: "curated" | "api" | "none";
   location: string;
-  photo?: string; // data URL (stored locally only)
-  mods: string[];
+  vin?: string;
+  apiSpec?: VehicleSpec; // spec returned by /api/specs for non-curated cars
 };
 
-export type BuildStatus = "想法" | "比较中" | "已购买" | "已安装";
-export type BuildVersion = { id: string; name: string; config: BuildConfig; createdAt: number; preview?: string };
-export type Build = {
-  id: string;
-  name: string;
-  myVehicleId?: string;
-  fromCaseId?: string;
-  goal: string;
-  style: string;
-  budget: number;
-  usage: string;
-  versions: BuildVersion[];
-  activeVersion: string;
-  status: BuildStatus;
-  updatedAt: number;
-};
+export type SavedBuild = { id: string; name: string; config: BuildConfig; car?: MyCar; status: "Idea" | "Comparing" | "Purchased" | "Installed"; updatedAt: number; fromInspo?: string };
 
 type State = {
-  vehicles: MyVehicle[];
-  activeVehicleId?: string;
-  builds: Build[];
+  car?: MyCar;
+  config: BuildConfig;
+  past: BuildConfig[];
+  future: BuildConfig[];
+  saved: SavedBuild[];
   favorites: string[];
-  compareCases: string[];
+  fromInspo?: string;
   toast?: { id: number; text: string };
-  addVehicle: (v: MyVehicle) => void;
-  updateVehicle: (id: string, patch: Partial<MyVehicle>) => void;
-  removeVehicle: (id: string) => void;
-  setActiveVehicle: (id?: string) => void;
-  upsertBuild: (b: Build) => void;
-  removeBuild: (id: string) => void;
-  toggleFav: (caseId: string) => void;
-  toggleCompare: (caseId: string) => void;
-  clearCompare: () => void;
-  notify: (text: string) => void;
+  coachDone: boolean;
+  setCar: (c?: MyCar) => void;
+  set: (fn: (c: BuildConfig) => BuildConfig) => void;
+  load: (c: BuildConfig, fromInspo?: string) => void;
+  undo: () => void;
+  redo: () => void;
+  reset: () => void;
+  save: (name: string, id?: string) => string;
+  updateSaved: (id: string, patch: Partial<SavedBuild>) => void;
+  removeSaved: (id: string) => void;
+  toggleFav: (id: string) => void;
+  notify: (t: string) => void;
+  setCoachDone: () => void;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
 export const useStore = create<State>()(
   persist(
-    (set) => ({
-      vehicles: [],
-      builds: [],
+    (set, get) => ({
+      config: STOCK,
+      past: [],
+      future: [],
+      saved: [],
       favorites: [],
-      compareCases: [],
-      addVehicle: (v) => set((s) => ({ vehicles: [...s.vehicles, v], activeVehicleId: v.id })),
-      updateVehicle: (id, patch) => set((s) => ({ vehicles: s.vehicles.map((v) => (v.id === id ? { ...v, ...patch } : v)) })),
-      removeVehicle: (id) => set((s) => ({ vehicles: s.vehicles.filter((v) => v.id !== id), activeVehicleId: s.activeVehicleId === id ? undefined : s.activeVehicleId })),
-      setActiveVehicle: (id) => set({ activeVehicleId: id }),
-      upsertBuild: (b) => set((s) => ({ builds: s.builds.some((x) => x.id === b.id) ? s.builds.map((x) => (x.id === b.id ? b : x)) : [b, ...s.builds] })),
-      removeBuild: (id) => set((s) => ({ builds: s.builds.filter((b) => b.id !== id) })),
+      coachDone: false,
+      setCar: (car) => set({ car }),
+      set: (fn) => set((s) => ({ past: [...s.past.slice(-40), s.config], future: [], config: fn(s.config) })),
+      load: (c, fromInspo) => set((s) => ({ past: [...s.past, s.config], future: [], config: c, fromInspo })),
+      undo: () => set((s) => (s.past.length ? { config: s.past[s.past.length - 1], past: s.past.slice(0, -1), future: [s.config, ...s.future] } : s)),
+      redo: () => set((s) => (s.future.length ? { config: s.future[0], future: s.future.slice(1), past: [...s.past, s.config] } : s)),
+      reset: () => set((s) => ({ past: [...s.past, s.config], future: [], config: STOCK, fromInspo: undefined })),
+      save: (name, id) => {
+        const s = get();
+        const nid = id ?? uid();
+        const b: SavedBuild = { id: nid, name, config: s.config, car: s.car, status: "Idea", updatedAt: Date.now(), fromInspo: s.fromInspo };
+        set({ saved: s.saved.some((x) => x.id === nid) ? s.saved.map((x) => (x.id === nid ? { ...x, ...b, status: x.status } : x)) : [b, ...s.saved] });
+        return nid;
+      },
+      updateSaved: (id, patch) => set((s) => ({ saved: s.saved.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: Date.now() } : x)) })),
+      removeSaved: (id) => set((s) => ({ saved: s.saved.filter((x) => x.id !== id) })),
       toggleFav: (id) => set((s) => ({ favorites: s.favorites.includes(id) ? s.favorites.filter((f) => f !== id) : [...s.favorites, id] })),
-      toggleCompare: (id) =>
-        set((s) => ({ compareCases: s.compareCases.includes(id) ? s.compareCases.filter((f) => f !== id) : [...s.compareCases, id].slice(-3) })),
-      clearCompare: () => set({ compareCases: [] }),
       notify: (text) => set({ toast: { id: Date.now(), text } }),
+      setCoachDone: () => set({ coachDone: true }),
     }),
-    { name: "fitroom-v1", partialize: (s) => ({ vehicles: s.vehicles, activeVehicleId: s.activeVehicleId, builds: s.builds, favorites: s.favorites, compareCases: s.compareCases }) }
+    { name: "offset-v2", partialize: (s) => ({ car: s.car, config: s.config, saved: s.saved, favorites: s.favorites, fromInspo: s.fromInspo, coachDone: s.coachDone }) }
   )
 );
 
-export function useActiveVehicle() {
-  return useStore((s) => s.vehicles.find((v) => v.id === s.activeVehicleId));
+export function specOf(car?: MyCar): VehicleSpec | undefined {
+  if (!car) return undefined;
+  return car.apiSpec ?? vehicleSpec(car.specId);
 }
-
-// share links: encode build into URL (no backend needed for the prototype)
-export function encodeBuild(b: Build, v?: MyVehicle) {
-  const payload = { b: { ...b, versions: b.versions.map((x) => ({ ...x, preview: undefined })) }, v: v ? { ...v, photo: undefined } : undefined };
-  const json = JSON.stringify(payload);
-  return typeof window === "undefined" ? "" : btoa(unescape(encodeURIComponent(json)));
-}
-export function decodeBuild(s: string): { b: Build; v?: MyVehicle } | null {
-  try {
-    return JSON.parse(decodeURIComponent(escape(atob(s))));
-  } catch {
-    return null;
-  }
+export function useSpec() {
+  const car = useStore((s) => s.car);
+  return specOf(car);
 }
