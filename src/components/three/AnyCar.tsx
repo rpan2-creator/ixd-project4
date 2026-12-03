@@ -20,6 +20,11 @@ export function tireDiameterM(tire?: string) {
 }
 
 function toPhysical(src: THREE.Material) {
+  if ((src as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) {
+    const c = (src as THREE.MeshPhysicalMaterial).clone();
+    c.clearcoat = Math.max(c.clearcoat, 1);
+    return c;
+  }
   const p = new THREE.MeshPhysicalMaterial();
   if ((src as THREE.MeshStandardMaterial).isMeshStandardMaterial) THREE.MeshStandardMaterial.prototype.copy.call(p, src as THREE.MeshStandardMaterial);
   else if ((src as THREE.MeshBasicMaterial).color) p.color.copy((src as THREE.MeshBasicMaterial).color);
@@ -43,12 +48,24 @@ export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hin
       swap.set(m, p);
       return { mat: p, map: p.map };
     });
+    // glass: normalise to a dark, non-transmissive automotive glass (transmission is expensive and
+    // renders white without a transmission pass on some exports)
     const glass = a.mats.glass.map((m) => {
       const g = toPhysical(m);
+      const o = m as THREE.MeshPhysicalMaterial;
+      g.transmission = 0;
       g.transparent = true;
+      g.depthWrite = false;
       g.clearcoat = 0;
+      g.metalness = 0.1;
+      g.roughness = 0.02;
+      const hsl = { h: 0, s: 0, l: 0 };
+      g.color.getHSL(hsl);
+      const baseOpacity = (o.transmission ?? 0) > 0.1 || o.opacity > 0.9 ? 0.42 : Math.max(0.3, o.opacity);
+      if (hsl.l > 0.35) g.color.setHSL(hsl.h, hsl.s * 0.5, 0.12);
+      g.opacity = baseOpacity;
       swap.set(m, g);
-      return { mat: g, opacity: (m as THREE.MeshStandardMaterial).opacity ?? 0.4, color: g.color.clone() };
+      return { mat: g, opacity: baseOpacity, color: g.color.clone() };
     });
     const tails = a.mats.tails.map((m) => {
       const t = toPhysical(m);

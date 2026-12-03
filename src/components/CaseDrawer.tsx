@@ -1,0 +1,223 @@
+"use client";
+import { AnimatePresence, motion } from "framer-motion";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ArrowRight, Bookmark, BookmarkCheck, Box, Check, ExternalLink, Loader2, Search, Sparkles, X } from "lucide-react";
+import { applyMapping, type ApplyResult } from "@/lib/applyCase";
+import { CATEGORIES } from "@/lib/catalog";
+import { useStore } from "@/lib/store";
+
+export type CaseItem = {
+  id?: string;
+  url: string;
+  title: string;
+  site?: string;
+  kind?: string;
+  summary?: string;
+  parts?: string[];
+  cost_text?: string | null;
+  image?: string | null;
+  video_id?: string | null;
+  make?: string | null;
+  model?: string | null;
+  year?: number | null;
+  categories?: string[];
+  styles?: string[];
+  vehicle?: string | null;
+};
+
+export const caseCost = (c: CaseItem) => {
+  const m = c.cost_text?.replace(/,/g, "").match(/\$?\s?(\d{3,6})(?:\s?k)?/i);
+  if (!m) return null;
+  const n = +m[1];
+  return /\dk/i.test(c.cost_text ?? "") && n < 1000 ? n * 1000 : n;
+};
+
+export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen: (c: CaseItem) => void }) {
+  const saved = useStore((s) => s.cases.some((x) => x.url === c.url));
+  return (
+    <motion.button
+      layout
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: Math.min(i, 10) * 0.04, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      onClick={() => onOpen(c)}
+      className="group relative flex w-full flex-col overflow-hidden rounded-[22px] border border-line bg-bg2 text-left transition hover:border-line2"
+      data-cursor="hover"
+    >
+      <div className={`relative overflow-hidden bg-black ${c.image || c.video_id ? "aspect-[4/5]" : "aspect-[4/3]"}`}>
+        {c.image || c.video_id ? (
+          <img src={c.image ?? `https://i.ytimg.com/vi/${c.video_id}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition duration-[1.2s] ease-out group-hover:scale-[1.06]" onError={(e) => ((e.target as HTMLImageElement).style.opacity = "0")} />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_35%,rgba(255,90,31,0.14),transparent_65%)]">
+            <img src={`https://www.google.com/s2/favicons?domain=${c.site}&sz=64`} alt="" className="h-8 w-8 rounded-md opacity-80" />
+            <span className="text-[10px] uppercase tracking-[0.25em] text-dim">{c.site}</span>
+          </div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+        <div className="absolute left-3 top-3 flex gap-1">
+          {(c.styles ?? []).slice(0, 2).map((s) => (
+            <span key={s} className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] backdrop-blur">{s}</span>
+          ))}
+        </div>
+        {saved && <span className="absolute right-3 top-3 rounded-full bg-ok p-1 text-black"><BookmarkCheck size={11} /></span>}
+        <div className="absolute inset-x-0 bottom-0 p-4">
+          <div className="text-[10px] uppercase tracking-[0.18em] text-white/60">{c.vehicle ?? [c.year, c.make, c.model].filter(Boolean).join(" ")}</div>
+          <div className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug">{c.title}</div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-white/60">
+            <span>{c.parts?.length ? `${c.parts.length} parts` : c.kind}</span>
+            {c.cost_text && <span className="tabular-nums text-accent2">{c.cost_text}</span>}
+          </div>
+        </div>
+      </div>
+    </motion.button>
+  );
+}
+
+export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => void }) {
+  const router = useRouter();
+  const car = useStore((s) => s.car);
+  const config = useStore((s) => s.config);
+  const load = useStore((s) => s.load);
+  const toggleCase = useStore((s) => s.toggleCase);
+  const notify = useStore((s) => s.notify);
+  const saved = useStore((s) => (c ? s.cases.some((x) => x.url === c.url) : false));
+  const [state, setState] = useState<{ busy: boolean; res?: ApplyResult; err?: string }>({ busy: false });
+
+  const apply = async () => {
+    if (!c) return;
+    if (!car) {
+      notify("Add your car first — then apply this build");
+      router.push("/garage");
+      return;
+    }
+    setState({ busy: true });
+    try {
+      const r = await fetch("/api/ai/apply", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ case: c, car }) });
+      const j = await r.json();
+      if (j.error || j.needsKey) return setState({ busy: false, err: j.error ?? "AI not connected" });
+      setState({ busy: false, res: j });
+    } catch (e) {
+      setState({ busy: false, err: String(e) });
+    }
+  };
+  const open3D = () => {
+    if (!state.res) return;
+    load(applyMapping(config, state.res, true));
+    if (c && !saved) toggleCase({ url: c.url, title: c.title, site: c.site ?? "", summary: c.summary ?? "", parts: c.parts ?? [], image: c.image ?? null, category: (c.categories?.[0] as never) ?? "wheels" });
+    notify("Build applied to your car");
+    router.push("/preview?tab=configure");
+  };
+  const sameCar = !!car && !!c?.model && c.model.toLowerCase() === car.model.toLowerCase();
+
+  return (
+    <AnimatePresence>
+      {c && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[90] flex justify-end bg-black/60 backdrop-blur-sm" onClick={onClose}>
+          <motion.aside
+            initial={{ x: 60, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 60, opacity: 0 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-[#0b0c0f] shadow-2xl"
+          >
+            <button onClick={onClose} className="absolute right-4 top-4 z-10 rounded-full bg-black/60 p-2 backdrop-blur" aria-label="Close"><X size={16} /></button>
+            <div className="relative aspect-[16/10] shrink-0 overflow-hidden bg-black">
+              {c.video_id ? (
+                <iframe src={`https://www.youtube-nocookie.com/embed/${c.video_id}`} title={c.title} className="h-full w-full" allow="encrypted-media; picture-in-picture" allowFullScreen />
+              ) : c.image ? (
+                <img src={c.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-dim">No photo on the source page — open it to see the build</div>
+              )}
+              {!c.video_id && <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0b0c0f] to-transparent" />}
+            </div>
+            <div className="space-y-6 p-6 md:p-8">
+              <div>
+                <div className="hud-label">{c.vehicle ?? [c.year, c.make, c.model].filter(Boolean).join(" ")} · {c.site}</div>
+                <h2 className="mt-2 text-2xl font-semibold leading-tight md:text-3xl" style={{ fontStretch: "112%" }}>{c.title}</h2>
+                {c.summary && <p className="mt-3 text-sm leading-relaxed text-muted">{c.summary}</p>}
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {(c.styles ?? []).map((s) => <span key={s} className="rounded-full bg-white/5 px-2.5 py-1 text-[11px] hairline">{s}</span>)}
+                  {(c.categories ?? []).map((k) => <span key={k} className="rounded-full bg-accent/10 px-2.5 py-1 text-[11px] text-accent">{CATEGORIES.find((x) => x.id === k)?.label ?? k}</span>)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl p-4 hairline">
+                  <div className="hud-label">Parts listed</div>
+                  <div className="mt-1 text-2xl font-semibold tabular-nums">{c.parts?.length ?? 0}</div>
+                </div>
+                <div className="rounded-2xl p-4 hairline">
+                  <div className="hud-label">Reported cost</div>
+                  <div className="mt-1 text-2xl font-semibold tabular-nums">{c.cost_text ?? "—"}</div>
+                </div>
+              </div>
+
+              {c.parts?.length ? (
+                <div>
+                  <div className="hud-label mb-2">What they changed</div>
+                  <ul className="divide-y divide-line rounded-2xl hairline">
+                    {c.parts.map((p) => (
+                      <li key={p} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                        <span>{p}</span>
+                        <a href={`/parts?q=${encodeURIComponent(p)}`} className="flex shrink-0 items-center gap-1 text-[11px] text-muted hover:text-accent"><Search size={11} /> Find it</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {/* apply */}
+              <div className="rounded-3xl border border-accent/30 bg-accent/[0.06] p-5">
+                <div className="flex items-start gap-3">
+                  <Sparkles size={18} className="mt-0.5 shrink-0 text-accent" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">Put this build on {car ? `your ${car.model}` : "your car"}</div>
+                    <p className="mt-1 text-xs text-muted">
+                      {car ? (sameCar ? "Same model as yours — " : `This build is on a ${c.model ?? "different car"}. `) : ""}
+                      AI matches each part to our catalog (wheel brand and size, colour, aero, ride height) and loads it onto your 3D model. Fitment is then checked against your car.
+                    </p>
+                    {state.err && <div className="mt-2 text-xs text-bad">{state.err}</div>}
+                    {state.res && (
+                      <div className="mt-3 space-y-1.5 text-xs">
+                        {(state.res.matched ?? []).map((m) => (
+                          <div key={m.part} className="flex gap-2"><Check size={12} className="mt-0.5 shrink-0 text-ok" /><span><span className="text-ink">{m.part}</span> <span className="text-muted">→ {m.as}</span></span></div>
+                        ))}
+                        {(state.res.unmatched ?? []).map((m) => (
+                          <div key={m} className="flex gap-2 text-muted"><span className="w-3 shrink-0 text-center">·</span>{m} <span className="text-dim">(added to your plan as a web part)</span></div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {!state.res ? (
+                        <button onClick={apply} disabled={state.busy} className="flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-black disabled:opacity-60">
+                          {state.busy ? <Loader2 size={14} className="animate-spin" /> : <Box size={14} />} {state.busy ? "Matching parts…" : "Apply to my car"}
+                        </button>
+                      ) : (
+                        <button onClick={open3D} className="group flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-black">
+                          Open in 3D Studio <ArrowRight size={14} className="transition group-hover:translate-x-0.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => { toggleCase({ url: c.url, title: c.title, site: c.site ?? "", summary: c.summary ?? "", parts: c.parts ?? [], image: c.image ?? null, category: (c.categories?.[0] as never) ?? "wheels" }); notify(saved ? "Removed from plan" : "Saved to your plan"); }} className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-sm ${saved ? "bg-ok text-black" : "hairline"}`}>
+                  {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />} {saved ? "Saved" : "Save to plan"}
+                </button>
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm hairline">
+                  Open source <ExternalLink size={13} />
+                </a>
+              </div>
+              <p className="text-[11px] text-dim">Photos and text belong to the original author on {c.site}. OFFSET links to the source.</p>
+            </div>
+          </motion.aside>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

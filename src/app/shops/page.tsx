@@ -48,7 +48,7 @@ export default function Shops() {
   if (!h) return <div className="h-screen" />;
   return (
     <>
-      <PageHero kicker="Step 7 · Buy & install" title="BUY IT. GET IT DONE." desc="Shops near you that do exactly this work, found live with their own websites, plus one-tap buy links for every part. Send any shop your full build in one message.">
+      <PageHero kicker="Shops · buy & install" title="BUY IT. GET IT DONE." desc="Shops near you that do exactly this work, found live with their own websites, plus one-tap buy links for every part. Send any shop your full build in one message.">
         <form onSubmit={(e) => { e.preventDefault(); if (car) setCar({ ...car, location: loc }); }} className="mt-6 flex max-w-md items-center gap-2 rounded-full bg-white/5 p-1.5 pl-4 hairline">
           <MapPin size={14} className="text-accent" />
           <input value={loc} onChange={(e) => setLoc(e.target.value)} className="flex-1 bg-transparent text-sm outline-none" aria-label="Your location" />

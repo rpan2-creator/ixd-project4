@@ -44,7 +44,7 @@ export default function Goals() {
   const toggle = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   return (
     <>
-      <PageHero kicker="Step 2 · What do you want to change?" title="YOUR GOALS" desc="Pick the parts you're thinking about, what you want the car to feel like, a budget and who will install it. Every later step — real builds, parts, prices, shops — is filtered by this.">
+      <PageHero kicker="Goals · optional" title="YOUR GOALS" desc="Pick the parts you're thinking about, what you want the car to feel like, a budget and who will install it. Every later step — real builds, parts, prices, shops — is filtered by this.">
         {car ? (
           <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-sm hairline">
             <Car size={14} className="text-ok" /> {car.year} {car.make} {car.model} {car.trim}

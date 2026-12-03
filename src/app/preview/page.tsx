@@ -13,16 +13,16 @@ import { useHydrated } from "@/components/ui";
 
 type Tab = "exact" | "configure" | "photo";
 const TABS: { id: Tab; label: string; icon: typeof Box; hint: string }[] = [
-  { id: "exact", label: "Your exact car · 3D", icon: Eye, hint: "Detailed model of your make & model" },
-  { id: "configure", label: "Mod configurator", icon: Layers, hint: "Swap parts live" },
-  { id: "photo", label: "Your photo", icon: Camera, hint: "Wheels on your own photo" },
+  { id: "configure", label: "My car · 3D Studio", icon: Layers, hint: "Your car's own 3D model — swap parts live" },
+  { id: "photo", label: "On my photo", icon: Camera, hint: "Wheels on your own photo" },
+  { id: "exact", label: "Community 3D", icon: Eye, hint: "Browse other 3D models of your car, stock and modified" },
 ];
 
 function Inner() {
   const h = useHydrated();
   const sp = useSearchParams();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>((sp.get("tab") as Tab) ?? "exact");
+  const [tab, setTab] = useState<Tab>((sp.get("tab") as Tab) ?? "configure");
   useEffect(() => {
     const t = sp.get("tab") as Tab | null;
     if (t) setTab(t);

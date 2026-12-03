@@ -18,7 +18,7 @@ export default function Garage() {
   const showPicker = h && (!car || editing);
   return (
     <>
-      <PageHero kicker="Step 1 · Your car" title="YOUR CAR" desc="Pick your exact car once. Every part you try is checked against these specs — and the trim matters, because brake packages change the smallest wheel that fits." />
+      <PageHero kicker="My car" title="YOUR CAR" desc="Pick your exact car once. Every part you try is checked against these specs — and the trim matters, because brake packages change the smallest wheel that fits." />
       <div className="mx-auto max-w-[1500px] px-5 md:px-10">
         <AnimatePresence mode="wait">
           {showPicker ? (

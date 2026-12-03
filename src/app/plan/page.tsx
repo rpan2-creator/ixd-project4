@@ -48,7 +48,7 @@ export default function Plan() {
   if (!h) return <div className="h-screen" />;
   return (
     <>
-      <PageHero kicker="Step 8 · Your build plan" title="MY PLAN" desc="Everything in one place: your car, the look, the parts, what it costs, what still needs confirming. Save versions, track status, share with friends or a shop." />
+      <PageHero kicker="My plans" title="MY PLAN" desc="Everything in one place: your car, the look, the parts, what it costs, what still needs confirming. Save versions, track status, share with friends or a shop." />
       <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
         <section className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="overflow-hidden rounded-3xl border border-line">

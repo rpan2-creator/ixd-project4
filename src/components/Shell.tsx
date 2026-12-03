@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, Menu, Sparkles, X } from "lucide-react";
+import { ArrowRight, Car as CarIcon, Check, Menu, Sparkles, X } from "lucide-react";
 import { FIT_COLOR, STOCK, fitSummary, lineItems, totals, usd } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import { useHydrated } from "./ui";
@@ -19,6 +19,58 @@ export const STEPS = [
   { n: 7, href: "/shops", label: "Buy & install" },
   { n: 8, href: "/plan", label: "My plan" },
 ];
+
+/* Hub navigation: every area is reachable from anywhere — no forced sequence. */
+export const HUB = [
+  { href: "/inspiration", label: "Discover", match: ["/inspiration"] },
+  { href: "/preview?tab=configure", label: "3D Studio", match: ["/preview", "/studio"] },
+  { href: "/parts", label: "Parts & fit", match: ["/parts"] },
+  { href: "/cost", label: "Budget", match: ["/cost"] },
+  { href: "/shops", label: "Shops", match: ["/shops"] },
+];
+
+export function nextFor(path: string, hasCar: boolean): { href: string; label: string } {
+  if (!hasCar && !path.startsWith("/garage")) return { href: "/garage", label: "Add your car" };
+  if (path.startsWith("/inspiration")) return { href: "/preview?tab=configure", label: "Try it in 3D" };
+  if (path.startsWith("/preview")) return { href: "/parts", label: "Parts & fit" };
+  if (path.startsWith("/parts")) return { href: "/cost", label: "See the budget" };
+  if (path.startsWith("/cost")) return { href: "/shops", label: "Find a shop" };
+  if (path.startsWith("/shops")) return { href: "/plan", label: "Save my plan" };
+  if (path.startsWith("/goals")) return { href: "/inspiration", label: "See matching builds" };
+  if (path.startsWith("/plan")) return { href: "/shops", label: "Contact a shop" };
+  return { href: "/preview?tab=configure", label: "Open 3D Studio" };
+}
+
+function HubNav() {
+  const path = usePathname();
+  return (
+    <nav aria-label="Main" className="flex items-center gap-0.5">
+      {HUB.map((n) => {
+        const active = n.match.some((m) => path.startsWith(m));
+        return (
+          <Link key={n.href} href={n.href} className={`relative rounded-full px-3.5 py-1.5 text-[13px] transition ${active ? "text-ink" : "text-muted hover:text-ink"}`} data-cursor="hover" aria-current={active ? "page" : undefined}>
+            {active && <motion.span layoutId="hub-pill" className="absolute inset-0 rounded-full bg-white/10" transition={{ type: "spring", stiffness: 320, damping: 30 }} />}
+            <span className="relative">{n.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function CarChip() {
+  const h = useHydrated();
+  const car = useStore((s) => s.car);
+  if (!h) return null;
+  return (
+    <Link href="/garage" className="group hidden items-center gap-2 rounded-full bg-white/5 py-1.5 pl-2 pr-3 text-xs hairline transition hover:bg-white/10 sm:flex" data-cursor="hover">
+      <span className={`flex h-6 w-6 items-center justify-center rounded-full ${car ? "bg-accent text-black" : "bg-white/10 text-muted"}`}>
+        <CarIcon size={13} />
+      </span>
+      {car ? <span className="max-w-[150px] truncate">{car.year} {car.make} {car.model}</span> : <span className="text-muted">Add your car</span>}
+    </Link>
+  );
+}
 
 export function useJourney() {
   const h = useHydrated();
@@ -123,9 +175,10 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
             <span className="font-display text-sm tracking-[0.3em]">OFFSET</span>
           </Link>
           <div className="hidden md:block">
-            <StepRail />
+            <HubNav />
           </div>
           <div className="flex items-center gap-2">
+            <CarChip />
             <button onClick={onAdvisor} className="group hidden items-center gap-2 rounded-full border border-line2 px-3 py-2 text-xs text-muted transition hover:border-fuchsia-400/50 hover:text-ink lg:flex" data-cursor="hover">
               <Sparkles size={14} className="text-fuchsia-300 transition group-hover:rotate-12" />
               Advisor
@@ -149,7 +202,7 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
               </button>
             </div>
             <div className="mt-8 flex flex-col gap-2">
-              {STEPS.map((s) => ({ href: s.href, label: s.label, k: `0${s.n}` })).map((n, i) => (
+              {[{ href: "/garage", label: "My car" }, ...HUB, { href: "/plan", label: "My plans" }].map((n, i) => ({ ...n, k: `0${i + 1}` })).map((n, i) => (
                 <motion.div key={n.href} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + i * 0.06 }}>
                   <Link href={n.href} className="flex items-baseline justify-between border-b border-line py-4">
                     <span className="font-display text-2xl">{n.label}</span>
@@ -179,10 +232,7 @@ function BuildBar() {
   t.low += webLow;
   t.high += webLow;
   const f = fitSummary(lines);
-  const idx = STEPS.findIndex((s) => path.startsWith(s.href));
-  const nx = !car ? STEPS[0] : STEPS[Math.min(STEPS.length - 1, (idx < 0 ? 0 : idx) + 1)];
-  const next = { href: nx.href, label: idx === STEPS.length - 1 ? "Preview" : `Next: ${nx.label}` };
-  if (idx === STEPS.length - 1) next.href = "/preview";
+  const next = nextFor(path, !!car);
   return (
     <motion.div initial={{ y: 100 }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 26, delay: 0.3 }} className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-24px)] max-w-3xl -translate-x-1/2">
       <div className="glass flex items-center gap-3 rounded-full p-1.5 pl-5 shadow-2xl">
