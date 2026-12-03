@@ -276,7 +276,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   {
     const isPlaceholder = (m: THREE.Mesh) => matsOf(m).every((mt) => {
       const st = mt as THREE.MeshStandardMaterial;
-      if (!st?.color || st.map) return false;
+      if (!st?.color || st.map || PAINT_RE.test(mt.name) || /white|chrome|silver/i.test(mt.name)) return false;
       const hsl = { h: 0, s: 0, l: 0 };
       st.color.getHSL(hsl);
       return hsl.l > 0.85 && hsl.s < 0.1 && (st.metalness ?? 0) < 0.5;
