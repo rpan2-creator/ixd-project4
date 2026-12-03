@@ -122,22 +122,21 @@ export function Reveal({ children, delay = 0, className = "", y = 40 }: { childr
 
 /* Split text reveal — big display headings */
 export function SplitText({ text, className = "", delay = 0, stagger = 0.035 }: { text: string; className?: string; delay?: number; stagger?: number }) {
+  // The observer sits on the outer span: the clipped inner glyphs would never intersect.
   return (
-    <span className={className} aria-label={text}>
+    <motion.span className={className} aria-label={text} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.1 }}>
       {text.split("").map((ch, i) => (
         <span key={i} className="inline-block overflow-hidden align-bottom" aria-hidden>
           <motion.span
             className="inline-block"
-            initial={{ y: "110%", rotate: 8 }}
-            whileInView={{ y: "0%", rotate: 0 }}
-            viewport={{ once: true }}
+            variants={{ hidden: { y: "110%", rotate: 8 }, show: { y: "0%", rotate: 0 } }}
             transition={{ duration: 0.9, delay: delay + i * stagger, ease: [0.16, 1, 0.3, 1] }}
           >
             {ch === " " ? " " : ch}
           </motion.span>
         </span>
       ))}
-    </span>
+    </motion.span>
   );
 }
 
