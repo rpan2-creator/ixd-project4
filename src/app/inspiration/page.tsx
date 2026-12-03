@@ -90,7 +90,7 @@ function Inner() {
                 return (
                   <motion.article key={c.url} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-bg2 hover:border-line2">
                     <a href={c.url} target="_blank" rel="noopener noreferrer" className="relative block aspect-[4/3] overflow-hidden bg-black">
-                      {c.image ? <img src={c.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /> : <div className="flex h-full items-center justify-center text-xs text-dim">{c.site}</div>}
+                      {c.image ? <img src={c.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /> : <div className="flex h-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.08),transparent_70%)] text-xs text-dim"><img src={`https://www.google.com/s2/favicons?domain=${c.site}&sz=64`} alt="" className="h-8 w-8 rounded-md opacity-80" /><span className="uppercase tracking-[0.2em]">{c.site}</span><span className="text-[10px] opacity-60">{c.kind}</span></div>}
                       <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-[10px] backdrop-blur">{c.kind ?? "web"} · {c.site}</span>
                     </a>
                     <div className="flex flex-1 flex-col p-4">
