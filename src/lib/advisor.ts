@@ -19,7 +19,11 @@ export function parseIntent(q: string): Intent {
   add(/daily|comfort|commute|everyday|practical/, "Daily", "daily-friendly");
   add(/clean|subtle|oem|factory|understated|classy/, "OEM+", "clean OEM+");
   add(/low|stance|slammed|lowered|fitment/, "Stance", "lowered stance");
-  add(/show|loud|wild|head ?turn|bold/, "Show", "show car");
+  const neg = (w: string) => new RegExp(`(nothing|not|no|without|never)\\s+(too\\s+)?${w}`).test(s);
+  if (/show|loud|wild|head ?turn|bold/.test(s) && !neg("loud") && !neg("wild") && !neg("bold")) {
+    styles.add("Show");
+    kw.push("show car");
+  }
   let budgetMax: number | undefined;
   const m = s.match(/\$\s?(\d[\d,]*)(k)?|(\d[\d,]*)\s?(k|dollars|usd|bucks)/);
   if (m) {
@@ -44,7 +48,7 @@ export function suggest(intent: Intent, v?: VehicleSpec, trim?: string) {
   const has = (st: Style) => intent.styles.includes(st);
   const pickWheel = () => {
     const pool = has("Track") ? ["apex-ec7", "enkei-rpf1", "volk-te37-ultra", "gram-57cr"] : has("OEM+") ? ["bbs-cir", "hre-ff04", "volk-te37-ultra"] : has("Show") || has("Stance") ? ["vossen-hf5", "bbs-cir", "hre-ff04"] : ["hre-ff04", "forgestar-f14", "bbs-cir", "enkei-rpf1"];
-    return pool;
+    return [...pool, ...WHEELS.map((w) => w.id).filter((id) => !pool.includes(id))];
   };
   let best: { config: BuildConfig; low: number; high: number } | null = null;
   for (const wid of pickWheel()) {
@@ -64,13 +68,26 @@ export function suggest(intent: Intent, v?: VehicleSpec, trim?: string) {
       const wl = lines.find((l) => l.cat === "wheels" && l.partId);
       if (!wl || wl.fit === "nofit") continue;
       let t = totals(lines);
-      if (intent.budgetMax && t.high > intent.budgetMax) {
-        // trim extras until it fits the budget
-        cfg.aero = { ...cfg.aero, diffuser: false, skirts: false, wing: "none" };
-        cfg.height = "stock";
-        cfg.tint = "none";
-        if (intent.budgetMax < 4000) cfg.paint = STOCK.paint;
-        t = totals(lineItems(cfg, v, trim));
+      if (intent.budgetMax) {
+        // drop extras one at a time (least important first) until the estimate fits the budget
+        const steps: ((c: BuildConfig) => void)[] = [
+          (c) => (c.aero.diffuser = false),
+          (c) => (c.aero.wing = "none"),
+          (c) => (c.aero.skirts = false),
+          (c) => (c.tint = "none"),
+          (c) => !intent.color && (c.paint = STOCK.paint),
+          (c) => (c.height = c.height === "coilovers" ? "springs" : c.height),
+          (c) => (c.aero.trim = "stock"),
+          (c) => (c.aero.lip = false),
+          (c) => (c.height = "stock"),
+          (c) => (c.paint = STOCK.paint),
+          (c) => (c.tire = "conti-dws06"),
+        ];
+        for (const step of steps) {
+          if (t.high <= intent.budgetMax) break;
+          step(cfg);
+          t = totals(lineItems(cfg, v, trim));
+        }
         if (t.high > intent.budgetMax * 1.1) continue;
       }
       best = { config: cfg, low: t.low, high: t.high };
