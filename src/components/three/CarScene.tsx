@@ -45,9 +45,10 @@ type Props = {
   focalX?: number;
   car?: SceneCar | null; // the user's own model; falls back to the reference body
   scrollZoom?: boolean; // false on pages that scroll, so the wheel scrolls the page
+  noDemo?: boolean; // never show the reference body (e.g. while the user's own model loads)
 };
 
-export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true }, ref) {
+export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true, noDemo = false }, ref) {
   const s = SCENES[mode];
   const cc = useRef<CameraControls>(null);
   useImperativeHandle(ref, () => ({
@@ -66,7 +67,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
         <directionalLight position={[4, 8, 3]} intensity={mode === "showroom" ? 1.2 : 0.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
         <Suspense fallback={null}>
           <Suspense fallback={null}>
-            <Car config={config} autoRotate={autoRotate} car={car} />
+            <Car config={config} autoRotate={autoRotate} car={car} noDemo={noDemo} />
           </Suspense>
           <Floor color={s.floor} mix={s.mix} />
           <Strips color={s.strips} mode={mode} />
@@ -122,7 +123,7 @@ function Focal({ cc, x }: { cc: React.RefObject<CameraControls | null>; x: numbe
   return null;
 }
 
-function Car({ config, autoRotate, car }: { config: BuildConfig; autoRotate: boolean; car?: SceneCar | null }) {
+function Car({ config, autoRotate, car, noDemo }: { config: BuildConfig; autoRotate: boolean; car?: SceneCar | null; noDemo?: boolean }) {
   const g = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     if (autoRotate && g.current) g.current.rotation.y += dt * 0.18;
@@ -133,7 +134,7 @@ function Car({ config, autoRotate, car }: { config: BuildConfig; autoRotate: boo
         <CarBoundary k={car.url} onError={car.onError} fallback={<CarModel config={config} />}>
           <AnyCar url={car.url} hints={car.hints} config={config} tire={car.tire} onReady={car.onReady} />
         </CarBoundary>
-      ) : (
+      ) : noDemo ? null : (
         <CarModel config={config} />
       )}
       <AoShadow />

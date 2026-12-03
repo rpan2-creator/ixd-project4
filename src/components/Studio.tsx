@@ -111,7 +111,24 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#060608]">
       {/* 3D viewport */}
-      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} car={sceneCar} />
+      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} car={sceneCar} noDemo={!!car && (ms.status === "loading" || ms.status === "idle" || ms.status === "importing" || (ms.status === "ready" && !modelErr))} />
+      <AnimatePresence>
+        {car && (ms.status === "loading" || ms.status === "idle" || ms.status === "importing" || (ms.status === "ready" && !analysis && !modelErr)) && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+            <div className="flex flex-col items-center text-center">
+              <div className="relative h-24 w-24">
+                <span className="absolute inset-0 rounded-full border border-white/10" />
+                <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-accent" style={{ animationDuration: "1.1s" }} />
+                <span className="absolute inset-3 animate-spin rounded-full border border-transparent border-b-white/40" style={{ animationDuration: "1.8s", animationDirection: "reverse" }} />
+              </div>
+              <div className="font-display mt-6 text-2xl">Building your {car.model}</div>
+              <div className="mt-2 max-w-xs text-xs text-muted">
+                {ms.status === "importing" ? `First time anyone opened a ${car.year} ${car.make} ${car.model} — importing its 3D model into the library (about 10 s). Next time it opens instantly.` : ms.status === "ready" ? "Loading the model and fitting wheels, paint and glass…" : "Finding your car's 3D model…"}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* top-left: car + reference notice */}
       <div className="pointer-events-none absolute left-4 z-10 max-w-sm md:left-6" style={{ top: 80 + topOffset }}>
