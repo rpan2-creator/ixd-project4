@@ -125,17 +125,25 @@ export function SplitText({ text, className = "", delay = 0, stagger = 0.035 }: 
   // The observer sits on the outer span: the clipped inner glyphs would never intersect.
   return (
     <motion.span className={className} aria-label={text} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.1 }}>
-      {text.split("").map((ch, i) => (
-        <span key={i} className="inline-block overflow-hidden align-bottom" aria-hidden>
-          <motion.span
-            className="inline-block"
-            variants={{ hidden: { y: "110%", rotate: 8 }, show: { y: "0%", rotate: 0 } }}
-            transition={{ duration: 0.9, delay: delay + i * stagger, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {ch === " " ? " " : ch}
-          </motion.span>
-        </span>
-      ))}
+      {text.split(" ").map((word, w, words) => {
+        const offset = words.slice(0, w).join(" ").length + (w ? 1 : 0);
+        return (
+          <span key={w} className="inline-block whitespace-nowrap" aria-hidden>
+            {word.split("").map((ch, j) => (
+              <span key={j} className="inline-block overflow-hidden align-bottom">
+                <motion.span
+                  className="inline-block"
+                  variants={{ hidden: { y: "110%", rotate: 8 }, show: { y: "0%", rotate: 0 } }}
+                  transition={{ duration: 0.9, delay: delay + (offset + j) * stagger, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {ch}
+                </motion.span>
+              </span>
+            ))}
+            {w < words.length - 1 && <span className="inline-block">{" "}</span>}
+          </span>
+        );
+      })}
     </motion.span>
   );
 }
@@ -172,7 +180,7 @@ export function Ticker({ value, format = (n: number) => n.toLocaleString("en-US"
 export function FitBadge({ status, size = "md" }: { status: FitStatus; size?: "sm" | "md" }) {
   const c = FIT_COLOR[status];
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full border px-2.5 ${size === "sm" ? "py-0.5 text-[11px]" : "py-1 text-xs"} font-medium`} style={{ color: c, borderColor: `color-mix(in srgb, ${c} 40%, transparent)`, background: `color-mix(in srgb, ${c} 10%, transparent)` }}>
+    <span className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-2.5 ${size === "sm" ? "py-0.5 text-[11px]" : "py-1 text-xs"} font-medium`} style={{ color: c, borderColor: `color-mix(in srgb, ${c} 40%, transparent)`, background: `color-mix(in srgb, ${c} 10%, transparent)` }}>
       <span className="pulse-dot h-1.5 w-1.5 rounded-full" style={{ background: c, color: c }} />
       {FIT_LABEL[status]}
     </span>

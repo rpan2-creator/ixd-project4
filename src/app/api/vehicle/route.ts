@@ -16,7 +16,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ source: "NHTSA vPIC", year: x.ModelYear, make: x.Make, model: x.Model, trim: x.Trim });
     }
     if (make && year) {
-      const r = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear/make/${encodeURIComponent(make)}/modelyear/${year}?format=json`, { next: { revalidate: 86400 } });
+      const r = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear/make/${encodeURIComponent(make)}/modelyear/${year}/vehicletype/car?format=json`, { next: { revalidate: 86400 } });
       const j = await r.json();
       const models: string[] = Array.from(new Set<string>((j?.Results ?? []).map((m: { Model_Name: string }) => m.Model_Name))).sort();
       return NextResponse.json({ source: "NHTSA vPIC", models });
