@@ -81,6 +81,7 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
   const load = useStore((s) => s.load);
   const toggleCase = useStore((s) => s.toggleCase);
   const notify = useStore((s) => s.notify);
+  const addItem = useStore((s) => s.addItem);
   const saved = useStore((s) => (c ? s.cases.some((x) => x.url === c.url) : false));
   const [state, setState] = useState<{ busy: boolean; res?: ApplyResult; err?: string }>({ busy: false });
 
@@ -104,6 +105,11 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
   const open3D = () => {
     if (!state.res) return;
     load(applyMapping(config, state.res, true));
+    // parts our 3D catalog can't show still go into the plan, with a search link
+    for (const u of state.res.unmatched ?? []) {
+      const name = u.replace(/\s*\(.*\)\s*$/, "");
+      addItem({ category: ((c?.categories?.[0] as never) ?? "wheels"), brand: "", name, price_usd: null, price_text: null, url: `https://www.google.com/search?q=${encodeURIComponent(`${car?.year ?? ""} ${car?.make ?? ""} ${car?.model ?? ""} ${name}`)}`, retailer: "Web search", fitment: "unclear", fitment_note: `From build: ${c?.title ?? ""}`, source: "web" });
+    }
     if (c && !saved) toggleCase({ url: c.url, title: c.title, site: c.site ?? "", summary: c.summary ?? "", parts: c.parts ?? [], image: c.image ?? null, category: (c.categories?.[0] as never) ?? "wheels" });
     notify("Build applied to your car");
     router.push("/preview?tab=configure");

@@ -102,7 +102,7 @@ function Inner() {
       </section>
 
       {/* filter bar */}
-      <div className="sticky top-[60px] z-30 px-3 md:px-10">
+      <div className="sticky top-[78px] z-30 px-3 md:px-10">
         <div className="glass mx-auto max-w-[1500px] space-y-2 rounded-[22px] p-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-full bg-white/5 p-1">

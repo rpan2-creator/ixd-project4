@@ -166,7 +166,7 @@ export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hin
         e.mat.roughness = tip.rough;
       }
     }
-    for (const w of a.wheels) for (const m of w.meshes) m.visible = !swap;
+    for (const w of a.wheels) for (const m of w.meshes) m.visible = !swap && !m.userData.hidden;
   }, [config, mats, a, swap]);
 
   // animated ride height

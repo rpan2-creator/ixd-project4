@@ -41,6 +41,10 @@ const TRIM_RE = /(splitter|lip\b|diffuser|mirror_?cap|spoiler|side_?skirt)/i;
 const FRONT_RE = /(front|head|\bfl\b|\bfr\b|_fl|_fr|bonnet|hood|grille|grill|bumper_?f|vorne)/i;
 const REAR_RE = /(rear|tail|back|trunk|boot|\brl\b|\brr\b|_rl|_rr|exhaust|muffler|bumper_?r|hinten|diffuser)/i;
 
+const hide = (o: THREE.Object3D) => {
+  o.visible = false;
+  o.userData.hidden = true;
+};
 const matsOf = (m: THREE.Mesh) => (Array.isArray(m.material) ? m.material : [m.material]);
 
 function visibleMeshes(root: THREE.Object3D) {
@@ -104,7 +108,7 @@ function splitByCorner(mesh: THREE.Mesh, cx: number, cz: number) {
     p.updateMatrixWorld(true);
     parts.push(p);
   }
-  mesh.visible = false;
+  hide(mesh);
   mesh.userData.splitInto = parts;
   return parts;
 }
@@ -120,7 +124,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     const b = meshBox(m).getSize(new THREE.Vector3());
     const flat = [b.x, b.y, b.z].sort((a, c) => a - c);
     const isPlane = flat[0] < maxDim * 0.004 && flat[1] > maxDim * 0.9;
-    if (isPlane || (JUNK_RE.test(m.name) && !WHEEL_RE.test(m.name) && flat[0] < maxDim * 0.05)) m.visible = false;
+    if (isPlane || (JUNK_RE.test(m.name) && !WHEEL_RE.test(m.name) && flat[0] < maxDim * 0.05)) hide(m);
   }
 
   // stray parts far from the car (logos, lights, cameras left in the scene)
@@ -132,7 +136,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       const v = cs.map((c) => c[ax]);
       const lo = q(v, 0.08), hi = q(v, 0.92), E = Math.max(hi - lo, 1e-6);
       vis.forEach((m, i) => {
-        if (cs[i][ax] < lo - 0.7 * E || cs[i][ax] > hi + 0.7 * E) m.visible = false;
+        if (cs[i][ax] < lo - 0.7 * E || cs[i][ax] > hi + 0.7 * E) hide(m);
       });
     }
   }
@@ -267,6 +271,35 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   ({ wheels, box, S, C } = detect());
   canSwap = canSwap && wheels.length === 4;
 
+  // ── 4b. configurator exports stack variants in the same place (two roofs, two tyre brands…):
+  //        keep one per spot, preferring a real material over an untextured white placeholder
+  {
+    const isPlaceholder = (m: THREE.Mesh) => matsOf(m).every((mt) => {
+      const st = mt as THREE.MeshStandardMaterial;
+      if (!st?.color || st.map) return false;
+      const hsl = { h: 0, s: 0, l: 0 };
+      st.color.getHSL(hsl);
+      return hsl.l > 0.85 && hsl.s < 0.1 && (st.metalness ?? 0) < 0.5;
+    });
+    const tol = Math.max(S.x, S.y, S.z) * 0.004;
+    const groups = new Map<string, THREE.Mesh[]>();
+    for (const m of meshes) {
+      if (!m.visible) continue;
+      const b = meshBox(m);
+      const sz = b.getSize(new THREE.Vector3());
+      if (Math.max(sz.x, sz.y, sz.z) < Math.max(S.x, S.z) * 0.08) continue; // only sizeable parts
+      const k = [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((v) => Math.round(v / tol)).join(",");
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k)!.push(m);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const real = list.filter((m) => !isPlaceholder(m));
+      const keep = real[0] ?? list[0];
+      for (const m of list) if (m !== keep && (isPlaceholder(m) || real.length > 1)) hide(m);
+    }
+  }
+
   // ── 5. materials
   const usage = new Map<THREE.Material, { tris: number; box: THREE.Box3; names: string }>();
   const wheelSet = new Set(wheels.flatMap((w) => w.meshes));
@@ -294,6 +327,17 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       s.needsUpdate = true;
     }
     const meshNames = u.names.trim().split(/\s+/);
+    // untextured white placeholders on cabin parts → dark trim instead of glowing white
+    if (s.color && !s.map && !PAINT_RE.test(mt.name) && !GLASS_RE.test(mt.name) && !/white|chrome|light|lamp|led|silver/i.test(mt.name)) {
+      const hsl = { h: 0, s: 0, l: 0 };
+      s.color.getHSL(hsl);
+      const cabin = meshNames.filter((x) => /interior|dash|seat|door_?panel|console|roof|headliner|carbon|plastic|alcantara|trim|pillar|cabin|carpet/i.test(x)).length / Math.max(1, meshNames.length);
+      if (hsl.l > 0.85 && hsl.s < 0.1 && (s.metalness ?? 0) < 0.5 && cabin > 0.5) {
+        s.color.set("#1c1c1e");
+        s.roughness = Math.max(s.roughness ?? 0.6, 0.6);
+        s.needsUpdate = true;
+      }
+    }
     const intShare = meshNames.filter((x) => INT_RE.test(x)).length / Math.max(1, meshNames.length);
     const isGlass = by(hints.glass)(mt) || GLASS_RE.test(mt.name) || (s.transmission ?? 0) > 0.1 || (s.transparent && s.opacity < 0.9 && !OPAQUE_RE.test(mt.name));
     if (TAIL_RE.test(mt.name)) mats.tails.push(mt);
