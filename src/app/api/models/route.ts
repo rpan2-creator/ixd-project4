@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { serverSupabase } from "@/lib/cache";
+import { cached, serverSupabase } from "@/lib/cache";
+import { extractJSON } from "@/lib/ai";
 import { matchSpec } from "@/lib/vehicles";
 import { lastSearchError, licenseSlug, rankModels, searchSketchfabModels, thumb } from "@/lib/models";
 
@@ -27,7 +28,28 @@ export async function GET(req: Request) {
   const hits = await searchSketchfabModels(`${make} ${model}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
   const more = year ? await searchSketchfabModels(`${make} ${model}`, 24) : [];
   const seen = new Set<string>();
-  const ranked = rankModels([...hits, ...more].filter((h) => (seen.has(h.uid) ? false : (seen.add(h.uid), true))), { make, model, year, gen: year ? matchSpec(make, model, year)?.gen : undefined }, { modded }).slice(0, 8);
+  let ranked = rankModels([...hits, ...more].filter((h) => (seen.has(h.uid) ? false : (seen.add(h.uid), true))), { make, model, year, gen: year ? matchSpec(make, model, year)?.gen : undefined }, { modded }).slice(0, 14);
+  // let the model pick: stock body, right generation, most detailed
+  if (process.env.ANTHROPIC_API_KEY && ranked.length > 1) {
+    const order = await cached(`models-ai|${make}|${model}|${year ?? ""}|${modded ? 1 : 0}`.toLowerCase(), "models", `${year ?? ""} ${make} ${model}`, async () => {
+      const list = ranked.map(({ hit }, i) => `${i}: ${hit.name} (${hit.faceCount} faces)`).join("\n");
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({
+          model: process.env.ANTHROPIC_FAST_MODEL || "claude-haiku-5-5",
+          max_tokens: 2000,
+          system: `You choose 3D car models for a configurator. Target: ${modded ? "a MODIFIED / kitted" : "a STOCK road-going"} ${year ?? ""} ${make} ${model}. Rank candidate indices best-first. Strongly prefer: the same generation as the target year, the standard body style, ${modded ? "real aftermarket kits" : "factory appearance (no race cars, no body kits, no liveries, no concept/one-off, no different model like a Type R when the target is the base car)"}, higher detail. Drop candidates that are a different model or clearly wrong generation. Return ONLY JSON: {"order":[indices]}`,
+          messages: [{ role: "user", content: list }],
+        }),
+      }).then((x) => x.json());
+      const text = (r?.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
+      const o = extractJSON<{ order: number[] }>(text)?.order;
+      return o ? { payload: o } : null;
+    }).catch(() => null);
+    if (order?.payload?.length) ranked = order.payload.filter((i) => ranked[i]).map((i) => ranked[i]);
+  }
+  ranked = ranked.slice(0, 8);
   return NextResponse.json({
     model: library[0] ?? null,
     library,
