@@ -91,7 +91,7 @@ function Hero() {
   return (
     <section ref={ref} className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#060608]">
       <motion.div initial={{ opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 2.2, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-0" onPointerDown={() => setHold(true)}>
-        <CarScene config={show.cfg} autoRotate={!hold} className="h-full w-full" initial="hero" mode="night" car={sceneCar} focalX={-0.6} />
+        <CarScene config={show.cfg} autoRotate={!hold} className="h-full w-full" initial="hero" mode="night" car={sceneCar} focalX={-0.6} scrollZoom={false} />
       </motion.div>
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg via-transparent to-black/60" />
       <div className="pointer-events-none absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-black/80 via-black/30 to-transparent" />
@@ -262,11 +262,11 @@ function ByPart() {
 /* ───────────────────────── by style ───────────────────────── */
 const STYLE_TILES = [
   { s: "Track", d: "Aero, grip, brakes", photo: "photo-1617531653332-bd46c24f2068" },
-  { s: "Stance", d: "Low, wide, fitment", photo: "photo-1544636331-e26879cd4d9b" },
+  { s: "Stance", d: "Low, wide, fitment", photo: "photo-1580273916550-e323be2ae537" },
   { s: "OEM+", d: "Factory, only better", photo: "photo-1503376780353-7e6692767b70" },
   { s: "Clean", d: "Subtle, colour and wheels", photo: "photo-1555215695-3004980ad54e" },
-  { s: "Show", d: "Wrap, widebody, lights", photo: "photo-1494976388531-d1058494cdd8" },
-  { s: "Off-road", d: "Lift, A/T tires, armour", photo: "photo-1533473359331-0135ef1b58bf" },
+  { s: "Show", d: "Wrap, widebody, lights", photo: "photo-1511919884226-fd3cad34687c" },
+  { s: "Off-road", d: "Lift, A/T tires, armour", photo: "photo-1519641471654-76ce0107ad1b" },
 ];
 function ByStyle() {
   return (

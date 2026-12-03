@@ -44,9 +44,10 @@ type Props = {
   initial?: CamPreset;
   focalX?: number;
   car?: SceneCar | null; // the user's own model; falls back to the reference body
+  scrollZoom?: boolean; // false on pages that scroll, so the wheel scrolls the page
 };
 
-export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null }, ref) {
+export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true }, ref) {
   const s = SCENES[mode];
   const cc = useRef<CameraControls>(null);
   useImperativeHandle(ref, () => ({
@@ -87,6 +88,8 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
         </Environment>
         <CameraControls
           ref={cc}
+          mouseButtons={scrollZoom ? undefined : { left: 1, middle: 0, right: 0, wheel: 0 }}
+          touches={scrollZoom ? undefined : { one: 0, two: 0, three: 0 }}
           makeDefault
           enabled={interactive}
           minDistance={2.2}
