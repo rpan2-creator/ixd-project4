@@ -37,7 +37,7 @@ export type ModelAnalysis = {
 export type SketchfabHit = {
   uid: string;
   name: string;
-  license: { slug: string; label: string; url?: string } | null;
+  license: { slug?: string; label: string; uid?: string } | null;
   user: { displayName: string; username: string; profileUrl: string };
   faceCount: number;
   archives?: { glb?: { size: number } };
@@ -53,6 +53,18 @@ const LICENSE_URL: Record<string, string> = {
   "by-sa": "https://creativecommons.org/licenses/by-sa/4.0/",
   st: "https://sketchfab.com/licenses",
 };
+/** Sketchfab search results carry only a label; detail responses may carry a slug. */
+export function licenseSlug(l?: { slug?: string; label?: string } | null): string | null {
+  if (!l) return null;
+  if (l.slug) return l.slug;
+  const t = (l.label ?? "").toLowerCase();
+  if (/noncommercial|non-commercial|noderiv|editorial/.test(t)) return "nc";
+  if (/cc0|public domain/.test(t)) return "cc0";
+  if (/sharealike/.test(t)) return "by-sa";
+  if (/attribution/.test(t)) return "by";
+  if (/free standard|standard/.test(t)) return "st";
+  return null;
+}
 export const licenseUrl = (slug?: string | null) => (slug ? LICENSE_URL[slug] ?? "https://sketchfab.com/licenses" : null);
 
 const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -63,14 +75,14 @@ export function rankModels(hits: SketchfabHit[], car: { make: string; model: str
   const want = compact(car.model);
   const make = compact(car.make);
   return hits
-    .filter((h) => h.license && OK_LICENSES[h.license.slug] !== undefined)
+    .filter((h) => OK_LICENSES[licenseSlug(h.license) ?? ""] !== undefined)
     .filter((h) => (h.archives?.glb?.size ?? 0) > 0 && (h.archives?.glb?.size ?? 0) < 48e6)
     .filter((h) => compact(h.name).includes(want) || compact(h.name).includes(want.replace(/^(\D+)(\d+)$/, "$1 $2").replace(/ /g, "")))
     .map((h) => {
       let s = 0;
       const n = h.name;
       if (compact(n).includes(make)) s += 3;
-      s += OK_LICENSES[h.license!.slug] * 2;
+      s += OK_LICENSES[licenseSlug(h.license)!] * 2;
       const y = n.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
       if (y && car.year) s -= Math.min(6, Math.abs(+y[1] - car.year) / 2);
       if (!opts.modded && BAD.test(n)) s -= 8;

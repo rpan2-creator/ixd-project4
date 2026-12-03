@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
-import { lastSearchError, rankModels, searchSketchfabModels, thumb } from "@/lib/models";
+import { lastSearchError, licenseSlug, rankModels, searchSketchfabModels, thumb } from "@/lib/models";
 
 // GET /api/models?make=BMW&model=M4&year=2023[&modded=1]
 // → the model already in our library (if any) + ranked Sketchfab candidates that can be imported.
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
     library = (data ?? []).sort((a, b) => yearDist(a, year) - yearDist(b, year));
   }
   const hits = await searchSketchfabModels(`${make} ${model}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
-  const more = hits.length < 8 ? await searchSketchfabModels(`${make} ${model}`, 24) : [];
+  const more = year ? await searchSketchfabModels(`${make} ${model}`, 24) : [];
   const seen = new Set<string>();
   const ranked = rankModels([...hits, ...more].filter((h) => (seen.has(h.uid) ? false : (seen.add(h.uid), true))), { make, model, year }, { modded }).slice(0, 8);
   return NextResponse.json({
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
       name: hit.name,
       author: hit.user?.displayName,
       license: hit.license?.label,
-      licenseSlug: hit.license?.slug,
+      licenseSlug: licenseSlug(hit.license),
       faces: hit.faceCount,
       sizeMb: Math.round(((hit.archives?.glb?.size ?? 0) / 1e6) * 10) / 10,
       thumb: thumb(hit),

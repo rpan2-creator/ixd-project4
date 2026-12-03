@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
-import { MOD_WORDS, OK_LICENSES, licenseUrl } from "@/lib/models";
+import { MOD_WORDS, OK_LICENSES, licenseSlug, licenseUrl } from "@/lib/models";
 
 export const maxDuration = 300;
 
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
 
   // 1. metadata + license check
   const meta = await fetch(`https://api.sketchfab.com/v3/models/${uid}`).then((r) => r.json());
-  const slug: string | undefined = meta?.license?.slug;
+  const slug = licenseSlug(meta?.license) ?? undefined;
   if (!slug || OK_LICENSES[slug] === undefined) return NextResponse.json({ error: `License not usable: ${meta?.license?.label ?? "unknown"}` }, { status: 422 });
 
   // 2. signed download URL
