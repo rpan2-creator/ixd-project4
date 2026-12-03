@@ -71,7 +71,8 @@ const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const BAD = /\b(kit|gt3|gt4|gte|dtm|race|racing|rally|drift|wide ?body|liberty|custom|low ?poly|lowpoly|wheels?|rims?|interior|engine|wreck|damaged|crash|police|taxi|toy|lego|cartoon|chibi|stylized|minecraft|roblox|concept|livery|nascar|pickup bed|seat|steering|tuned|modified|stance|rocket bunny|pandem|liberty walk|ready ?to ?print|3d ?print)\b/i;
 export const MOD_WORDS = /\b(kit|adro|vorsteiner|verus|rocket bunny|pandem|liberty walk|widebody|wide body|tuned|modified|stance|custom|aero)\b/i;
 
-export function rankModels(hits: SketchfabHit[], car: { make: string; model: string; year?: number }, opts: { modded?: boolean } = {}) {
+export function rankModels(hits: SketchfabHit[], car: { make: string; model: string; year?: number; gen?: string }, opts: { modded?: boolean } = {}) {
+  const gen = car.gen?.split(/[\s/]+/).filter((g) => /^[a-z]{1,3}\d{1,3}[a-z]?$/i.test(g)).map((g) => g.toLowerCase()) ?? [];
   const want = compact(car.model);
   const make = compact(car.make);
   return hits
@@ -86,6 +87,11 @@ export function rankModels(hits: SketchfabHit[], car: { make: string; model: str
       const y = n.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
       if (y && car.year) s -= Math.min(6, Math.abs(+y[1] - car.year) / 2);
       if (!opts.modded && BAD.test(n)) s -= 8;
+      if (gen.length) {
+        const codes = (n.match(/\b[A-Z]{1,2}\d{2,3}[A-Z]?\b/gi) ?? []).map((x) => x.toLowerCase()).filter((x) => !/^(m\d|rs\d|s\d|a\d|gt\d|gr\d|z\d)$/.test(x));
+        if (codes.some((c) => gen.includes(c))) s += 4;
+        else if (codes.length) s -= 5;
+      }
       if (opts.modded && MOD_WORDS.test(n)) s += 6;
       const f = h.faceCount;
       s += f > 120_000 && f < 1_200_000 ? 3 : f > 60_000 ? 1 : -4;

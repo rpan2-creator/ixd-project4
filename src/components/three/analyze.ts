@@ -32,7 +32,8 @@ const JUNK_RE = /(ground|floor|plane\b|shadow|backdrop|studio|platform|turntable
 const GLASS_RE = /(glass|window|windshield|windscreen|scheibe|\bglas\b|vitre|cristal|vidrio|visor)/i;
 const PAINT_RE = /(paint|carpaint|car_paint|body|lack|exterior|coat|karosserie|shell|main_?colou?r|colou?r_?main|bodywork|carroserie|carrosserie)/i;
 const PAINT_NEG = /(glass|window|chrome|tire|tyre|rubber|interior|seat|light|lamp|grill|mirror_?glass|plastic|black|trim|carbon|rim|wheel|brake|logo|badge|emblem|plate|license|engine|chassis|under|leather|dash|emiss|caliper|disc|exhaust|metal_?dark|matte_?black|reflector|bulb|led)/i;
-const TAIL_RE = /(tail|rear_?light|taillight|brake_?light|\bstop|rücklicht|rucklicht|backlight|lamp_?r|light_?r\b|red_?light|light_?red|redglass|red_glass)/i;
+const OPAQUE_RE = /(paint|body|chrome|tire|tyre|rim|wheel|black|plastic|interior|seat|plate|lic|metal|rubber|brake|disk|disc|carbon|trim|grill|logo|badge|leather|chassis|engine|mechanical|white|silver|grey|gray)/i;
+const TAIL_RE = /(glass_?red|red_?glass|redglass|tail|rear_?light|taillight|brake_?light|\bstop|rücklicht|rucklicht|backlight|lamp_?r|light_?r\b|red_?light|light_?red|redglass|red_glass)/i;
 const HEAD_RE = /(head|front_?light|headlight|scheinwerfer|lamp_?f|light_?f\b|projector)/i;
 const INT_RE = /(seat|leather|interior|upholster|leder|cabin|carpet|stitch)/i;
 const EXH_RE = /(exhaust|muffler|tailpipe|auspuff|\btips?\b)/i;
@@ -284,13 +285,21 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   const mats: CarAnalysis["mats"] = { paint: [], glass: [], tails: [], heads: [], interior: [], exhaust: [], trim: [] };
   const by = (names?: string[]) => (mt: THREE.Material) => !!names?.includes(mt.name);
   for (const [mt, u] of usage) {
-    const n = `${mt.name} ${u.names}`;
     const s = mt as THREE.MeshPhysicalMaterial;
-    const isGlass = by(hints.glass)(mt) || GLASS_RE.test(mt.name) || (s.transparent && s.opacity < 0.95) || (s.transmission ?? 0) > 0.1;
-    if (isGlass && !TAIL_RE.test(mt.name) && !HEAD_RE.test(mt.name)) mats.glass.push(mt);
-    else if (TAIL_RE.test(mt.name)) mats.tails.push(mt);
+    // broken exports: everything alpha-blended. Opaque-named materials become opaque again.
+    if (s.transparent && !GLASS_RE.test(mt.name) && OPAQUE_RE.test(mt.name) && !TAIL_RE.test(mt.name)) {
+      s.transparent = false;
+      s.opacity = 1;
+      s.depthWrite = true;
+      s.needsUpdate = true;
+    }
+    const meshNames = u.names.trim().split(/\s+/);
+    const intShare = meshNames.filter((x) => INT_RE.test(x)).length / Math.max(1, meshNames.length);
+    const isGlass = by(hints.glass)(mt) || GLASS_RE.test(mt.name) || (s.transmission ?? 0) > 0.1 || (s.transparent && s.opacity < 0.9 && !OPAQUE_RE.test(mt.name));
+    if (TAIL_RE.test(mt.name)) mats.tails.push(mt);
     else if (HEAD_RE.test(mt.name)) mats.heads.push(mt);
-    else if (INT_RE.test(n)) mats.interior.push(mt);
+    else if (isGlass) mats.glass.push(mt);
+    else if (INT_RE.test(mt.name) || intShare > 0.7) mats.interior.push(mt);
     else if (EXH_RE.test(mt.name)) mats.exhaust.push(mt);
     else if (TRIM_RE.test(mt.name)) mats.trim.push(mt);
   }

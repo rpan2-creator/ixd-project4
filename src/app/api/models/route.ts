@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
+import { matchSpec } from "@/lib/vehicles";
 import { lastSearchError, licenseSlug, rankModels, searchSketchfabModels, thumb } from "@/lib/models";
 
 // GET /api/models?make=BMW&model=M4&year=2023[&modded=1]
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
   const hits = await searchSketchfabModels(`${make} ${model}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
   const more = year ? await searchSketchfabModels(`${make} ${model}`, 24) : [];
   const seen = new Set<string>();
-  const ranked = rankModels([...hits, ...more].filter((h) => (seen.has(h.uid) ? false : (seen.add(h.uid), true))), { make, model, year }, { modded }).slice(0, 8);
+  const ranked = rankModels([...hits, ...more].filter((h) => (seen.has(h.uid) ? false : (seen.add(h.uid), true))), { make, model, year, gen: year ? matchSpec(make, model, year)?.gen : undefined }, { modded }).slice(0, 8);
   return NextResponse.json({
     model: library[0] ?? null,
     library,
