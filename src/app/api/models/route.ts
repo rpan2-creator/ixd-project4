@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
-import { rankModels, searchSketchfabModels, thumb } from "@/lib/models";
+import { lastSearchError, rankModels, searchSketchfabModels, thumb } from "@/lib/models";
 
 // GET /api/models?make=BMW&model=M4&year=2023[&modded=1]
 // → the model already in our library (if any) + ranked Sketchfab candidates that can be imported.
@@ -31,6 +31,8 @@ export async function GET(req: Request) {
     model: library[0] ?? null,
     library,
     canImport: !!process.env.SKETCHFAB_API_TOKEN && !!db,
+    searched: hits.length + more.length,
+    searchError: lastSearchError,
     candidates: ranked.map(({ hit, score }) => ({
       uid: hit.uid,
       name: hit.name,

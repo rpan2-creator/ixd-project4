@@ -89,9 +89,14 @@ export const thumb = (h: SketchfabHit, w = 640) => {
   return [...imgs].sort((a, b) => Math.abs(a.width - w) - Math.abs(b.width - w))[0]?.url;
 };
 
+export let lastSearchError: string | null = null;
 export async function searchSketchfabModels(q: string, count = 24): Promise<SketchfabHit[]> {
   const r = await fetch(`https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=${count}&q=${encodeURIComponent(q)}`, { cache: "no-store" });
-  if (!r.ok) return [];
+  if (!r.ok) {
+    lastSearchError = `Sketchfab search ${r.status}: ${(await r.text()).slice(0, 160)}`;
+    return [];
+  }
   const j = await r.json();
+  lastSearchError = null;
   return j.results ?? [];
 }
