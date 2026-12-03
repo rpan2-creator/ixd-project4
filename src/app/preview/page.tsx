@@ -63,7 +63,7 @@ function Exact({ onConfigure }: { onConfigure: () => void }) {
   const [query, setQuery] = useState(base);
   const [mode, setMode] = useState<"stock" | "modified">("stock");
   const q = mode === "stock" ? query : `${query} widebody tuned`;
-  const { items, loading } = useSketchfab(q, car ? [car.model.split(" ")[0]] : []);
+  const { items, loading } = useSketchfab(q, car ? [car.model.split(" ")[0]] : [], car?.year);
   const [active, setActive] = useState<SfModel | null>(null);
   useEffect(() => {
     if (items?.length) setActive(items[0]);
@@ -72,12 +72,13 @@ function Exact({ onConfigure }: { onConfigure: () => void }) {
     <div className="flex h-full flex-col gap-3 px-3 pb-3 pt-[116px] md:flex-row md:px-6 md:pb-6">
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-3xl border border-line bg-black">
         {active ? <SketchfabEmbed m={active} className="h-full w-full" /> : <div className="flex h-full items-center justify-center text-sm text-muted">{loading ? "Finding 3D models of your car…" : "No model selected"}</div>}
-        <div className="pointer-events-none absolute left-4 top-4">
-          <div className="font-display text-lg md:text-2xl">{car ? `${car.year} ${car.make} ${car.model}` : "Pick your car first"}</div>
-          <div className="text-[11px] text-white/60">Community 3D model — explore every detail. Mods render in the configurator.</div>
-        </div>
+
       </div>
       <aside className="glass flex w-full flex-col rounded-3xl p-4 md:w-80">
+        <div className="mb-3">
+          <div className="font-display text-lg leading-tight">{car ? `${car.year} ${car.make} ${car.model}` : "Pick your car first"}</div>
+          <div className="text-[11px] text-muted">Community 3D models — closest model year first. Mods render in the configurator.</div>
+        </div>
         <div className="mb-3 flex rounded-full p-1 hairline">
           {(["stock", "modified"] as const).map((m) => (
             <button key={m} onClick={() => setMode(m)} className={`flex-1 rounded-full py-1.5 text-xs ${mode === m ? "bg-white text-black" : "text-muted"}`}>

@@ -21,7 +21,7 @@ export async function searchSketchfab(q: string, count = 12): Promise<SfModel[]>
   }));
 }
 
-export function useSketchfab(q: string | null, filterWords: string[] = []) {
+export function useSketchfab(q: string | null, filterWords: string[] = [], year?: number) {
   const [items, setItems] = useState<SfModel[] | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -33,7 +33,20 @@ export function useSketchfab(q: string | null, filterWords: string[] = []) {
         if (off) return;
         const words = filterWords.map((w) => w.toLowerCase()).filter(Boolean);
         const rel = words.length ? r.filter((m) => words.some((w) => m.name.toLowerCase().includes(w))) : r;
-        setItems(rel.length ? rel : r);
+        const list = rel.length ? rel : r;
+        // prefer models whose name mentions a model year close to the user's car
+        const yr = (n: string) => {
+          const m = n.match(/\b(19[6-9]\d|20[0-3]\d)\b/) || n.match(/\b(?:'|’)?(\d{2})\b/);
+          if (!m) return null;
+          const v = Number(m[1]);
+          return v < 100 ? (v > 40 ? 1900 + v : 2000 + v) : v;
+        };
+        const score = (m: SfModel) => {
+          if (!year) return 0;
+          const y = yr(m.name);
+          return y === null ? 4 : Math.min(Math.abs(y - year), 10);
+        };
+        setItems([...list].sort((a, b) => score(a) - score(b)));
       })
       .catch(() => !off && setItems([]))
       .finally(() => !off && setLoading(false));
