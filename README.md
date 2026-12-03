@@ -29,6 +29,7 @@ A car-modification decision tool: pick your exact car, build modifications on a 
 | Variable | Required? | Powers |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | **Yes** for live data | Claude API + web search: real builds, videos, parts & prices, shops, specs for any car, Advisor, AI explanations & summaries |
+| `SKETCHFAB_API_TOKEN` | **Yes** for per-car 3D | Imports each car's own CC-licensed 3D model from Sketchfab into Supabase Storage (`car-models` bucket, `car_models` table) the first time anyone opens that car |
 | `ANTHROPIC_MODEL` | optional | Model for web research (default `claude-sonnet-5-5`) |
 | `ANTHROPIC_FAST_MODEL` | optional | Model for explanations/summaries (default `claude-haiku-5-5`) |
 | `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) | set (project `offset`) | Caches search results and stores plans. Run `supabase/migrations/001_init.sql` first |
