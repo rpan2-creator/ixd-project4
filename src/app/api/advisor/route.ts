@@ -22,7 +22,7 @@ export async function POST(req: Request) {
         }),
       });
       const j = await r.json();
-      const text: string = j?.content?.[0]?.text ?? "";
+      const text: string = (j?.content as { type: string; text?: string }[] | undefined)?.find((b) => b.type === "text")?.text ?? "";
       const p = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
       intent = { styles: (p.styles ?? []).filter((s: string) => (STYLES as string[]).includes(s)), budgetMax: p.budgetMax ?? undefined, season: p.season ?? undefined, color: p.color ?? undefined, track: (p.styles ?? []).includes("Track"), keywords: p.keywords ?? [] };
       engine = "llm";

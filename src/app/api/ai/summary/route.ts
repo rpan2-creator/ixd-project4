@@ -16,5 +16,5 @@ export async function POST(req: Request) {
     }),
   });
   const j = await r.json();
-  return NextResponse.json({ text: j?.content?.[0]?.text ?? null, error: r.ok ? undefined : j?.error?.message });
+  return NextResponse.json({ text: (j?.content as { type: string; text?: string }[] | undefined)?.find((b) => b.type === "text")?.text ?? null, error: r.ok ? undefined : j?.error?.message, stop: j?.stop_reason, blocks: (j?.content ?? []).map((b: { type: string }) => b.type) });
 }
