@@ -51,8 +51,12 @@ alter table public.search_cache enable row level security;
 alter table public.plans enable row level security;
 alter table public.cases enable row level security;
 
--- Public read of cache & cases; writes only via the server (service role bypasses RLS).
-create policy "cache readable" on public.search_cache for select using (true);
-create policy "cases readable" on public.cases for select using (true);
--- Plans: readable by share slug; device-scoped writes go through the server API.
-create policy "shared plans readable" on public.plans for select using (share_slug is not null);
+-- Prototype policies: the app server talks to Supabase with the publishable key.
+create policy "cache read" on public.search_cache for select to anon, authenticated using (true);
+create policy "cache insert" on public.search_cache for insert to anon, authenticated with check (char_length(key) < 400);
+create policy "cache update" on public.search_cache for update to anon, authenticated using (true) with check (char_length(key) < 400);
+create policy "cases read" on public.cases for select to anon, authenticated using (true);
+create policy "plans read" on public.plans for select to anon, authenticated using (true);
+create policy "plans insert" on public.plans for insert to anon, authenticated with check (char_length(device_id) between 8 and 64);
+create policy "plans update" on public.plans for update to anon, authenticated using (true) with check (char_length(device_id) between 8 and 64);
+-- Before launch: add Supabase Auth, scope plans to auth.uid(), and move cache writes to a service-role key.

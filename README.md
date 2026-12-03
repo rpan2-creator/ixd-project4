@@ -31,7 +31,7 @@ A car-modification decision tool: pick your exact car, build modifications on a 
 | `ANTHROPIC_API_KEY` | **Yes** for live data | Claude API + web search: real builds, videos, parts & prices, shops, specs for any car, Advisor, AI explanations & summaries |
 | `ANTHROPIC_MODEL` | optional | Model for web research (default `claude-sonnet-5-5`) |
 | `ANTHROPIC_FAST_MODEL` | optional | Model for explanations/summaries (default `claude-haiku-5-5`) |
-| `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | optional | Caches search results and stores plans. Run `supabase/migrations/001_init.sql` first |
+| `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) | set (project `offset`) | Caches search results and stores plans. Run `supabase/migrations/001_init.sql` first |
 | `WHEEL_SIZE_API_KEY` | optional | Licensed fitment data instead of web lookups |
 | `GOOGLE_PLACES_API_KEY` | optional | Places data for shops |
 
