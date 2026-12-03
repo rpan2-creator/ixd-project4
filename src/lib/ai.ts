@@ -27,7 +27,7 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: MODEL(), max_tokens: 4000, system: opts.system, messages, tools: [tool] }),
+        body: JSON.stringify({ model: MODEL(), max_tokens: 8000, system: opts.system, messages, tools: [tool] }),
       });
       const j = await r.json();
       if (!r.ok) return { ok: false, error: j?.error?.message ?? `Claude API error ${r.status}` };
@@ -44,14 +44,17 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
       for (const c of b.content as { type: string; url: string; title: string; page_age?: string }[]) if (c.type === "web_search_result") sources.push({ url: c.url, title: c.title, page_age: c.page_age });
     }
   }
-  const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-  const data = extractJSON<T>(text);
+  // Prefer text written after the last search (the final answer), then fall back to all text.
+  const lastTool = blocks.map((b) => b.type).lastIndexOf("web_search_tool_result");
+  const tail = blocks.slice(lastTool + 1).filter((b) => b.type === "text").map((b) => b.text).join("");
+  const all = blocks.filter((b) => b.type === "text").map((b) => b.text).join("");
+  const data = extractJSON<T>(tail) ?? extractJSON<T>(all);
   if (data === null) return { ok: false, error: "The model did not return structured data" };
   return { ok: true, data, sources, model: MODEL() };
 }
 
 export function extractJSON<T>(text: string): T | null {
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)(?:```|$)/);
   const raw = fence ? fence[1] : text;
   const start = raw.search(/[\[{]/);
   if (start < 0) return null;
@@ -59,10 +62,21 @@ export function extractJSON<T>(text: string): T | null {
   const close = open === "[" ? "]" : "}";
   const end = raw.lastIndexOf(close);
   try {
-    return JSON.parse(raw.slice(start, end + 1));
-  } catch {
-    return null;
+    if (end > start) return JSON.parse(raw.slice(start, end + 1));
+  } catch {}
+  if (open !== "[") return null;
+  // Salvage: keep every complete top-level object of a truncated or slightly malformed array.
+  const items: unknown[] = [];
+  let depth = 0, objStart = -1, inStr = false, esc = false;
+  for (let k = start + 1; k < raw.length; k++) {
+    const ch = raw[k];
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === "{") { if (depth === 0) objStart = k; depth++; }
+    else if (ch === "}") { depth--; if (depth === 0 && objStart >= 0) { try { items.push(JSON.parse(raw.slice(objStart, k + 1))); } catch {} objStart = -1; } }
+    else if (ch === "]" && depth === 0) break;
   }
+  return items.length ? (items as T) : null;
 }
 
 const norm = (u: string) => {
