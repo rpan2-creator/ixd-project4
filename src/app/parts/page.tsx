@@ -2,10 +2,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, Box, Check, Columns2, ExternalLink, HelpCircle, Loader2, Plus, Sparkles, X } from "lucide-react";
-import { CATEGORIES, Category, ebayUrl, searchUrl } from "@/lib/catalog";
-import { lineItems, usd } from "@/lib/build";
+import { CATEGORIES, Category, WHEELS, ebayUrl, searchUrl } from "@/lib/catalog";
+import { BuildConfig, lineItems, usd } from "@/lib/build";
 import { PlanItem, useSpec, useStore } from "@/lib/store";
 import { useAi } from "@/lib/useAi";
 import { GLOSSARY } from "@/lib/glossary";
@@ -89,7 +89,7 @@ function Inner() {
       </PageHero>
       <div className="mx-auto max-w-[1500px] space-y-10 px-5 md:px-10">
         <div className="glass sticky top-[68px] z-30 flex flex-wrap items-center gap-1 rounded-2xl p-2">
-          {(cats.includes(cat) ? cats : [...cats, cat]).map((c) => (
+          {CATEGORIES.map((x) => x.id).map((c) => (
             <button key={c} onClick={() => { setCat(c); setCmp([]); }} className="relative rounded-full px-4 py-2 text-sm">
               {cat === c && <motion.span layoutId="parts-tab" className="absolute inset-0 rounded-full bg-white" />}
               <span className={`relative ${cat === c ? "text-black" : "text-muted"}`}>
@@ -112,6 +112,8 @@ function Inner() {
             ))}
           </div>
         )}
+
+        <DbParts cat={cat} vehicle={car ? `${car.make} ${car.model}` : ""} />
 
         {mine.length > 0 && (
           <section>
@@ -312,3 +314,63 @@ export default function Page() {
 }
 
 
+
+
+/* Everything in the OFFSET parts database for this category: brand catalog + parts found live for this car. */
+type DbPart = { id: string; category: string; brand: string; name: string; line: string | null; price_from: number | null; price_to: number | null; price_note: string | null; url: string | null; image: string | null; vehicle: string | null; source: string; render: { design?: string; slot?: string; wing?: string } };
+function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
+  const [d, setD] = useState<{ items: DbPart[]; total: number } | null>(null);
+  const [brand, setBrand] = useState("All");
+  const set = useStore((s) => s.set);
+  const router = useRouter();
+  useEffect(() => {
+    setD(null);
+    setBrand("All");
+    fetch(`/api/parts?cat=${cat}${vehicle ? `&vehicle=${encodeURIComponent(vehicle)}` : ""}&limit=200`).then((r) => r.json()).then(setD).catch(() => setD({ items: [], total: 0 }));
+  }, [cat, vehicle]);
+  if (!d?.items.length) return null;
+  const brands = [...new Set(d.items.map((p) => p.brand))];
+  const list = d.items.filter((p) => brand === "All" || p.brand === brand);
+  const try3d = (p: DbPart) => {
+    const w = WHEELS.find((x) => x.id === p.id);
+    if (cat === "wheels" && w) set((c) => ({ ...c, wheel: { id: w.id, dia: w.sizes.includes(c.wheel?.dia ?? 0) ? c.wheel!.dia : w.sizes[Math.floor(w.sizes.length / 2)], finish: w.finishes[0].id }, tire: c.tire ?? "michelin-ps4s" }));
+    else if (cat === "aero" && p.render?.slot) {
+      const slot = p.render.slot as "lip" | "skirts" | "diffuser" | "wing";
+      set((c) => ({ ...c, aero: { ...c.aero, picks: { ...(c.aero.picks ?? {}), [slot]: p.id }, ...(slot === "wing" ? { wing: (p.render.wing ?? "gtwing") as BuildConfig["aero"]["wing"] } : { [slot]: true }) } }));
+    } else return;
+    router.push("/preview?tab=configure");
+  };
+  return (
+    <section>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <div className="hud-label">In the OFFSET database · {list.length} of {d.total.toLocaleString()} parts</div>
+          <div className="text-xs text-muted">Brand line-up plus every product found live for {vehicle || "cars"} — the database grows with each search.</div>
+        </div>
+      </div>
+      <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto">
+        {["All", ...brands].map((b) => (
+          <button key={b} onClick={() => setBrand(b)} className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] ${brand === b ? "bg-white text-black" : "bg-white/5 text-muted hover:text-ink"}`}>{b}</button>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {list.slice(0, 40).map((p) => (
+          <div key={p.id} className="flex flex-col rounded-2xl border border-line p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase tracking-wider text-muted">{p.brand}</div>
+                <div className="truncate text-sm">{p.name}</div>
+              </div>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${p.source === "web" ? "bg-ok/10 text-ok" : "bg-white/5 text-muted"}`}>{p.source === "web" ? "found live" : "catalog"}</span>
+            </div>
+            <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `$${Math.round(p.price_from).toLocaleString()}${p.price_to && p.price_to !== p.price_from ? `–$${Math.round(p.price_to).toLocaleString()}` : ""}` : "See retailer"} <span className="text-dim">{p.price_note}</span></div>
+            <div className="mt-auto flex gap-3 pt-2 text-[11px]">
+              {(p.render?.design || p.render?.slot) && <button onClick={() => try3d(p)} className="text-accent">Try in 3D →</button>}
+              {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-ink">Source ↗</a>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
