@@ -11,9 +11,13 @@ import { Advisor } from "./Advisor";
 
 export const STEPS = [
   { n: 1, href: "/garage", label: "Your car" },
-  { n: 2, href: "/explore", label: "Inspiration" },
-  { n: 3, href: "/studio", label: "Build in 3D" },
-  { n: 4, href: "/review", label: "Review & buy" },
+  { n: 2, href: "/goals", label: "Goals" },
+  { n: 3, href: "/inspiration", label: "Real builds" },
+  { n: 4, href: "/preview", label: "Preview" },
+  { n: 5, href: "/parts", label: "Parts & fit" },
+  { n: 6, href: "/cost", label: "Cost" },
+  { n: 7, href: "/shops", label: "Buy & install" },
+  { n: 8, href: "/plan", label: "My plan" },
 ];
 
 export function useJourney() {
@@ -22,8 +26,12 @@ export function useJourney() {
   const config = useStore((s) => s.config);
   const spec = useSpec();
   const lines = useMemo(() => lineItems(config, spec, car?.trim), [config, spec, car?.trim]);
+  const goals = useStore((s) => s.goals);
+  const items = useStore((s) => s.items);
+  const cases = useStore((s) => s.cases);
+  const saved = useStore((s) => s.saved);
   const modified = JSON.stringify(config) !== JSON.stringify(STOCK);
-  return { h, car, config, spec, lines, modified, done: { 1: !!car, 2: true, 3: modified, 4: false } as Record<number, boolean> };
+  return { h, car, config, spec, lines, items, modified, done: { 1: !!car, 2: goals.categories.length > 0, 3: cases.length > 0, 4: modified, 5: items.length > 0, 6: false, 7: false, 8: saved.length > 0 } as Record<number, boolean> };
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -44,7 +52,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("open-advisor", open);
     };
   }, []);
-  const immersive = path.startsWith("/studio");
+  const immersive = path.startsWith("/preview") || path.startsWith("/studio");
   return (
     <div className="grain">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-accent focus:px-3 focus:py-2 focus:text-black">
@@ -76,16 +84,16 @@ export function StepRail({ compact = false }: { compact?: boolean }) {
     <nav aria-label="Build steps" className="flex items-center gap-1">
       {STEPS.map((s, i) => {
         const active = s.n === current;
-        const isDone = h && done[s.n] && !active && s.n !== 2;
+        const isDone = h && done[s.n] && !active;
         return (
           <div key={s.n} className="flex items-center gap-1">
             <Link href={s.href} className={`group relative flex items-center gap-2 rounded-full px-2.5 py-1.5 text-[12px] transition ${active ? "text-ink" : "text-muted hover:text-ink"}`} data-cursor="hover" aria-current={active ? "step" : undefined}>
               {active && <motion.span layoutId="step-pill" className="absolute inset-0 rounded-full bg-white/10" transition={{ type: "spring", stiffness: 300, damping: 28 }} />}
               <span className={`relative flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] transition ${active ? "bg-accent text-black" : isDone ? "bg-ok/20 text-ok" : "border border-line2"}`}>{isDone ? <Check size={11} /> : s.n}</span>
-              {!compact && <span className="relative hidden xl:inline">{s.label}</span>}
-              {!compact && active && <span className="relative xl:hidden">{s.label}</span>}
+              {!compact && <span className="relative hidden 2xl:inline">{s.label}</span>}
+              {!compact && active && <span className="relative 2xl:hidden">{s.label}</span>}
             </Link>
-            {i < STEPS.length - 1 && <span className="h-px w-3 bg-line2 md:w-5" />}
+            {i < STEPS.length - 1 && <span className="h-px w-2 bg-line2 lg:w-3" />}
           </div>
         );
       })}
@@ -123,8 +131,8 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
               Advisor
               <kbd className="rounded bg-white/10 px-1.5 font-mono text-[10px]">⌘K</kbd>
             </button>
-            <Link href="/my-builds" className="hidden rounded-full bg-white/5 px-3 py-2 text-xs hairline hover:bg-white/10 sm:block" data-cursor="hover">
-              My builds{h && saved > 0 && <span className="ml-1 font-mono text-accent">{saved}</span>}
+            <Link href="/plan" className="hidden rounded-full bg-white/5 px-3 py-2 text-xs hairline hover:bg-white/10 sm:block" data-cursor="hover">
+              Plans{h && saved > 0 && <span className="ml-1 font-mono text-accent">{saved}</span>}
             </Link>
             <button onClick={() => setOpen(true)} className="rounded-full p-2 hairline md:hidden" aria-label="Open menu">
               <Menu size={16} />
@@ -141,7 +149,7 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
               </button>
             </div>
             <div className="mt-8 flex flex-col gap-2">
-              {[...STEPS.map((s) => ({ href: s.href, label: s.label, k: `0${s.n}` })), { href: "/my-builds", label: "My builds", k: "—" }, { href: "/shops", label: "Shops", k: "—" }].map((n, i) => (
+              {STEPS.map((s) => ({ href: s.href, label: s.label, k: `0${s.n}` })).map((n, i) => (
                 <motion.div key={n.href} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + i * 0.06 }}>
                   <Link href={n.href} className="flex items-baseline justify-between border-b border-line py-4">
                     <span className="font-display text-2xl">{n.label}</span>
@@ -164,18 +172,24 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
 function BuildBar() {
   const path = usePathname();
   const router = useRouter();
-  const { h, car, lines, modified } = useJourney();
+  const { h, car, lines, modified, items } = useJourney();
   if (!h || path === "/" || (!car && !modified)) return null;
   const t = totals(lines);
+  const webLow = items.reduce((s, i) => s + (i.price_usd ?? 0), 0);
+  t.low += webLow;
+  t.high += webLow;
   const f = fitSummary(lines);
-  const next = !car ? { href: "/garage", label: "Add your car" } : path.startsWith("/review") ? { href: "/studio", label: "Back to 3D" } : !modified ? { href: "/studio", label: "Start building" } : { href: "/review", label: "Review & buy" };
+  const idx = STEPS.findIndex((s) => path.startsWith(s.href));
+  const nx = !car ? STEPS[0] : STEPS[Math.min(STEPS.length - 1, (idx < 0 ? 0 : idx) + 1)];
+  const next = { href: nx.href, label: idx === STEPS.length - 1 ? "Preview" : `Next: ${nx.label}` };
+  if (idx === STEPS.length - 1) next.href = "/preview";
   return (
     <motion.div initial={{ y: 100 }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 26, delay: 0.3 }} className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-24px)] max-w-3xl -translate-x-1/2">
       <div className="glass flex items-center gap-3 rounded-full p-1.5 pl-5 shadow-2xl">
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs">{car ? `${car.year} ${car.make} ${car.model} ${car.trim}` : "No car selected"}</div>
           <div className="flex items-center gap-2 text-[11px] text-muted">
-            <span>{lines.length} line items</span>
+            <span>{lines.length + items.length} items</span>
             {lines.length > 0 && (
               <span className="flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: FIT_COLOR[f.worst] }} />
@@ -293,13 +307,13 @@ function Footer() {
             <div className="hud-label mb-2">OFFSET</div>
             See it on your car. Know it fits. Know what it costs.
             <div className="mt-3 flex flex-col gap-1">
-              <Link href="/shops" className="hover:text-ink">Install shops</Link>
-              <Link href="/my-builds" className="hover:text-ink">My builds</Link>
+              <Link href="/shops" className="hover:text-ink">Shops</Link>
+              <Link href="/plan" className="hover:text-ink">My plans</Link>
             </div>
           </div>
           <div>
             <div className="hud-label mb-2">Data</div>
-            Vehicle list from NHTSA vPIC (live). Fitment specs: curated reference values, Wheel-Size API when configured. Prices are estimates; the seller&apos;s quote is final.
+            Vehicles: NHTSA vPIC (live). Parts, builds, videos and shops: live web search via the Claude API, each with its source link. Exact-car 3D models: Sketchfab (creator credited). Prices are estimates or as listed; the seller&apos;s quote is final.
           </div>
           <div>
             <div className="hud-label mb-2">3D</div>

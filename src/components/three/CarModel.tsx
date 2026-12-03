@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { BuildConfig, caliperHex, heightDrop, paintFinish, paintHex, tintVlt } from "@/lib/build";
-import { WHEELS } from "@/lib/catalog";
+import { EXHAUST_TIPS, LEATHERS, TAILS, WHEELS } from "@/lib/catalog";
 import { Aero } from "./Aero";
 import { Wheel3D } from "./Wheel3D";
 import { carbonMaterial, gloss } from "./materials";
@@ -27,7 +27,10 @@ export function CarModel({ config, factoryHex = "#1e2a44" }: { config: BuildConf
     const carbon = carbonMaterial(6);
     const black = gloss("#08080a");
     const badge = new THREE.MeshStandardMaterial({ color: "#2a2b2f", metalness: 0.8, roughness: 0.3 });
-    return { body, glass, chrome, dark, carbon, black, badge };
+    const tails = new THREE.MeshPhysicalMaterial({ color: "#ff2a2a", metalness: 0.1, roughness: 0.1, transmission: 0, clearcoat: 1, emissive: "#550000", emissiveIntensity: 0.6 });
+    const heads = new THREE.MeshPhysicalMaterial({ color: "#ffffff", metalness: 0.2, roughness: 0, transparent: true, opacity: 0.35 });
+    const leather = new THREE.MeshStandardMaterial({ color: "#8e1a16", roughness: 0.6, metalness: 0 });
+    return { body, glass, chrome, dark, carbon, black, badge, tails, heads, leather };
   }, [factoryHex]);
 
   const [slots, setSlots] = useState<WheelSlot[]>([]);
@@ -37,10 +40,12 @@ export function CarModel({ config, factoryHex = "#1e2a44" }: { config: BuildConf
   const baseY = useRef({ main: 0, steer: 0 });
   const carbonMeshes = useRef<THREE.Mesh[]>([]);
   const stockWheelParts = useRef<THREE.Object3D[]>([]);
+  const leatherMeshes = useRef<{ mesh: THREE.Mesh; orig: THREE.Material }[]>([]);
 
   useLayoutEffect(() => {
     root.updateMatrixWorld(true);
     carbonMeshes.current = [];
+    leatherMeshes.current = [];
     stockWheelParts.current = [];
     root.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -51,6 +56,11 @@ export function CarModel({ config, factoryHex = "#1e2a44" }: { config: BuildConf
         if (o.name === "body") mesh.material = m.body;
         else if (o.name === "glass") mesh.material = m.glass;
         else if (o.name === "chrome") mesh.material = m.chrome;
+        else if (o.name === "lights_red") mesh.material = m.tails;
+        else if (o.name === "lights") mesh.material = m.heads;
+        else if (o.name === "leather" || o.name === "trim") {
+          leatherMeshes.current.push({ mesh, orig: mesh.material as THREE.Material });
+        }
         else if (o.name === "yellow_trim" || mn === "Ferrari_Yellow") mesh.material = m.badge; // de-brand badges
         else if (mn === "Carbon_Fiber" && !o.parent?.name.startsWith("steering")) carbonMeshes.current.push(mesh);
       }
@@ -82,6 +92,17 @@ export function CarModel({ config, factoryHex = "#1e2a44" }: { config: BuildConf
     const trimMat = config.aero.trim === "carbon" ? m.carbon : config.aero.trim === "black" ? m.black : m.dark;
     carbonMeshes.current.forEach((mesh) => (mesh.material = trimMat));
     stockWheelParts.current.forEach((o) => (o.visible = !wheel));
+    const tip = EXHAUST_TIPS.find((x) => x.id === config.exhaust.tips) ?? EXHAUST_TIPS[0];
+    m.chrome.color.set(tip.hex);
+    m.chrome.metalness = tip.metal;
+    m.chrome.roughness = tip.rough;
+    m.tails.color.set(TAILS.find((x) => x.id === config.lighting.tails)?.hex ?? "#ff2a2a");
+    m.tails.emissiveIntensity = config.lighting.tails === "stock" ? 0.6 : config.lighting.tails === "smoked" ? 0.25 : 0.08;
+    m.heads.color.set(config.lighting.heads === "tinted" ? "#1a1c20" : "#ffffff");
+    m.heads.opacity = config.lighting.heads === "tinted" ? 0.75 : 0.35;
+    const lh = LEATHERS.find((x) => x.id === config.interior.leather)?.hex;
+    if (lh) m.leather.color.set(lh);
+    leatherMeshes.current.forEach(({ mesh, orig }) => (mesh.material = lh ? m.leather : orig));
   }, [config, m, factoryHex, wheel]);
 
   // ── animated ride height

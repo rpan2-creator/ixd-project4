@@ -159,7 +159,7 @@ export function PartDetail({ id }: { id: string }) {
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => { set((c) => ({ ...c, wheel: { id: wheel.id, dia, finish: finish?.id ?? wheel.finishes[0].id }, tire: c.tire ?? "michelin-psas4" })); notify("Added to your build"); router.push("/studio?cat=wheels"); }} className="flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-black">
+          <button onClick={() => { set((c) => ({ ...c, wheel: { id: wheel.id, dia, finish: finish?.id ?? wheel.finishes[0].id }, tire: c.tire ?? "michelin-psas4" })); notify("Added to your build"); router.push("/preview?tab=configure&cat=wheels"); }} className="flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-black">
             <Box size={14} /> Try on my car in 3D
           </button>
           <a href={searchUrl(`${wheel.brand} ${wheel.model} ${dia}`)} target="_blank" rel="noopener noreferrer sponsored" className="flex items-center gap-1 rounded-full px-4 py-3 text-sm hairline">

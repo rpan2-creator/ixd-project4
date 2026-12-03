@@ -50,10 +50,16 @@ export function VehiclePicker({ onDone, cta = "Continue", compact = false }: { o
         if (j.spec) {
           apiSpec = j.spec;
           source = "api";
+        } else {
+          const w = await (await fetch("/api/ai/specs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ car: { year: y, make: mk, model: md, trim: tr } }) })).json();
+          if (w.spec) {
+            apiSpec = w.spec;
+            source = "web";
+          }
         }
       } catch {}
     }
-    const car: MyCar = { year: y, make: mk, model: md, trim: tr, specId: curated?.id, specSource: source, location: existing?.location ?? "Brooklyn, NY", vin: v, apiSpec };
+    const car: MyCar = { year: y, make: mk, model: md, trim: tr, specId: curated?.id, specSource: source, location: existing?.location ?? "Brooklyn, NY", vin: v, apiSpec, mods: existing?.mods ?? [], photo: existing?.photo };
     setCar(car);
     notify(`${y} ${mk} ${md} added`);
     setSaving(false);
@@ -161,7 +167,7 @@ export function VehiclePicker({ onDone, cta = "Continue", compact = false }: { o
       {mode === "ymm" && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[11px] text-muted">
-            {model && (spec ? <><Check size={12} className="text-ok" /> Fitment specs available ({spec.gen})</> : <>Fitment specs will be looked up — may be unavailable</>)}
+            {model && (spec ? <><Check size={12} className="text-ok" /> Fitment specs available ({spec.gen})</> : <>Fitment specs will be looked up on the web</>)}
             {!model && "Every US make & model via NHTSA."}
           </span>
           <button onClick={() => save()} disabled={!make || !model || saving} className="group flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-black disabled:opacity-40" data-cursor="hover">

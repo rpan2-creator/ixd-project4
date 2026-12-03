@@ -72,13 +72,13 @@ function Hero() {
           <SplitText text="YOUR CAR." delay={0.7} />
         </h1>
         <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.3 }} className="mt-5 max-w-lg text-base text-white/75 md:text-lg">
-          Wheels, carbon aero, paint, height — rendered on a 3D car, checked against your car&apos;s specs, priced all-in, with a shop to install it.
+          Exhaust, wheels, carbon, paint, stance — see it on your exact car in 3D, hear it, find real builds of your model, compare real parts and prices, and get it installed nearby.
         </motion.p>
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5 }} className="pointer-events-auto mt-7 flex flex-wrap items-center gap-3">
           <a href="#pick" className="group flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-medium text-black" data-cursor="hover">
             Start with your car <ArrowDown size={15} className="transition group-hover:translate-y-0.5" />
           </a>
-          <Link href="/studio" className="glass flex items-center gap-2 rounded-full px-6 py-3.5 text-sm" data-cursor="hover">
+          <Link href="/preview?tab=configure" className="glass flex items-center gap-2 rounded-full px-6 py-3.5 text-sm" data-cursor="hover">
             <Box size={15} /> Jump into 3D
           </Link>
         </motion.div>
@@ -145,13 +145,13 @@ function PickCar() {
         <div>
           <SectionHead kicker="Step 1 · Your car" title="START WITH YOUR CAR" desc="Every make and model sold in the US. We load bolt pattern, center bore, factory sizes and brake package so every part you try is checked against your car." />
           {h && car && (
-            <Link href="/studio" className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-sm hairline hover:bg-white/10">
+            <Link href="/goals" className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2 text-sm hairline hover:bg-white/10">
               <Car size={14} className="text-ok" /> Continue with {car.year} {car.make} {car.model} <ArrowRight size={13} />
             </Link>
           )}
         </div>
         <Reveal>
-          <VehiclePicker cta="See builds for my car" onDone={() => router.push("/explore?mine=1")} />
+          <VehiclePicker cta="Next: choose what to change" onDone={() => router.push("/goals")} />
         </Reveal>
       </div>
     </section>
@@ -160,24 +160,26 @@ function PickCar() {
 
 function HowItWorks() {
   const steps = [
-    { n: "01", t: "Your car", d: "Year, make, model and trim — or a VIN. Specs load in a second.", icon: Car, href: "/garage" },
-    { n: "02", t: "Inspiration", d: "Real builds on your platform. Any one loads straight into 3D.", icon: Sparkles, href: "/explore" },
-    { n: "03", t: "Build in 3D", d: "Swap wheels, carbon, paint and height on a live car. Fit and price update as you go.", icon: Box, href: "/studio" },
-    { n: "04", t: "Review & buy", d: "Every check explained, an all-in cost, retailer links and a shop quote.", icon: CircleDollarSign, href: "/review" },
+    { n: "01", t: "Your car", d: "Year, make, model, trim, current mods, a photo.", href: "/garage" },
+    { n: "02", t: "Goals", d: "Wheels? Exhaust? Carbon? Sportier, lower, daily? Budget and who installs.", href: "/goals" },
+    { n: "03", t: "Real builds", d: "Your exact model modified, found live on the web — photos, sound clips, 3D.", href: "/inspiration" },
+    { n: "04", t: "Preview", d: "Your exact car in detailed 3D, a mod configurator, and wheels on your own photo.", href: "/preview" },
+    { n: "05", t: "Parts & fit", d: "Real products for your car with prices and fitment — compare side by side.", href: "/parts" },
+    { n: "06", t: "Cost", d: "Parts + labour + alignment, budget check, DIY vs shop.", href: "/cost" },
+    { n: "07", t: "Buy & install", d: "Buy links and shops near you that do this work. One-tap quote request.", href: "/shops" },
+    { n: "08", t: "Plan", d: "Save versions, track status, share with friends or your shop.", href: "/plan" },
   ];
   return (
     <section className="relative mx-auto max-w-[1500px] px-5 py-24 md:px-10">
-      <SectionHead kicker="How it works" title="FOUR STEPS. ONE PLAN." desc="The progress rail at the top of every page shows where you are. Inspiration is optional — skip straight to 3D any time." />
-      <div className="relative grid gap-4 md:grid-cols-4">
-        <motion.div className="absolute left-0 right-0 top-[38px] hidden h-px origin-left bg-gradient-to-r from-accent via-accent2 to-transparent md:block" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }} />
+      <SectionHead kicker="How it works" title="FROM IDEA TO INSTALLED" desc="Eight steps, always visible in the bar at the top. Jump to any step — your car and choices carry through." />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {steps.map((s, i) => (
-          <Reveal key={s.n} delay={i * 0.12}>
-            <Link href={s.href} className="group relative block rounded-3xl border border-line bg-bg2 p-6 transition hover:-translate-y-1 hover:border-line2" data-cursor="hover">
-              <div className="relative z-10 flex h-[28px] w-[28px] items-center justify-center rounded-full bg-accent font-mono text-[11px] text-black">{s.n}</div>
-              <s.icon className="mt-8 text-muted transition group-hover:text-accent" size={28} strokeWidth={1.4} />
-              <div className="mt-4 font-display text-lg">{s.t}</div>
-              <p className="mt-2 text-sm text-muted">{s.d}</p>
-              <ArrowRight size={16} className="mt-6 -translate-x-2 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
+          <Reveal key={s.n} delay={(i % 4) * 0.08}>
+            <Link href={s.href} className="group relative flex h-full flex-col rounded-3xl border border-line bg-bg2 p-6 transition hover:-translate-y-1 hover:border-line2" data-cursor="hover">
+              <div className="font-mono text-xs text-accent">{s.n}</div>
+              <div className="mt-6 font-display text-lg">{s.t}</div>
+              <p className="mt-2 flex-1 text-sm text-muted">{s.d}</p>
+              <ArrowRight size={16} className="mt-4 -translate-x-2 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
             </Link>
           </Reveal>
         ))}
@@ -189,14 +191,16 @@ function HowItWorks() {
 function Everything() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const x = useTransform(scrollYProgress, [0, 1], ["0%", "-58%"]);
+  const x = useTransform(scrollYProgress, [0, 1], ["0%", "-70%"]);
   const cards = [
-    { c: "Wheels", d: `${WHEELS.length} designs · 17–22 in · finishes`, extra: "Parametric 3D rims mounted at your car's hubs" },
-    { c: "Carbon & Aero", d: "Lip · skirts · diffuser · ducktail · GT wing", extra: "Real carbon-weave material, gloss or matte" },
-    { c: "Paint & Wrap", d: `${PAINTS.length - 1} colours × 4 finishes`, extra: "Gloss, metallic, satin, matte — wrap or respray" },
-    { c: "Suspension", d: "Springs · coilovers · air", extra: "Watch the body drop over the wheels" },
-    { c: "Brakes", d: "Caliper colour · big-brake kits", extra: "BBK checks your wheel diameter" },
-    { c: "Window Tint", d: "70 / 35 / 20 / 5% VLT", extra: "State-law note on every option" },
+    { c: "Wheels", id: "wheels", d: `${WHEELS.length} designs · 17–22 in · finishes`, extra: "Parametric 3D rims mounted at your car's hubs" },
+    { c: "Exhaust", id: "exhaust", d: "Axle-back · cat-back · titanium", extra: "Tip finishes in 3D + real sound clips of your model" },
+    { c: "Carbon & Aero", id: "aero", d: "Lip · skirts · diffuser · ducktail · GT wing", extra: "Real carbon-weave material, gloss or matte" },
+    { c: "Paint & Wrap", id: "paint", d: `${PAINTS.length - 1} colours × 4 finishes`, extra: "Gloss, metallic, satin, matte — wrap or respray" },
+    { c: "Suspension", id: "height", d: "Springs · coilovers · air", extra: "Watch the body drop over the wheels" },
+    { c: "Brakes", id: "brakes", d: "Caliper colour · big-brake kits", extra: "BBK checks your wheel diameter" },
+    { c: "Lighting & Interior", id: "lighting", d: "Smoked tails · leather colours", extra: "Cabin visible on the open-top body" },
+    { c: "Window Tint", id: "tint", d: "70 / 35 / 20 / 5% VLT", extra: "State-law note on every option" },
   ];
   return (
     <section ref={ref} className="relative h-[240vh]">
@@ -206,7 +210,7 @@ function Everything() {
         </div>
         <motion.div style={{ x }} className="flex gap-5 pl-5 md:pl-10">
           {cards.map((c, i) => (
-            <Link key={c.c} href={`/studio?cat=${CATEGORIES[i]?.id ?? "wheels"}`} className="group relative h-[46vh] w-[78vw] shrink-0 overflow-hidden rounded-[28px] border border-line bg-[radial-gradient(ellipse_at_70%_20%,#1d1e24,#08080a_70%)] p-8 md:w-[32vw]" data-cursor="hover">
+            <Link key={c.c} href={`/preview?tab=configure&cat=${c.id}`} className="group relative h-[46vh] w-[78vw] shrink-0 overflow-hidden rounded-[28px] border border-line bg-[radial-gradient(ellipse_at_70%_20%,#1d1e24,#08080a_70%)] p-8 md:w-[32vw]" data-cursor="hover">
               <div className="font-mono text-xs text-white/40">0{i + 1}</div>
               <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-accent/10 blur-3xl transition group-hover:bg-accent/25" />
               <div className="absolute inset-x-8 bottom-8">
@@ -233,7 +237,7 @@ function Featured() {
         title="REAL BUILDS, LOADABLE"
         desc="Find a direction you like, then load it onto your car in 3D with one click."
         right={
-          <Link href="/explore" className="flex items-center gap-2 rounded-full px-4 py-2 text-sm hairline hover:bg-white/5">
+          <Link href="/inspiration" className="flex items-center gap-2 rounded-full px-4 py-2 text-sm hairline hover:bg-white/5">
             All builds <ArrowRight size={14} />
           </Link>
         }

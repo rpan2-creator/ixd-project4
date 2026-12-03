@@ -117,7 +117,7 @@ export function Advisor({ open, onClose }: { open: boolean; onClose: () => void 
                           load(res.out.best!.config);
                           notify("Advisor build loaded in 3D");
                           onClose();
-                          router.push("/studio");
+                          router.push("/preview?tab=configure");
                         }}
                         className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-accent py-2.5 text-sm font-medium text-black"
                       >
@@ -140,7 +140,7 @@ export function Advisor({ open, onClose }: { open: boolean; onClose: () => void 
                       {res.out.builds.map((m) => {
                         const b = BUILDS.find((x) => x.id === m.id)!;
                         return (
-                          <a key={b.id} href={`/explore/${b.id}`} className="group flex gap-3 rounded-2xl border border-line p-2 hover:border-line2">
+                          <a key={b.id} href={`/inspiration/${b.id}`} className="group flex gap-3 rounded-2xl border border-line p-2 hover:border-line2">
                             <img src={img(b.photo, 300)} alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover" />
                             <div className="min-w-0 flex-1 py-1">
                               <div className="flex items-center justify-between text-sm">

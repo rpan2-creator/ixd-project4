@@ -1,4 +1,4 @@
-import { AERO, BRAKES, CALIPERS, DATA_DATE, HEIGHTS, PAINTS, PAINT_FINISHES, PAINT_METHODS, TINTS, WHEELS, WheelModel, tireById, wheelById, Category } from "./catalog";
+import { AERO, BRAKES, CALIPERS, DATA_DATE, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, INTERIOR, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TINTS, WHEELS, WheelModel, tireById, wheelById, Category } from "./catalog";
 import type { VehicleSpec } from "./vehicles";
 
 /* ───────── Build configuration (what the 3D studio renders) ───────── */
@@ -10,6 +10,9 @@ export type BuildConfig = {
   height: string;
   brakes: { caliper: string; bbk: boolean };
   tint: string;
+  exhaust: { system: "stock" | "axleback" | "catback" | "titanium"; tips: string };
+  lighting: { tails: string; heads: "stock" | "tinted" };
+  interior: { leather: string };
 };
 
 export const STOCK: BuildConfig = {
@@ -20,6 +23,9 @@ export const STOCK: BuildConfig = {
   height: "stock",
   brakes: { caliper: "stock", bbk: false },
   tint: "none",
+  exhaust: { system: "stock", tips: "stock" },
+  lighting: { tails: "stock", heads: "stock" },
+  interior: { leather: "stock" },
 };
 
 export const paintHex = (c: BuildConfig, factory = "#1e2a44") => PAINTS.find((p) => p.id === c.paint.color)?.hex || factory;
@@ -160,6 +166,22 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
   }
   const tn = TINTS.find((x) => x.id === c.tint)!;
   if (tn.id !== "none") L.push({ cat: "tint", name: tn.name, detail: "Side + rear glass", qty: 1, low: tn.price[0], high: tn.price[1], install: tn.install, fit: tn.vlt! < 70 ? "confirm" : "fits", reason: tn.vlt! < 70 ? "Below NY's 70% VLT minimum for front side windows — check your state" : "Meets NY front-side minimum", source: "Shop average" });
+  if (c.exhaust.system !== "stock") {
+    const e = EXHAUSTS.find((x) => x.id === c.exhaust.system)!;
+    L.push({ cat: "exhaust", name: e.name, detail: `${EXHAUST_TIPS.find((x) => x.id === c.exhaust.tips)?.name ?? "Factory tips"} · ${e.note}`, qty: 1, low: e.price[0], high: e.price[1], install: e.install, fit: genericConfirm, reason: v ? `Needs a ${v.make} ${v.model}-specific system` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${e.name}` });
+  }
+  if (c.lighting.tails !== "stock") {
+    const o = LIGHTING.find((x) => x.id === "tails")!;
+    L.push({ cat: "lighting", name: o.name, detail: TAILS.find((x) => x.id === c.lighting.tails)?.name ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: "confirm", reason: "Check state rules for tinted lamps", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}smoked tail lights` });
+  }
+  if (c.lighting.heads !== "stock") {
+    const o = LIGHTING.find((x) => x.id === "heads")!;
+    L.push({ cat: "lighting", name: o.name, detail: "Light smoke", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: "confirm", reason: "Reduces light output; check state rules", source: "Shop average" });
+  }
+  if (c.interior.leather !== "stock") {
+    const o = INTERIOR[0];
+    L.push({ cat: "interior", name: o.name, detail: LEATHERS.find((x) => x.id === c.interior.leather)?.name ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: v ? "fits" : "nodata", reason: "Upholstery shop work", source: "Shop average" });
+  }
   return L;
 }
 
@@ -190,10 +212,14 @@ export function encodeConfig(c: BuildConfig) {
 export function decodeConfig(s?: string | null): BuildConfig | null {
   if (!s) return null;
   try {
-    return { ...STOCK, ...JSON.parse(atob(s)) };
+    const p = JSON.parse(atob(s));
+    return { ...STOCK, ...p, exhaust: { ...STOCK.exhaust, ...(p.exhaust ?? {}) }, lighting: { ...STOCK.lighting, ...(p.lighting ?? {}) }, interior: { ...STOCK.interior, ...(p.interior ?? {}) } };
   } catch {
     return null;
   }
 }
 
 export const allWheels = () => WHEELS;
+
+/* Labour estimates for parts added from the web (per category, USD). */
+export const LABOR: Record<string, [number, number]> = { wheels: [100, 180], tires: [100, 180], aero: [150, 400], paint: [0, 0], height: [400, 900], exhaust: [150, 350], lighting: [0, 150], interior: [0, 0], brakes: [400, 800], tint: [0, 0] };

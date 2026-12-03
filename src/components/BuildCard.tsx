@@ -51,7 +51,7 @@ export function useLoadBuild() {
   return (b: InspoBuild) => {
     load(b.config, b.id);
     notify(`“${b.title}” loaded in 3D`);
-    router.push("/studio");
+    router.push("/preview?tab=configure");
   };
 }
 
@@ -61,7 +61,7 @@ export function BuildCard({ b, mine = false }: { b: InspoBuild; mine?: boolean }
   const est = totals(lineItems(b.config, v, b.trim));
   return (
     <TiltCard className="group rounded-[22px]" intensity={6}>
-      <Link href={`/explore/${b.id}`} className="block overflow-hidden rounded-[22px] border border-line bg-bg2 transition-colors hover:border-line2" data-cursor="hover">
+      <Link href={`/inspiration/${b.id}`} className="block overflow-hidden rounded-[22px] border border-line bg-bg2 transition-colors hover:border-line2" data-cursor="hover">
         <div className="relative aspect-[4/3] overflow-hidden">
           <img src={img(b.photo, 900)} alt={`${b.title} (representative photo)`} loading="lazy" className="h-full w-full scale-105 object-cover transition-transform duration-[1.2s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-115" />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />

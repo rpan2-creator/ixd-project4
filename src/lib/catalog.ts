@@ -4,7 +4,7 @@
 
 export const DATA_DATE = "2026-11-28";
 
-export type Category = "wheels" | "tires" | "aero" | "paint" | "height" | "brakes" | "tint";
+export type Category = "wheels" | "tires" | "aero" | "paint" | "height" | "exhaust" | "lighting" | "interior" | "brakes" | "tint";
 
 export const CATEGORIES: { id: Category; label: string; short: string; hint: string }[] = [
   { id: "wheels", label: "Wheels", short: "WHL", hint: "Design, diameter and finish" },
@@ -12,6 +12,9 @@ export const CATEGORIES: { id: Category; label: string; short: string; hint: str
   { id: "aero", label: "Carbon & Aero", short: "AER", hint: "Lip, skirts, diffuser, wing, trim" },
   { id: "paint", label: "Paint & Wrap", short: "PNT", hint: "Colour and finish" },
   { id: "height", label: "Suspension", short: "SUS", hint: "Ride height" },
+  { id: "exhaust", label: "Exhaust", short: "EXH", hint: "Cat-back systems and tips" },
+  { id: "lighting", label: "Lighting", short: "LGT", hint: "Smoked tails, tinted lamps" },
+  { id: "interior", label: "Interior", short: "INT", hint: "Leather colour and trim" },
   { id: "brakes", label: "Brakes", short: "BRK", hint: "Calipers and big-brake kits" },
   { id: "tint", label: "Window Tint", short: "TNT", hint: "Visible light transmission" },
 ];
@@ -140,3 +143,34 @@ export const tireById = (id?: string) => TIRES.find((t) => t.id === id);
 
 export const searchUrl = (q: string) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`;
 export const ebayUrl = (q: string) => `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}`;
+
+export const EXHAUST_TIPS = [
+  { id: "stock", name: "Factory tips", hex: "#d9dce1", metal: 1, rough: 0.08 },
+  { id: "polished", name: "Polished stainless", hex: "#f2f3f5", metal: 1, rough: 0.04 },
+  { id: "black", name: "Black chrome", hex: "#1b1c1f", metal: 1, rough: 0.18 },
+  { id: "titanium", name: "Burnt titanium", hex: "#6b5aa8", metal: 1, rough: 0.22 },
+  { id: "carbon", name: "Carbon-wrapped", hex: "#2a2b2f", metal: 0.4, rough: 0.35 },
+];
+export const EXHAUSTS: Option[] = [
+  { id: "axleback", name: "Axle-back exhaust", price: [600, 1600], install: [100, 250], note: "Mild sound change" },
+  { id: "catback", name: "Cat-back exhaust (stainless)", price: [1100, 3200], install: [150, 350], note: "Check local noise rules" },
+  { id: "titanium", name: "Titanium cat-back", price: [3000, 7500], install: [150, 350], note: "Lightest, loudest; check noise rules" },
+];
+export const TAILS = [
+  { id: "stock", name: "Factory", hex: "#ff2a2a" },
+  { id: "smoked", name: "Smoked", hex: "#7a1414" },
+  { id: "dark", name: "Blacked-out", hex: "#2a0808" },
+];
+export const LIGHTING: Option[] = [
+  { id: "tails", name: "Smoked / tinted tail lights", price: [250, 900], install: [0, 150], note: "Film or replacement units; check DOT legality" },
+  { id: "heads", name: "Headlight tint film", price: [150, 400], install: [0, 0], note: "Price includes labour; light output drops" },
+];
+export const LEATHERS = [
+  { id: "stock", name: "Factory", hex: "" },
+  { id: "black", name: "Black", hex: "#141416" },
+  { id: "red", name: "Red", hex: "#8e1a16" },
+  { id: "tan", name: "Tan", hex: "#a8743f" },
+  { id: "blue", name: "Navy", hex: "#1d2a52" },
+  { id: "white", name: "Ivory", hex: "#d9d2c2" },
+];
+export const INTERIOR: Option[] = [{ id: "retrim", name: "Leather re-trim (seats + door cards)", price: [1500, 4500], install: [0, 0], note: "Price includes labour" }];

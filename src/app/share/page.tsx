@@ -40,7 +40,7 @@ function Inner() {
           <div className="border-t border-line pt-3 font-mono">
             {usd(t.low)}–{usd(t.high)} <span className="text-[11px] text-muted">est. all-in</span>
           </div>
-          <button onClick={() => { load(config); router.push("/studio"); }} className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-medium text-black">
+          <button onClick={() => { load(config); router.push("/preview?tab=configure"); }} className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-medium text-black">
             <Box size={14} /> Open on my car
           </button>
           <p className="text-[11px] text-muted">Shared from OFFSET. Fitment is re-checked against your own car when you open it.</p>

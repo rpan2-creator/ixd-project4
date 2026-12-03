@@ -4,16 +4,18 @@ A car-modification decision tool: pick your exact car, build modifications on a 
 
 **Stack:** Next.js 15 · React Three Fiber / drei / three.js · Tailwind v4 · Framer Motion · Zustand (local persistence)
 
-## The journey (PRD v2 §3)
+## The journey (8 steps, always visible in the top rail)
 
 | Step | Route | What happens |
 | --- | --- | --- |
-| 1 Your car | `/garage` (also on `/`) | Year → make → model → trim, or VIN. Every US model via NHTSA vPIC. Fitment specs load. |
-| 2 Inspiration (optional) | `/explore`, `/explore/[id]` | Builds on your platform first. **Load in 3D** puts a build on your car. |
-| 3 Build in 3D | `/studio` | Wheels, tires, carbon & aero, paint & wrap, suspension, brakes, tint — rendered live with fit + price per option. |
-| 4 Review & buy | `/review`, `/shops` | Per-part checks, questions for your shop, all-in cost, retail links, quote request. |
-
-Also: `/parts/[id]`, `/my-builds`, `/share?c=…` (read-only shared build), ⌘K Advisor.
+| 1 Your car | `/garage` | Year/make/model/trim or VIN (every US model via NHTSA), current mods, photo, location |
+| 2 Goals | `/goals` | Parts to change, desired feel, budget, DIY vs shop |
+| 3 Real builds | `/inspiration` | Live web builds of your exact model, YouTube sound/fitment clips, modified 3D models (Sketchfab), sample builds |
+| 4 Preview | `/preview` | Your exact car in detailed 3D (Sketchfab embed) · mod configurator (three.js) · wheels on your own photo |
+| 5 Parts & fit | `/parts` | Live products for your car with price, retailer, fitment claim; compare; AI term explanations |
+| 6 Cost | `/cost` | Parts + labour + alignment, budget check, DIY vs shop |
+| 7 Buy & install | `/shops` | Live shops near you + map, buy links, quote request |
+| 8 Plan | `/plan` | Save versions, status, AI summary, share/export (Supabase sync) |
 
 ## 3D
 
@@ -22,16 +24,18 @@ Also: `/parts/[id]`, `/my-builds`, `/share?c=…` (read-only shared build), ⌘K
 - Aero parts are procedural meshes (`Aero.tsx`); carbon weave is a generated texture (`materials.ts`).
 - Draco decoder is self-hosted in `public/draco/`.
 
-## Data & APIs (PRD §7) — set in Vercel → Settings → Environment Variables
+## API keys — Vercel → Project → Settings → Environment Variables (then Redeploy)
 
-| Variable | Route | Purpose |
+| Variable | Required? | Powers |
 | --- | --- | --- |
-| — (free) | `GET /api/vehicle` | NHTSA vPIC: models by make/year, VIN decode |
-| `WHEEL_SIZE_API_KEY` | `GET /api/specs` | Wheel-Size API fitment for cars outside the curated list (falls back to the free ANKUSI lookup) |
-| `ANTHROPIC_API_KEY` (+ `ANTHROPIC_MODEL`) | `POST /api/advisor` | LLM turns a goal into structured intent; parts/prices/fit always come from the catalog + rules engine |
-| `GOOGLE_PLACES_API_KEY` | `GET /api/shops` | Real installers near the user |
+| `ANTHROPIC_API_KEY` | **Yes** for live data | Claude API + web search: real builds, videos, parts & prices, shops, specs for any car, Advisor, AI explanations & summaries |
+| `ANTHROPIC_MODEL` | optional | Model for web research (default `claude-sonnet-5-5`) |
+| `ANTHROPIC_FAST_MODEL` | optional | Model for explanations/summaries (default `claude-haiku-5-5`) |
+| `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | optional | Caches search results and stores plans. Run `supabase/migrations/001_init.sql` first |
+| `WHEEL_SIZE_API_KEY` | optional | Licensed fitment data instead of web lookups |
+| `GOOGLE_PLACES_API_KEY` | optional | Places data for shops |
 
-Catalog (`src/lib/catalog.ts`), curated specs (`src/lib/vehicles.ts`) and sample builds (`src/lib/inspiration.ts`) are prototype data and are labelled as such in the UI. The fitment rules live in `src/lib/build.ts`.
+Free/no key: NHTSA vPIC (vehicles, VIN), Sketchfab search + embeds (exact-car 3D), YouTube embeds, Google Maps embed.
 
 ## Develop
 

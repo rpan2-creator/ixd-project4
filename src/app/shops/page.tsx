@@ -1,147 +1,201 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Clock, Crosshair, ExternalLink, Navigation, Phone, Star } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ClipboardCopy, MapPin, Navigation, Phone, ShoppingBag, Wrench, X } from "lucide-react";
+import { CATEGORIES, Category, ebayUrl, searchUrl } from "@/lib/catalog";
+import { encodeConfig, lineItems, usd } from "@/lib/build";
 import { SHOPS } from "@/lib/shops";
-import { Chip, PageHero } from "@/components/ui";
+import { useSpec, useStore } from "@/lib/store";
+import { useAi } from "@/lib/useAi";
+import { ErrorBox, KeyNotice, Searching, SourceLink } from "@/components/LiveBits";
+import { Chip, PageHero, SectionHead, useHydrated } from "@/components/ui";
 
-const CATS = ["All", "Wheels & tires", "Alignment", "Wrap", "Tint", "Suspension", "Brakes", "Aero install"];
+const SERVICE: Record<Category, string> = { wheels: "wheels & tires", tires: "tires & alignment", aero: "body kit / aero install", paint: "vinyl wrap & PPF", height: "suspension install & alignment", exhaust: "exhaust install", lighting: "lighting / tint", interior: "auto upholstery", brakes: "brake upgrades", tint: "window tint" };
+type LiveShop = { name: string; url: string; address: string | null; phone: string | null; services: string[]; rating_text: string | null; note: string };
 
 export default function Shops() {
-  const [cat, setCat] = useState("All");
-  const [openOnly, setOpenOnly] = useState(false);
-  const [sel, setSel] = useState<string>(SHOPS[0].id);
-  const [geo, setGeo] = useState<"idle" | "asking" | "ok" | "denied">("idle");
-  const list = useMemo(() => SHOPS.filter((s) => (cat === "All" || s.services.includes(cat)) && (!openOnly || s.openNow)).sort((a, b) => a.dist - b.dist), [cat, openOnly]);
-  const shop = SHOPS.find((s) => s.id === sel);
+  const h = useHydrated();
+  const car = useStore((s) => s.car);
+  const setCar = useStore((s) => s.setCar);
+  const config = useStore((s) => s.config);
+  const items = useStore((s) => s.items);
+  const goals = useStore((s) => s.goals);
+  const notify = useStore((s) => s.notify);
+  const spec = useSpec();
+  const lines = useMemo(() => lineItems(config, spec, car?.trim), [config, spec, car?.trim]);
+  const cats = Array.from(new Set<Category>([...lines.map((l) => l.cat), ...items.map((i) => i.category), ...goals.categories]));
+  const services = cats.map((c) => SERVICE[c]);
+  const location = car?.location || "Brooklyn, NY";
+  const [loc, setLoc] = useState(location);
+  const live = useAi<LiveShop>("/api/ai/shops", h ? { location, services, car: car ? { year: car.year, make: car.make, model: car.model } : null } : null, [location, services.join()]);
+  const [quote, setQuote] = useState<string | null>(null);
+  const mapQ = `${services[0] ?? "auto body shop"} near ${location}`;
+
+  const summary = () =>
+    [
+      `Hi — I'm planning modifications on my ${car ? `${car.year} ${car.make} ${car.model} ${car.trim}` : "car"}${car?.vin ? ` (VIN ${car.vin})` : ""} and would like a quote for parts and/or installation:`,
+      "",
+      ...lines.map((l) => `• ${l.name} — ${l.detail}`),
+      ...items.map((i) => `• ${i.brand} ${i.name}${i.url ? ` (${i.url})` : ""}`),
+      "",
+      `Services: ${services.join(", ")}`,
+      `Build preview: ${typeof location !== "undefined" && typeof window !== "undefined" ? window.location.origin : ""}/share?c=${encodeConfig(config)}`,
+      "",
+      "Could you confirm fitment, lead time and the installed price? Thanks!",
+    ].join("\n");
+
+  if (!h) return <div className="h-screen" />;
   return (
     <>
-      <PageHero kicker="Step 4 · Install" title="SHOPS NEAR YOU" desc="Installers by service, distance and hours. Send them your build so the quote starts with the right parts and sizes.">
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          {CATS.map((c) => (
-            <button key={c} onClick={() => setCat(c)} className={`rounded-full border px-3 py-1.5 text-xs transition ${cat === c ? "border-accent bg-accent text-black" : "border-line text-muted hover:text-ink"}`}>
-              {c}
-            </button>
-          ))}
-          <label className="ml-2 flex items-center gap-2 text-xs text-muted">
-            <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} /> Open now
-          </label>
-        </div>
+      <PageHero kicker="Step 7 · Buy & install" title="BUY IT. GET IT DONE." desc="Shops near you that do exactly this work, found live with their own websites, plus one-tap buy links for every part. Send any shop your full build in one message.">
+        <form onSubmit={(e) => { e.preventDefault(); if (car) setCar({ ...car, location: loc }); }} className="mt-6 flex max-w-md items-center gap-2 rounded-full bg-white/5 p-1.5 pl-4 hairline">
+          <MapPin size={14} className="text-accent" />
+          <input value={loc} onChange={(e) => setLoc(e.target.value)} className="flex-1 bg-transparent text-sm outline-none" aria-label="Your location" />
+          <button className="rounded-full bg-white px-4 py-2 text-xs font-medium text-black">Update</button>
+        </form>
       </PageHero>
-      <div className="mx-auto grid max-w-[1500px] gap-6 px-5 md:px-10 lg:grid-cols-[1.5fr_1fr]">
-        <div>
-          <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] border border-line bg-[#08090b] md:aspect-[16/11]">
-            <svg viewBox="0 0 100 80" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice" aria-label="Map of nearby shops (illustrative)">
-              <defs>
-                <pattern id="grid" width="4" height="4" patternUnits="userSpaceOnUse">
-                  <path d="M4 0 L0 0 0 4" fill="none" stroke="rgba(255,255,255,.04)" strokeWidth="0.2" />
-                </pattern>
-                <radialGradient id="radar">
-                  <stop offset="0" stopColor="rgba(255,90,31,.35)" />
-                  <stop offset="1" stopColor="rgba(255,90,31,0)" />
-                </radialGradient>
-              </defs>
-              <rect width="100" height="80" fill="url(#grid)" />
-              <path d="M30 0 C34 18 30 30 36 44 C40 54 34 66 38 80 L46 80 C42 66 47 54 44 44 C40 30 42 16 38 0 Z" fill="#0d1720" />
-              <path d="M38 80 C44 70 56 68 70 72 C82 75 92 70 100 66 L100 80 Z" fill="#0d1720" />
-              <path d="M44 44 C54 46 60 40 70 42 C78 44 86 40 100 38" stroke="#0d1720" strokeWidth="2.5" fill="none" />
-              {["M0 20 L100 28", "M0 52 L100 48", "M20 0 L26 80", "M60 0 L56 80", "M76 0 L82 80", "M0 66 L30 60 L60 64"].map((d) => (
-                <path key={d} d={d} stroke="rgba(255,255,255,.07)" strokeWidth="0.5" fill="none" />
-              ))}
-              <text x="8" y="40" fill="rgba(255,255,255,.18)" fontSize="2.2" fontFamily="monospace">NEW JERSEY</text>
-              <text x="60" y="58" fill="rgba(255,255,255,.18)" fontSize="2.2" fontFamily="monospace">BROOKLYN</text>
-              <text x="62" y="30" fill="rgba(255,255,255,.18)" fontSize="2.2" fontFamily="monospace">QUEENS</text>
-              <g transform="translate(52,60)">
-                <circle r="22" fill="url(#radar)" opacity=".5" />
-                <motion.g animate={{ rotate: 360 }} transition={{ duration: 4, repeat: Infinity, ease: "linear" }}>
-                  <path d="M0 0 L22 0 A22 22 0 0 0 15.5 -15.5 Z" fill="rgba(255,90,31,.25)" />
-                </motion.g>
-                {[8, 15, 22].map((r) => (
-                  <circle key={r} r={r} fill="none" stroke="rgba(255,90,31,.15)" strokeWidth=".2" />
+      <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
+        <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <SectionHead kicker={`Live · ${services.slice(0, 3).join(" · ") || "auto shops"}`} title="SHOPS NEAR YOU" />
+            {live.needsKey ? (
+              <KeyNotice what="shop results" links={[{ label: "Google Maps", href: `https://www.google.com/maps/search/${encodeURIComponent(mapQ)}` }, { label: "Yelp", href: `https://www.yelp.com/search?find_desc=${encodeURIComponent(services[0] ?? "auto body")}&find_loc=${encodeURIComponent(location)}` }]} />
+            ) : live.loading ? (
+              <Searching label={`Finding shops near ${location}…`} />
+            ) : live.error ? (
+              <ErrorBox error={live.error} onRetry={live.reload} />
+            ) : (
+              <div className="space-y-3">
+                {live.items.map((s, i) => (
+                  <motion.div key={s.url} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }} className="rounded-3xl border border-line p-5 hover:border-line2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-medium">{s.name}</div>
+                        <div className="text-xs text-muted">{s.address ?? "Address on website"}</div>
+                      </div>
+                      {s.rating_text && <Chip>{s.rating_text}</Chip>}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {s.services.slice(0, 5).map((x) => (
+                        <Chip key={x}>{x}</Chip>
+                      ))}
+                    </div>
+                    {s.note && <p className="mt-2 text-xs text-muted">{s.note}</p>}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button onClick={() => setQuote(s.name)} className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-black">
+                        Request quote
+                      </button>
+                      {s.phone && (
+                        <a href={`tel:${s.phone}`} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs hairline">
+                          <Phone size={11} /> {s.phone}
+                        </a>
+                      )}
+                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.address ?? `${s.name} ${location}`)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-full px-3 py-2 text-xs hairline">
+                        <Navigation size={11} /> Directions
+                      </a>
+                      <SourceLink url={s.url} label="Website ↗" />
+                    </div>
+                  </motion.div>
                 ))}
-                <circle r="1.2" fill="var(--accent)" />
-              </g>
-            </svg>
-            {SHOPS.map((s, i) => {
-              const on = list.some((x) => x.id === s.id);
-              const active = sel === s.id;
-              return (
-                <motion.button key={s.id} onClick={() => setSel(s.id)} initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: on ? 1 : 0.15, scale: active ? 1.25 : 1 }} transition={{ type: "spring", stiffness: 300, damping: 14, delay: 0.3 + i * 0.08 }} className="absolute -translate-x-1/2 -translate-y-full" style={{ left: `${s.x}%`, top: `${s.y + 8}%` }} aria-label={s.name} disabled={!on}>
-                  <div className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-medium shadow-lg ${active ? "bg-accent text-black" : "bg-ink text-black"}`}>
-                    <Star size={9} className="fill-current" /> {s.rating}
-                    {active && <span className="hidden sm:inline">· {s.name}</span>}
-                  </div>
-                  <div className={`mx-auto h-2 w-px ${active ? "bg-accent" : "bg-ink"}`} />
-                </motion.button>
-              );
-            })}
-            <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
-              <button onClick={() => { if (!navigator.geolocation) return setGeo("denied"); setGeo("asking"); navigator.geolocation.getCurrentPosition(() => setGeo("ok"), () => setGeo("denied"), { timeout: 8000 }); }} className="glass flex items-center gap-2 rounded-full px-3 py-2 text-xs">
-                <Crosshair size={13} className="text-accent" />
-                {{ idle: "Use my location", asking: "Asking permission…", ok: "Location found (prototype shows sample shops)", denied: "Not allowed — using your garage location" }[geo]}
-              </button>
-              <span className="text-[10px] text-white/40">Illustrative map · Google Maps / Places in production</span>
-            </div>
-          </div>
-          <p className="mt-2 text-[11px] text-muted">Your location is only used to sort by distance and is never stored.</p>
-        </div>
-        <div className="space-y-3">
-          <AnimatePresence mode="wait">
-            {shop && (
-              <motion.div key={shop.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="glass rounded-3xl p-5">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="font-display text-lg leading-tight">{shop.name}</div>
-                    <div className="text-xs text-muted">{shop.addr}</div>
-                  </div>
-                  <Chip tone={shop.openNow ? "ok" : "default"}>{shop.openNow ? "Open" : "Closed"}</Chip>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {shop.services.map((x) => (
-                    <Chip key={x}>{x}</Chip>
-                  ))}
-                </div>
-                <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="rounded-xl bg-black/30 p-2">
-                    <div className="font-mono text-lg">{shop.dist}</div>
-                    <div className="text-muted">miles</div>
-                  </div>
-                  <div className="rounded-xl bg-black/30 p-2">
-                    <div className="font-mono text-lg">{shop.rating}</div>
-                    <div className="text-muted">{shop.reviews} reviews</div>
-                  </div>
-                  <div className="rounded-xl bg-black/30 p-2">
-                    <Clock size={14} className="mx-auto mb-1" />
-                    <div className="text-[10px] text-muted">{shop.open}</div>
-                  </div>
-                </div>
-                <div className="mt-2 text-[10px] text-dim">Sample shop data</div>
-                <div className="mt-4 flex gap-2">
-                  <a href={`tel:${shop.phone}`} className="flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-xs hairline hover:bg-white/5">
-                    <Phone size={13} /> Call
-                  </a>
-                  <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shop.addr)}`} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-full bg-accent py-2.5 text-xs font-medium text-black">
-                    <Navigation size={13} /> Directions <ExternalLink size={11} />
-                  </a>
-                </div>
-              </motion.div>
+                {!live.items.length && <div className="rounded-3xl border border-line p-8 text-center text-sm text-muted">No shops found — try a bigger nearby city.</div>}
+              </div>
             )}
-          </AnimatePresence>
-          {list.map((s, i) => (
-            <motion.button key={s.id} layout initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} onClick={() => setSel(s.id)} className={`flex w-full items-center justify-between rounded-2xl border p-4 text-left transition ${sel === s.id ? "border-accent/60 bg-accent/5" : "border-line hover:border-line2"}`}>
-              <div>
-                <div className="text-sm">{s.name}</div>
-                <div className="text-[11px] text-muted">{s.services.slice(0, 3).join(" · ")}</div>
+          </div>
+          <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
+            <div className="h-[420px] overflow-hidden rounded-3xl border border-line">
+              <iframe title="Map of shops" className="h-full w-full grayscale invert-[.9] hue-rotate-180" loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(mapQ)}&output=embed`} />
+            </div>
+            <a href={`https://www.google.com/maps/search/${encodeURIComponent(mapQ)}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 text-xs text-muted hover:text-ink">
+              Open in Google Maps <ArrowUpRight size={11} />
+            </a>
+            {live.needsKey && (
+              <div className="rounded-3xl border border-line p-4">
+                <div className="hud-label mb-2">Sample shops (demo)</div>
+                {SHOPS.slice(0, 3).map((s) => (
+                  <div key={s.id} className="flex justify-between border-b border-line py-2 text-xs last:border-0">
+                    {s.name}
+                    <span className="text-muted">{s.services[0]}</span>
+                  </div>
+                ))}
               </div>
-              <div className="text-right">
-                <div className="font-mono text-sm">{s.dist} mi</div>
-                <div className={`text-[10px] ${s.openNow ? "text-ok" : "text-muted"}`}>{s.openNow ? "Open" : "Closed"}</div>
+            )}
+          </div>
+        </section>
+
+        <section>
+          <SectionHead kicker="Buy" title="ORDER THE PARTS" desc="Every part in your plan with a direct link. Retail links may be affiliate links." />
+          <div className="grid gap-3 md:grid-cols-2">
+            {items.map((i) => (
+              <div key={i.id} className="flex items-center gap-4 rounded-2xl border border-line p-3">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white">{i.image && <img src={i.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm">{i.brand} {i.name}</div>
+                  <div className="text-[11px] text-muted">{i.retailer} · {i.price_usd ? usd(i.price_usd) : "see site"}</div>
+                </div>
+                {i.url && (
+                  <a href={i.url} target="_blank" rel="noopener noreferrer sponsored" className="flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-medium text-black">
+                    <ShoppingBag size={11} /> Buy
+                  </a>
+                )}
               </div>
-            </motion.button>
-          ))}
-          {!list.length && <div className="rounded-2xl border border-line p-6 text-center text-sm text-muted">No shops match.</div>}
+            ))}
+            {lines.filter((l) => l.buy).map((l) => (
+              <div key={l.name} className="flex items-center gap-4 rounded-2xl border border-line p-3">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/5 text-[10px] text-muted">{CATEGORIES.find((c) => c.id === l.cat)?.label}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm">{l.name}</div>
+                  <div className="text-[11px] text-muted">{usd(l.low)}–{usd(l.high)} est.</div>
+                </div>
+                <a href={searchUrl(l.buy!)} target="_blank" rel="noopener noreferrer sponsored" className="rounded-full bg-white px-3 py-1.5 text-[11px] font-medium text-black">
+                  New
+                </a>
+                <a href={ebayUrl(l.buy!)} target="_blank" rel="noopener noreferrer" className="rounded-full px-3 py-1.5 text-[11px] hairline">
+                  Used
+                </a>
+              </div>
+            ))}
+            {!items.length && !lines.length && (
+              <Link href="/parts" className="flex items-center gap-2 text-sm text-accent">
+                Add parts first <ArrowRight size={13} />
+              </Link>
+            )}
+          </div>
+        </section>
+
+        <div className="flex justify-end">
+          <Link href="/plan" className="flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-medium text-black">
+            Save my plan <ArrowRight size={15} />
+          </Link>
         </div>
       </div>
+
+      <AnimatePresence>
+        {quote && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur" onClick={() => setQuote(null)}>
+            <motion.div initial={{ y: 30, scale: 0.96 }} animate={{ y: 0, scale: 1 }} onClick={(e) => e.stopPropagation()} className="glass w-full max-w-lg rounded-3xl p-6">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="flex items-center gap-2 font-display text-lg">
+                  <Wrench size={16} /> Quote request
+                </div>
+                <button onClick={() => setQuote(null)} className="rounded-full p-1.5 hairline" aria-label="Close">
+                  <X size={13} />
+                </button>
+              </div>
+              <div className="text-sm text-muted">To: {quote}</div>
+              <textarea readOnly value={summary()} rows={13} className="mt-3 w-full rounded-xl border border-line bg-black/40 p-3 font-mono text-[11px] outline-none" />
+              <p className="mt-2 text-[11px] text-muted">Copy this into the shop&apos;s contact form, email or text. It includes your car, every part with links, and a 3D preview link.</p>
+              <div className="mt-4 flex justify-end">
+                <button onClick={async () => { await navigator.clipboard.writeText(summary()); notify("Quote request copied"); setQuote(null); }} className="flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-black">
+                  <ClipboardCopy size={13} /> Copy message
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
+
+

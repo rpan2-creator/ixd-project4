@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
-import { AERO, BRAKES, CALIPERS, CATEGORIES, Category, HEIGHTS, PAINTS, PAINT_FINISHES, PAINT_METHODS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
+import { AERO, BRAKES, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import type { SceneHandle } from "@/components/three/CarScene";
@@ -15,9 +15,9 @@ import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
 
 const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
-const CAT_ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", brakes: "◍", tint: "▤" };
+const CAT_ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", exhaust: "≋", lighting: "✦", interior: "▣", brakes: "◍", tint: "▤" };
 
-export function Studio() {
+export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const h = useHydrated();
   const sp = useSearchParams();
   const router = useRouter();
@@ -56,7 +56,7 @@ export function Studio() {
     const c = decodeConfig(sp.get("c"));
     if (c) {
       load(c);
-      router.replace("/studio");
+      router.replace("/preview?tab=configure");
     }
   }, [sp, load, router]);
 
@@ -71,7 +71,7 @@ export function Studio() {
   const pickCat = (c: Category) => {
     setCat(c);
     setPanel(true);
-    const camFor: Partial<Record<Category, CamPreset>> = { wheels: "wheel", tires: "wheel", brakes: "wheel", aero: "rear", paint: "hero", height: "side", tint: "front" };
+    const camFor: Partial<Record<Category, CamPreset>> = { wheels: "wheel", tires: "wheel", brakes: "wheel", aero: "rear", paint: "hero", height: "side", tint: "front", exhaust: "rear", lighting: "rear", interior: "top" };
     if (camFor[c]) goto(camFor[c]!);
   };
 
@@ -96,7 +96,7 @@ export function Studio() {
       <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} />
 
       {/* top-left: car + reference notice */}
-      <div className="pointer-events-none absolute left-4 top-20 z-10 max-w-sm md:left-6">
+      <div className="pointer-events-none absolute left-4 z-10 max-w-sm md:left-6" style={{ top: 80 + topOffset }}>
         <div className="pointer-events-auto">
           {car ? (
             <Link href="/garage" className="group flex items-center gap-2" data-cursor="hover">
@@ -117,7 +117,7 @@ export function Studio() {
       </div>
 
       {/* top-right: view controls */}
-      <div className="absolute right-4 top-20 z-10 flex flex-col items-end gap-2 md:right-6">
+      <div className="absolute right-4 z-10 flex flex-col items-end gap-2 md:right-6" style={{ top: 80 + topOffset }}>
         <div className="glass flex rounded-full p-1">
           {(["hero", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
             <button key={p} onClick={() => goto(p)} className="relative rounded-full px-2.5 py-1.5 text-[11px]" data-cursor="hover">
@@ -238,8 +238,8 @@ export function Studio() {
             >
               <Share2 size={15} />
             </IconBtn>
-            <button onClick={() => router.push("/review")} disabled={!lines.length} className="group flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-black disabled:opacity-40" data-cursor="hover">
-              Review & buy <ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
+            <button onClick={() => router.push("/parts")} className="group flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-black disabled:opacity-40" data-cursor="hover">
+              Parts &amp; cost <ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
             </button>
           </div>
         </div>
@@ -468,6 +468,60 @@ function Panel({ cat, config, set }: { cat: Category; config: BuildConfig; set: 
           {!config.wheel && <p className="mt-2 text-[11px] text-muted">Tip: caliper colour shows best with an aftermarket wheel selected.</p>}
         </div>
         <Toggle on={config.brakes.bbk} title={bbk.name} sub={canBbk ? `${usd(bbk.price[0])}–${usd(bbk.price[1])} · ${bbk.note}` : `Needs ≥ ${bbk.minDia} in wheels — you have ${dia} in`} disabled={!canBbk && !config.brakes.bbk} onClick={() => set((c) => ({ ...c, brakes: { ...c.brakes, bbk: !c.brakes.bbk } }))} />
+      </div>
+    );
+  }
+  if (cat === "exhaust") {
+    return (
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Toggle radio on={config.exhaust.system === "stock"} title="Factory exhaust" sub="No change" onClick={() => set((c) => ({ ...c, exhaust: { ...c.exhaust, system: "stock" } }))} />
+          {EXHAUSTS.map((e) => (
+            <Toggle key={e.id} radio on={config.exhaust.system === e.id} title={e.name} sub={`${usd(e.price[0])}–${usd(e.price[1])} · ${e.note}`} onClick={() => set((c) => ({ ...c, exhaust: { ...c.exhaust, system: e.id as BuildConfig["exhaust"]["system"] } }))} />
+          ))}
+        </div>
+        <div>
+          <div className="hud-label mb-2">Tip finish (shown on the car)</div>
+          <div className="flex flex-wrap gap-3">
+            {EXHAUST_TIPS.map((t) => (
+              <button key={t.id} onClick={() => set((c) => ({ ...c, exhaust: { ...c.exhaust, tips: t.id } }))} className="flex flex-col items-center gap-1" aria-pressed={config.exhaust.tips === t.id}>
+                <motion.span animate={{ scale: config.exhaust.tips === t.id ? 1.12 : 1 }} className={`block h-9 w-9 rounded-full border-2 ${config.exhaust.tips === t.id ? "border-accent" : "border-line"}`} style={{ background: t.id === "titanium" ? "conic-gradient(#6b5aa8,#c78a3a,#3a6fb0,#6b5aa8)" : `radial-gradient(circle at 30% 30%, #fff, ${t.hex} 60%)` }} />
+                <span className="max-w-[64px] truncate text-[10px] text-muted">{t.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <Link href="/inspiration?cat=exhaust" className="block rounded-xl bg-white/[0.04] p-3 text-xs text-accent">▶ Hear it: sound clips for your car →</Link>
+      </div>
+    );
+  }
+  if (cat === "lighting") {
+    return (
+      <div className="space-y-4">
+        <div>
+          <div className="hud-label mb-2">Tail lights</div>
+          <Seg value={config.lighting.tails} options={TAILS.map((t) => ({ v: t.id, l: t.name }))} onChange={(v) => set((c) => ({ ...c, lighting: { ...c.lighting, tails: v } }))} />
+        </div>
+        <div>
+          <div className="hud-label mb-2">Headlights</div>
+          <Seg value={config.lighting.heads} options={[{ v: "stock", l: "Clear" }, { v: "tinted", l: "Light smoke" }]} onChange={(v) => set((c) => ({ ...c, lighting: { ...c.lighting, heads: v as "stock" | "tinted" } }))} />
+        </div>
+        <Note>{LIGHTING.map((l) => `${l.name}: ${usd(l.price[0])}–${usd(l.price[1])}. ${l.note}.`).join(" ")}</Note>
+      </div>
+    );
+  }
+  if (cat === "interior") {
+    return (
+      <div className="space-y-4">
+        <div className="hud-label">Leather colour (open-top reference body shows the cabin)</div>
+        <div className="grid grid-cols-3 gap-3">
+          {LEATHERS.map((l) => (
+            <button key={l.id} onClick={() => set((c) => ({ ...c, interior: { leather: l.id } }))} className="flex flex-col items-center gap-1.5" aria-pressed={config.interior.leather === l.id}>
+              <motion.span animate={{ scale: config.interior.leather === l.id ? 1.12 : 1 }} className={`block h-11 w-11 rounded-xl border-2 ${config.interior.leather === l.id ? "border-accent" : "border-line"}`} style={{ background: l.hex || "linear-gradient(135deg,#8e1a16,#2a2b2f)" }} />
+              <span className="text-[10px] text-muted">{l.name}</span>
+            </button>
+          ))}
+        </div>
       </div>
     );
   }

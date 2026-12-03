@@ -24,7 +24,7 @@ function paths(d: RimDesign) {
   return out;
 }
 
-export function RimIcon({ design, color = "#c9ccd1", size = 72, lip }: { design: RimDesign; color?: string; size?: number; lip?: string }) {
+export function RimIcon({ design, color = "#c9ccd1", size = 72, lip }: { design: RimDesign; color?: string; size?: number | string; lip?: string }) {
   return (
     <svg viewBox="-50 -50 100 100" width={size} height={size} aria-hidden>
       <circle r="49" fill="#0b0b0c" />
