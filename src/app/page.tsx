@@ -44,6 +44,10 @@ function Hero() {
   return car ? <MyHero /> : <GuestHero />;
 }
 
+const lum = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+};
 const DEMO_CAR: MyCar = { year: 2024, make: "BMW", model: "M4", trim: "Competition", specSource: "curated", location: "", mods: [], color: { name: "Brooklyn Grey", hex: "#8c9091", finish: "metallic" } };
 const DEMO_WHEELS = ["volk-te37-ultra", "bbs-lm", "volk-ce28n", "vossen-hf5", "bbs-fir"];
 const DEMO_AERO: { id: string; label: string; aero: BuildConfig["aero"] }[] = [
@@ -63,7 +67,7 @@ function GuestHero() {
   return (
     <section className="relative h-[100svh] min-h-[760px] overflow-hidden bg-[#060608]">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.6 }} className="absolute inset-0">
-        <MyCarScene forCar={DEMO_CAR} config={cfg} className="h-full w-full" initial="profile" scrollZoom={false} interactive={false} />
+        <MyCarScene forCar={DEMO_CAR} config={cfg} className="h-full w-full" initial="profileLow" scrollZoom={false} interactive={false} />
       </motion.div>
       <div className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-black/80 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black via-black/60 to-transparent" />
@@ -71,7 +75,7 @@ function GuestHero() {
       <div className="pointer-events-none absolute inset-x-0 top-24 z-10 mx-auto flex max-w-[1500px] items-start justify-between px-5 md:top-28 md:px-10">
         <div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="hud-label !text-white/60">Live 3D · try it right here</motion.div>
-          <h1 className="font-display mt-3 text-[clamp(44px,7.4vw,128px)] leading-[0.86]">
+          <h1 className="font-display mt-3 text-[clamp(36px,4.6vw,78px)] leading-[0.9]">
             {["Build it", "before you buy it."].map((w, k) => (
               <span key={w} className="block overflow-hidden">
                 <motion.span className={`block ${k === 1 ? "text-accent" : ""}`} initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ delay: 0.3 + k * 0.12, duration: 1, ease: [0.16, 1, 0.3, 1] }}>{w}</motion.span>
@@ -105,7 +109,7 @@ function GuestHero() {
               const on = cfg.wheel?.id === id;
               return (
                 <button key={id} title={`${w.brand} ${w.model}`} onClick={() => setCfg((c) => ({ ...c, wheel: { id, dia: w.sizes.includes(19) ? 19 : w.sizes[0], finish: w.finishes[0].id } }))} className={`rounded-full p-0.5 transition hover:scale-110 ${on ? "ring-2 ring-accent" : ""}`}>
-                  <RimIcon design={w.design} color={w.finishes[0].hex} size={32} />
+                  <RimIcon design={w.design} color={lum(w.finishes[0].hex) < 0.25 ? "#9a9da3" : w.finishes[0].hex} size={32} />
                 </button>
               );
             })}
