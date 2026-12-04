@@ -5,7 +5,10 @@ import { BuildConfig, STOCK } from "./build";
 import type { Category } from "./catalog";
 import { VehicleSpec, vehicleSpec } from "./vehicles";
 
+export type CarColor = { name: string; hex: string; finish?: "gloss" | "metallic" | "matte" };
 export type MyCar = {
+  id?: string; // stable id inside this user's garage
+  color?: CarColor; // the owner's actual factory colour
   year: number;
   make: string;
   model: string;
@@ -52,6 +55,11 @@ export type SavedBuild = SavedPlan;
 type State = {
   deviceId: string;
   car?: MyCar;
+  garage: MyCar[]; // every car this user added
+  drafts: Record<string, BuildConfig>; // working build per car
+  addCar: (c: MyCar) => MyCar; // add (or update) and make active
+  switchCar: (id: string) => void;
+  removeCar: (id: string) => void;
   goals: Goals;
   config: BuildConfig;
   items: PlanItem[];
@@ -63,6 +71,7 @@ type State = {
   fromInspo?: string;
   toast?: { id: number; text: string };
   coachDone: boolean;
+  activeBuild?: string; // saved build currently open
   setCar: (c?: MyCar) => void;
   setGoals: (g: Partial<Goals>) => void;
   set: (fn: (c: BuildConfig) => BuildConfig) => void;
@@ -89,6 +98,37 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       deviceId: uid() + uid(),
+      garage: [],
+      drafts: {},
+      addCar: (c) => {
+        const s = get();
+        const same = s.garage.find((g) => g.id === c.id || (!c.id && g.year === c.year && g.make === c.make && g.model === c.model && g.trim === c.trim));
+        const car: MyCar = { ...c, id: c.id ?? same?.id ?? uid() };
+        const drafts = s.car?.id ? { ...s.drafts, [s.car.id]: s.config } : s.drafts;
+        const switching = s.car?.id !== car.id;
+        set({
+          car,
+          garage: [car, ...s.garage.filter((g) => g.id !== car.id)],
+          drafts,
+          ...(switching ? { config: fixConfig(drafts[car.id!] ?? STOCK), past: [], future: [] } : {}),
+        });
+        return car;
+      },
+      switchCar: (id) => {
+        const s = get();
+        const car = s.garage.find((g) => g.id === id);
+        if (!car || s.car?.id === id) return;
+        const drafts = s.car?.id ? { ...s.drafts, [s.car.id]: s.config } : s.drafts;
+        set({ car, drafts, config: fixConfig(drafts[id] ?? STOCK), past: [], future: [] });
+      },
+      removeCar: (id) => {
+        const s = get();
+        const garage = s.garage.filter((g) => g.id !== id);
+        const { [id]: _drop, ...drafts } = s.drafts;
+        void _drop;
+        if (s.car?.id === id) set({ garage, drafts, car: garage[0], config: fixConfig(garage[0]?.id ? drafts[garage[0].id] : STOCK) });
+        else set({ garage, drafts });
+      },
       goals: { categories: [], purposes: [], budget: 5000, install: "undecided" },
       config: STOCK,
       items: [],
@@ -98,7 +138,10 @@ export const useStore = create<State>()(
       saved: [],
       favorites: [],
       coachDone: false,
-      setCar: (car) => set({ car }),
+      setCar: (car) => {
+        if (!car) return set({ car: undefined });
+        get().addCar(car);
+      },
       setGoals: (g) => set((s) => ({ goals: { ...s.goals, ...g } })),
       set: (fn) => set((s) => ({ past: [...s.past.slice(-40), s.config], future: [], config: fixConfig(fn(s.config)) })),
       load: (c, fromInspo) => set((s) => ({ past: [...s.past, s.config], future: [], config: fixConfig(c), fromInspo })),
@@ -111,8 +154,8 @@ export const useStore = create<State>()(
       save: (name, id) => {
         const s = get();
         const nid = id ?? uid();
-        const b: SavedPlan = { id: nid, name, config: s.config, car: s.car ? { ...s.car, photo: undefined } : undefined, goals: s.goals, items: s.items, cases: s.cases, status: "Idea", updatedAt: Date.now(), fromInspo: s.fromInspo };
-        set({ saved: s.saved.some((x) => x.id === nid) ? s.saved.map((x) => (x.id === nid ? { ...x, ...b, status: x.status } : x)) : [b, ...s.saved] });
+        const b: SavedPlan = { id: nid, name, config: s.config, car: s.car ? { ...s.car, photo: undefined, apiSpec: undefined } : undefined, goals: s.goals, items: s.items, cases: s.cases, status: "Idea", updatedAt: Date.now(), fromInspo: s.fromInspo };
+        set({ activeBuild: nid, saved: s.saved.some((x) => x.id === nid) ? s.saved.map((x) => (x.id === nid ? { ...x, ...b, status: x.status } : x)) : [b, ...s.saved] });
         // best-effort cloud sync (Supabase, when configured)
         fetch("/api/plans", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deviceId: s.deviceId, plan: b }) }).catch(() => {});
         return nid;
@@ -122,7 +165,11 @@ export const useStore = create<State>()(
       openSaved: (id) => {
         const p = get().saved.find((x) => x.id === id);
         if (!p) return;
-        set((s) => ({ car: p.car ? { ...p.car, photo: s.car?.photo } : s.car, goals: p.goals ?? s.goals, config: fixConfig(p.config), items: p.items ?? [], cases: p.cases ?? [] }));
+        const s0 = get();
+        const known = p.car && s0.garage.find((g) => g.id === p.car!.id || (g.make === p.car!.make && g.model === p.car!.model && g.year === p.car!.year));
+        if (p.car && !known) s0.addCar(p.car);
+        else if (known && s0.car?.id !== known.id) s0.switchCar(known.id!);
+        set((s) => ({ goals: p.goals ?? s.goals, config: fixConfig(p.config), items: p.items ?? [], cases: p.cases ?? [], activeBuild: id }));
       },
       toggleFav: (id) => set((s) => ({ favorites: s.favorites.includes(id) ? s.favorites.filter((f) => f !== id) : [...s.favorites, id] })),
       notify: (text) => set({ toast: { id: Date.now(), text } }),
@@ -130,10 +177,13 @@ export const useStore = create<State>()(
     }),
     {
       name: "offset-v3",
-      partialize: (s) => ({ deviceId: s.deviceId, car: s.car, goals: s.goals, config: s.config, items: s.items, cases: s.cases, saved: s.saved, favorites: s.favorites, fromInspo: s.fromInspo, coachDone: s.coachDone }),
+      partialize: (s) => ({ deviceId: s.deviceId, car: s.car, garage: s.garage, drafts: s.drafts, activeBuild: s.activeBuild, goals: s.goals, config: s.config, items: s.items, cases: s.cases, saved: s.saved, favorites: s.favorites, fromInspo: s.fromInspo, coachDone: s.coachDone }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
-        return { ...current, ...p, config: fixConfig(p.config), car: p.car ? { ...p.car, mods: p.car.mods ?? [] } : undefined, goals: { ...current.goals, ...(p.goals ?? {}) } };
+        // migrate: older saves had a single car without an id
+        const car = p.car ? { ...p.car, id: p.car.id ?? uid(), mods: p.car.mods ?? [] } : undefined;
+        const garage = p.garage?.length ? p.garage : car ? [car] : [];
+        return { ...current, ...p, config: fixConfig(p.config), car, garage, drafts: p.drafts ?? {}, goals: { ...current.goals, ...(p.goals ?? {}) } };
       },
     }
   )

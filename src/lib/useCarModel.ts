@@ -9,16 +9,19 @@ export type ModelState =
   | { status: "importing"; candidate: Candidate; candidates: Candidate[] }
   | { status: "missing"; candidates: Candidate[]; reason: "needsToken" | "noMatch" | "error"; error?: string };
 
-const mem = new Map<string, { model: CarModelRow | null; library: CarModelRow[]; candidates: Candidate[]; canImport: boolean }>();
+const mem = new Map<string, { model: CarModelRow | null; nearest?: CarModelRow | null; library: CarModelRow[]; candidates: Candidate[]; canImport: boolean }>();
 
 /** Resolve (and if needed import) the 3D model for a car. */
 export function useCarModel(car: { make: string; model: string; year: number; modelId?: string } | null | undefined, opts: { modded?: boolean; auto?: boolean } = {}) {
   const [state, setState] = useState<ModelState>({ status: "idle" });
   const key = car ? `${car.make}|${car.model}|${car.year}|${opts.modded ? 1 : 0}` : "";
   const busy = useRef("");
+  const carRef = useRef(car);
+  carRef.current = car;
 
   const importUid = useCallback(
     async (c: Candidate, candidates: Candidate[]) => {
+      const car = carRef.current;
       if (!car) return;
       setState({ status: "importing", candidate: c, candidates });
       try {
@@ -30,15 +33,18 @@ export function useCarModel(car: { make: string; model: string; year: number; mo
           setState({ status: "ready", model: j.model, library: mem.get(key)!.library, candidates });
           return j.model as CarModelRow;
         }
+        const near = mem.get(key)?.nearest;
+        if (near) return setState({ status: "ready", model: near, library: mem.get(key)?.library ?? [near], candidates });
         setState({ status: "missing", candidates, reason: j.needsToken ? "needsToken" : "error", error: j.error });
       } catch (e) {
         setState({ status: "missing", candidates, reason: "error", error: String(e) });
       }
     },
-    [car, key],
+    [key],
   );
 
   useEffect(() => {
+    const car = carRef.current;
     if (!car || busy.current === key) return;
     busy.current = key;
     let off = false;
@@ -54,8 +60,10 @@ export function useCarModel(car: { make: string; model: string; year: number; mo
       if (off) return;
       const chosen = (car.modelId && d.library.find((m) => m.id === car.modelId)) || d.model;
       if (chosen) return setState({ status: "ready", model: chosen, library: d.library, candidates: d.candidates });
-      if (!d.candidates.length) return setState({ status: "missing", candidates: [], reason: "noMatch" });
-      if (!d.canImport) return setState({ status: "missing", candidates: d.candidates, reason: "needsToken" });
+      if (!d.candidates.length || !d.canImport) {
+        if (d.nearest) return setState({ status: "ready", model: d.nearest, library: d.library, candidates: d.candidates });
+        return setState({ status: "missing", candidates: d.candidates, reason: d.candidates.length ? "needsToken" : "noMatch" });
+      }
       if (opts.auto !== false) importUid(d.candidates[0], d.candidates);
       else setState({ status: "missing", candidates: d.candidates, reason: "noMatch" });
     })();
@@ -63,7 +71,7 @@ export function useCarModel(car: { make: string; model: string; year: number; mo
       off = true;
       busy.current = "";
     };
-  }, [key, car, opts.auto, opts.modded, importUid]);
+  }, [key, car?.modelId, opts.auto, opts.modded, importUid]);
 
   const choose = useCallback(
     (m: CarModelRow) => {

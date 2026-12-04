@@ -1,6 +1,6 @@
 "use client";
+import { MyCarScene } from "@/components/MyCarScene";
 import { AnimatePresence, motion } from "framer-motion";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -10,7 +10,6 @@ import { ALIGNMENT, LABOR, encodeConfig, lineItems, totals, usd } from "@/lib/bu
 import { SavedPlan, specOf, useSpec, useStore } from "@/lib/store";
 import { Chip, FitBadge, PageHero, SectionHead, useHydrated } from "@/components/ui";
 
-const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 const STATUSES: SavedPlan["status"][] = ["Idea", "Comparing", "Purchased", "Installed"];
 
 export default function Plan() {
@@ -53,7 +52,7 @@ export default function Plan() {
         <section className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="overflow-hidden rounded-3xl border border-line">
             <div className="h-72">
-              <CarScene config={s.config} className="h-full w-full" initial="hero" autoRotate />
+              <MyCarScene config={s.config} className="h-full w-full" initial="hero" autoRotate smallLoader scrollZoom={false} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4">
               <div>

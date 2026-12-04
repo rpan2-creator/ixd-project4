@@ -1,6 +1,6 @@
 "use client";
+import { MyCarScene } from "@/components/MyCarScene";
 import { motion, useScroll, useTransform } from "framer-motion";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useRef } from "react";
 import { AlertTriangle, ArrowRight, Box, Check, Flag, MapPin, Share2 } from "lucide-react";
@@ -11,7 +11,6 @@ import { useSpec, useStore } from "@/lib/store";
 import { FavButton, useLoadBuild } from "@/components/BuildCard";
 import { Chip, FitBadge, Reveal, SplitText, useHydrated } from "@/components/ui";
 
-const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
 export function BuildDetail({ id }: { id: string }) {
   const b = BUILDS.find((x) => x.id === id)!;
@@ -77,10 +76,10 @@ export function BuildDetail({ id }: { id: string }) {
           <Reveal>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl">IN 3D</h2>
-              <span className="text-[11px] text-muted">Drag to rotate · reference body</span>
+              <span className="text-[11px] text-muted">Drag to rotate · {v.make} {v.model} model</span>
             </div>
             <div className="h-[420px] overflow-hidden rounded-3xl border border-line">
-              <CarScene config={b.config} className="h-full w-full" initial="hero" />
+              <MyCarScene forCar={{ year: v.years[1], make: v.make, model: v.model, trim: "", specSource: "curated", specId: v.id, location: "", mods: [] }} config={b.config} className="h-full w-full" initial="hero" scrollZoom={false} />
             </div>
           </Reveal>
           <Reveal>

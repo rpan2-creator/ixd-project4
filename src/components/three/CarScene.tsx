@@ -11,7 +11,7 @@ import type { CarAnalysis } from "./analyze";
 import type { ModelAnalysis } from "@/lib/models";
 import { Component, type ReactNode } from "react";
 
-export type SceneCar = { url: string; hints?: ModelAnalysis; tire?: string; onReady?: (a: CarAnalysis) => void; onError?: (e: Error) => void };
+export type SceneCar = { url: string; hints?: ModelAnalysis; tire?: string; baseColor?: string; baseFinish?: "gloss" | "metallic" | "matte"; onReady?: (a: CarAnalysis) => void; onError?: (e: Error) => void };
 
 class CarBoundary extends Component<{ fallback: ReactNode; onError?: (e: Error) => void; children: ReactNode; k: string }, { err: boolean }> {
   state = { err: false };
@@ -132,7 +132,7 @@ function Car({ config, autoRotate, car, noDemo }: { config: BuildConfig; autoRot
     <group ref={g}>
       {car?.url ? (
         <CarBoundary k={car.url} onError={car.onError} fallback={<CarModel config={config} />}>
-          <AnyCar url={car.url} hints={car.hints} config={config} tire={car.tire} onReady={car.onReady} />
+          <AnyCar url={car.url} hints={car.hints} config={config} tire={car.tire} onReady={car.onReady} baseColor={car.baseColor} baseFinish={car.baseFinish} />
         </CarBoundary>
       ) : noDemo ? null : (
         <CarModel config={config} />

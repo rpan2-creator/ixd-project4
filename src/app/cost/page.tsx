@@ -1,6 +1,6 @@
 "use client";
+import { MyCarScene } from "@/components/MyCarScene";
 import { AnimatePresence, motion } from "framer-motion";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -10,7 +10,6 @@ import { ALIGNMENT, LABOR, META, fitSummary, lineItems, usd } from "@/lib/build"
 import { useSpec, useStore } from "@/lib/store";
 import { Chip, FitBadge, PageHero, Reveal, Ticker, useHydrated } from "@/components/ui";
 
-const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
 type Row = { key: string; cat: Category; name: string; detail: string; low: number; high: number; labor: [number, number]; fitNode: React.ReactNode; source: string; buy?: string; url?: string; onRemove?: () => void; shopOnly?: boolean };
 
@@ -134,7 +133,7 @@ export default function Cost() {
 
         <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
           <div className="h-52 overflow-hidden rounded-3xl border border-line">
-            <CarScene config={config} className="h-full w-full" initial="hero" autoRotate />
+            <MyCarScene config={config} className="h-full w-full" initial="hero" autoRotate smallLoader scrollZoom={false} />
           </div>
           <div className="glass rounded-3xl p-6">
             <div className="mb-4 flex rounded-full p-1 hairline">

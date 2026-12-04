@@ -1,5 +1,5 @@
 "use client";
-import dynamic from "next/dynamic";
+import { MyCarScene } from "@/components/MyCarScene";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { Box } from "lucide-react";
@@ -8,7 +8,6 @@ import { matchSpec } from "@/lib/vehicles";
 import { useStore } from "@/lib/store";
 import { FitBadge, PageHero } from "@/components/ui";
 
-const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
 function Inner() {
   const sp = useSearchParams();
@@ -25,7 +24,7 @@ function Inner() {
       <PageHero kicker="Shared build · read-only" title={make ? `${model?.toUpperCase()} BUILD` : "SHARED BUILD"} desc={make ? `${year} ${make} ${model} ${trim}` : "No car attached to this link"} />
       <div className="mx-auto grid max-w-[1400px] gap-6 px-5 md:px-10 lg:grid-cols-[1.4fr_1fr]">
         <div className="h-[460px] overflow-hidden rounded-3xl border border-line">
-          <CarScene config={config} className="h-full w-full" initial="hero" />
+          <MyCarScene forCar={make ? { year: Number(year), make, model, trim, specSource: "none", location: "", mods: [] } : null} config={config} className="h-full w-full" initial="hero" scrollZoom={false} />
         </div>
         <div className="glass space-y-3 rounded-3xl p-5">
           {L.map((l) => (

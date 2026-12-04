@@ -34,7 +34,7 @@ function toPhysical(src: THREE.Material) {
   return p;
 }
 
-export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hints?: ModelAnalysis; config: BuildConfig; tire?: string; onReady?: (a: CarAnalysis) => void }) {
+export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinish }: { url: string; hints?: ModelAnalysis; config: BuildConfig; tire?: string; onReady?: (a: CarAnalysis) => void; baseColor?: string; baseFinish?: "gloss" | "metallic" | "matte" }) {
   const { scene } = useGLTF(url, "/draco/", true);
   const root = useMemo(() => scene.clone(true), [scene]);
   const tireDia = tireDiameterM(tire);
@@ -124,6 +124,13 @@ export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hin
         p.mat.roughness = pf.rough;
         p.mat.metalness = pf.metal;
         p.mat.clearcoat = pf.clear;
+      } else if (baseColor) {
+        // the owner's own factory colour
+        p.mat.color.set(baseColor);
+        p.mat.map = null;
+        p.mat.metalness = baseFinish === "metallic" ? 0.6 : 0.15;
+        p.mat.roughness = baseFinish === "matte" ? 0.55 : baseFinish === "metallic" ? 0.28 : 0.18;
+        p.mat.clearcoat = baseFinish === "matte" ? 0.1 : 1;
       } else {
         p.mat.color.set(a.factoryHex);
         p.mat.map = p.map;
@@ -167,7 +174,7 @@ export function AnyCar({ url, hints, config, tire, onReady }: { url: string; hin
       }
     }
     for (const w of a.wheels) for (const m of w.meshes) m.visible = !swap && !m.userData.hidden;
-  }, [config, mats, a, swap]);
+  }, [config, mats, a, swap, baseColor, baseFinish]);
 
   // animated ride height
   const target = heightDrop(config);

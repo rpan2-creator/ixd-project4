@@ -50,8 +50,12 @@ export async function GET(req: Request) {
     if (order?.payload?.length) ranked = order.payload.filter((i) => ranked[i]).map((i) => ranked[i]);
   }
   ranked = ranked.slice(0, 8);
+  // only reuse a library model if it's the same generation (±4 model years); otherwise import the right one
+  const best = (library[0] as { year_from: number | null; year_to: number | null } | undefined) ?? null;
+  const close = best && (!year || yearDist(best, year) <= 4);
   return NextResponse.json({
-    model: library[0] ?? null,
+    model: close ? best : null,
+    nearest: best,
     library,
     canImport: !!process.env.SKETCHFAB_API_TOKEN && !!db,
     searched: hits.length + more.length,

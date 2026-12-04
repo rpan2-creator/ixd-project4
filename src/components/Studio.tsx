@@ -8,11 +8,9 @@ import { ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, 
 import { AERO, AERO_PRODUCTS, BRAKES, aeroFor, makePaints, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
-import type { SceneCar, SceneHandle } from "@/components/three/CarScene";
-import type { CarAnalysis } from "@/components/three/analyze";
-import type { ModelAnalysis } from "@/lib/models";
-import { useCarModel } from "@/lib/useCarModel";
-import { ModelPicker, ModelStatus } from "@/components/ModelPicker";
+import type { SceneHandle } from "@/components/three/CarScene";
+import { CarLoading, ModelPicker, ModelStatus } from "@/components/ModelPicker";
+import { useSceneFor } from "@/lib/useMyScene";
 import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
 import { RimIcon } from "@/components/RimIcon";
 import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
@@ -24,18 +22,8 @@ const CAT_ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: 
 export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const carForModel = useStore((s) => s.car);
   const setCarState = useStore((s) => s.setCar);
-  const { state: ms, importUid, choose } = useCarModel(carForModel);
-  const [hintsOverride, setHintsOverride] = useState<Record<string, ModelAnalysis>>({});
+  const { sceneCar, loading: modelLoading, noDemo, state: ms, analysis, error: modelErr, importUid, choose, hintsOverride, setHintsOverride } = useSceneFor(carForModel);
   const [modelOpen, setModelOpen] = useState(false);
-  const [analysis, setAnalysis] = useState<CarAnalysis | null>(null);
-  const [modelErr, setModelErr] = useState(false);
-  const readyModel = ms.status === "ready" && !modelErr ? ms.model : null;
-  const specTire = useSpec()?.oe.tire;
-  const sceneCar = useMemo<SceneCar | null>(
-    () => (readyModel?.glb_url ? { url: readyModel.glb_url, hints: hintsOverride[readyModel.id] ?? readyModel.analysis, tire: specTire, onReady: setAnalysis, onError: () => setModelErr(true) } : null),
-    [readyModel, hintsOverride, specTire],
-  );
-  useEffect(() => setModelErr(false), [readyModel?.id]);
   const h = useHydrated();
   const sp = useSearchParams();
   const router = useRouter();
@@ -111,24 +99,8 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#060608]">
       {/* 3D viewport */}
-      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} car={sceneCar} noDemo={!!car && (ms.status === "loading" || ms.status === "idle" || ms.status === "importing" || (ms.status === "ready" && !modelErr))} />
-      <AnimatePresence>
-        {car && (ms.status === "loading" || ms.status === "idle" || ms.status === "importing" || (ms.status === "ready" && !analysis && !modelErr)) && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-            <div className="flex flex-col items-center text-center">
-              <div className="relative h-24 w-24">
-                <span className="absolute inset-0 rounded-full border border-white/10" />
-                <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-accent" style={{ animationDuration: "1.1s" }} />
-                <span className="absolute inset-3 animate-spin rounded-full border border-transparent border-b-white/40" style={{ animationDuration: "1.8s", animationDirection: "reverse" }} />
-              </div>
-              <div className="font-display mt-6 text-2xl">Building your {car.model}</div>
-              <div className="mt-2 max-w-xs text-xs text-muted">
-                {ms.status === "importing" ? `First time anyone opened a ${car.year} ${car.make} ${car.model} — importing its 3D model into the library (about 10 s). Next time it opens instantly.` : ms.status === "ready" ? "Loading the model and fitting wheels, paint and glass…" : "Finding your car's 3D model…"}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} car={sceneCar} noDemo={noDemo} />
+      <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
 
       {/* top-left: car + reference notice */}
       <div className="pointer-events-none absolute left-4 z-10 max-w-sm md:left-6" style={{ top: 80 + topOffset }}>
