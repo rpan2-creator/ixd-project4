@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { Box, Car, Loader2, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { CATEGORIES, Category } from "@/lib/catalog";
+import { sourceKind } from "@/lib/ai-prompts";
 import { BUILDS } from "@/lib/inspiration";
 import { useSpec, useStore } from "@/lib/store";
 import { useAi, youtubeSearch } from "@/lib/useAi";
@@ -34,6 +35,7 @@ function Inner() {
   const [cat, setCat] = useState<Category | "all">((sp.get("cat") as Category) ?? "all");
   const [style, setStyle] = useState<string>(sp.get("style") ?? "all");
   const [budget, setBudget] = useState("any");
+  const [src, setSrc] = useState("all");
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [open, setOpen] = useState<CaseItem | null>(null);
   const [sf, setSf] = useState<SfModel | null>(null);
@@ -80,6 +82,7 @@ function Inner() {
     return all
       .filter((x) => (seen.has(x.url) ? false : (seen.add(x.url), true)))
       .filter((x) => textOnly || x.image || x.video_id)
+      .filter((x) => src === "all" || sourceKind(x.url) === src)
       .filter((x) => style === "all" || !x.styles?.length || x.styles.includes(style))
       .filter((x) => {
         if (budget === "any") return true;
@@ -87,7 +90,7 @@ function Inner() {
         return v !== null && v <= b.max && v >= b.min;
       })
       .sort((p, r) => Number(!!(r.image || r.video_id)) - Number(!!(p.image || p.video_id)));
-  }, [live.items, lib.items, style, budget, b, car, textOnly]);
+  }, [live.items, lib.items, style, budget, b, car, textOnly, src]);
 
   const curated = useMemo(() => BUILDS.filter((x) => (style === "all" || x.styles.includes(style as never)) && (budget === "any" || (x.reportedCost !== null && x.reportedCost <= b.max && x.reportedCost >= b.min))), [style, budget, b]);
 
@@ -99,7 +102,7 @@ function Inner() {
         <div className="relative mx-auto max-w-[1500px]">
           <div className="hud-label">Discover</div>
           <h1 className="font-display mt-3 text-[clamp(44px,8vw,120px)]">Real builds.<br /><span className="text-accent">Your car next.</span></h1>
-          <p className="mt-5 max-w-xl text-[15px] text-muted">Browse what owners actually did — photos, videos, part lists and what it cost. Open any build and put it on your own car in 3D.</p>
+          <p className="mt-5 max-w-xl text-[15px] text-muted">Pulled live from wheel and aero makers&rsquo; own galleries, tuner shops and the owner forums for your model — photos, part lists and what it cost. Open any build and put it on your own car in 3D.</p>
         </div>
       </section>
 
@@ -120,6 +123,9 @@ function Inner() {
             </label>
             <select value={budget} onChange={(e) => setBudget(e.target.value)} className="rounded-full bg-white/5 px-3 py-2 text-xs outline-none" aria-label="Budget">
               {BUDGETS.map((x) => <option key={x.id} value={x.id} className="bg-bg">{x.label}</option>)}
+            </select>
+            <select value={src} onChange={(e) => setSrc(e.target.value)} className="rounded-full bg-white/5 px-3 py-2 text-xs outline-none" aria-label="Source">
+              {[["all", "All sources"], ["maker", "Maker & tuner galleries"], ["forum", "Owner forums"], ["editorial", "Features"], ["video", "Videos"]].map(([id, l]) => <option key={id} value={id} className="bg-bg">{l}</option>)}
             </select>
             {mine && (
               <button onClick={live.reload} className="flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-muted hairline hover:text-ink" title="Search the web again">

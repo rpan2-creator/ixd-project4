@@ -321,12 +321,15 @@ type DbPart = { id: string; category: string; brand: string; name: string; line:
 function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
   const [d, setD] = useState<{ items: DbPart[]; total: number } | null>(null);
   const [brand, setBrand] = useState("All");
+  const [more, setMore] = useState(false);
+  const addPlan = useStore((s) => s.addItem);
+  const notify = useStore((s) => s.notify);
   const set = useStore((s) => s.set);
   const router = useRouter();
   useEffect(() => {
     setD(null);
     setBrand("All");
-    fetch(`/api/parts?cat=${cat}${vehicle ? `&vehicle=${encodeURIComponent(vehicle)}` : ""}&limit=200`).then((r) => r.json()).then(setD).catch(() => setD({ items: [], total: 0 }));
+    fetch(`/api/parts?cat=${cat}${vehicle ? `&vehicle=${encodeURIComponent(vehicle)}` : ""}&limit=400`).then((r) => r.json()).then(setD).catch(() => setD({ items: [], total: 0 }));
   }, [cat, vehicle]);
   if (!d?.items.length) return null;
   const brands = [...new Set(d.items.map((p) => p.brand))];
@@ -354,7 +357,7 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
         ))}
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {list.slice(0, 40).map((p) => (
+        {list.slice(0, more ? 400 : 48).map((p) => (
           <div key={p.id} className="flex flex-col rounded-2xl border border-line p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -366,11 +369,13 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
             <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `$${Math.round(p.price_from).toLocaleString()}${p.price_to && p.price_to !== p.price_from ? `–$${Math.round(p.price_to).toLocaleString()}` : ""}` : "See retailer"} <span className="text-dim">{p.price_note}</span></div>
             <div className="mt-auto flex gap-3 pt-2 text-[11px]">
               {(p.render?.design || p.render?.slot) && <button onClick={() => try3d(p)} className="text-accent">Try in 3D →</button>}
-              {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-ink">Source ↗</a>}
+              <button onClick={() => { addPlan({ category: cat, brand: p.brand, name: p.name, price_usd: p.price_from, price_text: p.price_note, url: p.url ?? undefined, retailer: p.brand, image: p.image, fitment: p.vehicle ? "listed" : "unclear", fitment_note: p.vehicle ? `Made for ${p.vehicle}` : "Check the maker's fitment for your car", source: "web" } as Parameters<typeof addPlan>[0]); notify(`${p.brand} ${p.name} added to your plan`); }} className="text-ink hover:text-accent">+ Add to plan</button>
+              {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-ink">Maker ↗</a>}
             </div>
           </div>
         ))}
       </div>
+      {list.length > 48 && !more && <button onClick={() => setMore(true)} className="mt-3 rounded-full px-4 py-2 text-xs hairline hover:bg-white/5">Show all {list.length}</button>}
     </section>
   );
 }

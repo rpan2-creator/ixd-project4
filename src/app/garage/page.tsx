@@ -16,7 +16,7 @@ export default function Garage() {
   if (!h) return <div className="h-screen bg-[#060608]" />;
   return (
     <>
-      <CarConfigurator onSaved={() => router.push("/preview?tab=configure")} />
+      <CarConfigurator onSaved={() => router.push("/")} />
       {car && (
         <section className="mx-auto grid max-w-[1500px] gap-6 px-5 py-20 md:px-10 lg:grid-cols-3">
           <div className="rounded-3xl border border-line p-6">

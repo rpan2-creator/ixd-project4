@@ -122,7 +122,7 @@ export function HomeStage() {
     setView(v);
     scene.current?.goto(VIEWS[v]);
   };
-  const fov = aspect > 1.5 ? 24 : aspect > 1 ? 32 : 52;
+  const fov = aspect > 1.5 ? 20 : aspect > 1 ? 30 : 50;
 
   if (!h) return <section className="h-[100svh] min-h-[720px] bg-[#dedde5]" />;
   return (

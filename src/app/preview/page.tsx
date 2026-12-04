@@ -35,9 +35,9 @@ function Inner() {
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#060608]">
       {/* tab switcher */}
-      <div className="absolute left-1/2 top-[68px] z-40 -translate-x-1/2">
+      <div className={`absolute left-1/2 top-[68px] z-40 -translate-x-1/2 ${tab === "configure" ? "hidden" : ""}`}>
         <div className="glass flex gap-1 rounded-full p-1">
-          {TABS.map((t) => (
+          {TABS.filter((t) => t.id !== "exact" || tab === "exact").map((t) => (
             <button key={t.id} onClick={() => go(t.id)} title={t.hint} className="relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs" data-cursor="hover">
               {tab === t.id && <motion.span layoutId="pv-tab" className="absolute inset-0 rounded-full bg-white" transition={{ type: "spring", stiffness: 300, damping: 28 }} />}
               <t.icon size={13} className={`relative ${tab === t.id ? "text-black" : "text-muted"}`} />
@@ -48,7 +48,7 @@ function Inner() {
       </div>
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} className="absolute inset-0">
-          {tab === "configure" && <Studio topOffset={44} />}
+          {tab === "configure" && <Studio />}
           {tab === "exact" && <Exact onConfigure={() => go("configure")} />}
           {tab === "photo" && <Photo />}
         </motion.div>

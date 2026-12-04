@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cached, serverSupabase } from "@/lib/cache";
 import { enrichImages, grounded, searchJSON, vehicleLabel, youtubeId } from "@/lib/ai";
-import { CATEGORY_QUERY, SYS_CASES } from "@/lib/ai-prompts";
+import { CATEGORY_QUERY, SYS_CASES, caseSources } from "@/lib/ai-prompts";
 
 export const maxDuration = 60;
 type Case = { images?: string[]; title: string; url: string; site: string; kind: string; summary: string; parts: string[]; cost_text: string | null; image?: string | null; video_id?: string | null; categories?: string[]; styles?: string[]; year?: number | null };
@@ -11,10 +11,16 @@ export async function POST(req: Request) {
   if (!car?.make) return NextResponse.json({ error: "car required" }, { status: 400 });
   const label = `${car.make} ${car.model}${car.gen ? ` ${car.gen}` : ""}`;
   const cat = category && category !== "all" ? category : "";
-  const key = `cases|${label}|${cat}`.toLowerCase();
+  const key = `cases3|${label}|${cat}`.toLowerCase();
   try {
     const out = await cached(key, "cases", vehicleLabel(car), async () => {
-      const r = await searchJSON<Case[]>({ system: SYS_CASES, prompt: `Vehicle: ${car.year} ${label} (similar model years are fine). Find real modified examples${cat ? ` focused on ${CATEGORY_QUERY[cat] ?? cat}` : " (wheels, aero, exhaust, wraps, stance)"}.`, maxUses: 5 });
+      const prompt = `Vehicle: ${car.year} ${label} (similar model years are fine). Find real modified examples${cat ? ` focused on ${CATEGORY_QUERY[cat] ?? cat}` : " (wheels, aero, exhaust, wraps, stance)"}.`;
+      // curated sources first (maker galleries, tuner shops, owner forums); open web only as a fallback
+      let r = await searchJSON<Case[]>({ system: SYS_CASES, prompt, maxUses: 6, allowed: caseSources(car.make) });
+      if (!r.ok || !Array.isArray(r.data) || r.data.length < 3) {
+        const open = await searchJSON<Case[]>({ system: SYS_CASES, prompt, maxUses: 5 });
+        if (open.ok && (!r.ok || (Array.isArray(open.data) && open.data.length > ((r.data as Case[] | undefined)?.length ?? 0)))) r = open;
+      }
       if (!r.ok) throw r;
       const items = grounded(Array.isArray(r.data) ? r.data : [], r.sources).map((c) => ({ ...c, video_id: youtubeId(c.url) }));
       const payload = (await enrichImages(items, 10, 6)).sort((a, b) => Number(!!b.image) - Number(!!a.image));

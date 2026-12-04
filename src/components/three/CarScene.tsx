@@ -68,8 +68,8 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
   return (
     <div className={className}>
       <div className="relative h-full w-full">
-      <Canvas shadows dpr={[1, 1.8]} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
-        <color attach="background" args={[s.bg]} />
+      <Canvas shadows dpr={[1, 1.8]} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
+        {mode !== "paper" && <color attach="background" args={[s.bg]} />}
         <fog attach="fog" args={[s.bg, mode === "paper" ? 18 : 12, mode === "paper" ? 40 : 26]} />
         <ambientLight intensity={s.ambient} />
         <directionalLight position={[4, 8, 3]} intensity={light ? 1.2 : mode === "reveal" ? 0.25 : 0.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
@@ -108,7 +108,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           smoothTime={0.6}
           dollySpeed={0.5}
         />
-        <EnvK k={mode === "reveal" ? 0.16 : mode === "garage" ? 0.8 : 1} />
+        <EnvK k={mode === "reveal" ? 0.3 : mode === "garage" ? 0.8 : 1} />
         <Target cc={cc} initial={initial} />
         <Focal cc={cc} x={focalX} />
       </Canvas>
@@ -174,7 +174,7 @@ function PaperFloor() {
     <>
       <ContactShadows position={[0, 0.003, 0]} opacity={0.5} scale={12} blur={2.2} far={1.4} color="#3a3948" />
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.15]}>
-        <ringGeometry args={[3.42, 3.445, 128]} />
+        <ringGeometry args={[3.05, 3.07, 128]} />
         <meshBasicMaterial color="#b9b8c4" toneMapped={false} />
       </mesh>
     </>

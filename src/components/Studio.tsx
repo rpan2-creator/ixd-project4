@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
+import { Image as ImageIcon, Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
 import { AERO, AERO_PRODUCTS, BRAKES, aeroFor, makePaints, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, paintName, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
@@ -178,10 +178,9 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         <div className="text-right">
           <div className="font-mono text-lg md:text-xl">
             <Ticker value={t.low} format={usd} />
-            <span className="text-muted">–</span>
-            <Ticker value={t.high} format={usd} />
+            {t.high > t.low && <><span className="text-muted">–</span><Ticker value={t.high} format={usd} /></>}
           </div>
-          <div className="text-[10px] text-muted">est. parts + install · {lines.length} item{lines.length === 1 ? "" : "s"}</div>
+          <div className="text-[10px] text-muted">{lines.length ? `est. parts + install · ${lines.length} item${lines.length === 1 ? "" : "s"}` : "Factory spec — pick something in the dock"}</div>
         </div>
         <div className="glass flex rounded-full p-1">
           {(["gt", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
@@ -208,6 +207,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
             <IconBtn label="Redo (⇧⌘Z)" onClick={redo} disabled={!future}><Redo2 size={14} /></IconBtn>
             <IconBtn label="Reset to factory" onClick={() => { reset(); notify("Reset to factory"); }}><RotateCcw size={14} /></IconBtn>
             <IconBtn label="Save image" onClick={() => { const c = document.querySelector("canvas"); if (!c) return; const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "offset-build.png"; a.click(); }}><Camera size={14} /></IconBtn>
+            <IconBtn label="Try it on a photo of my car" onClick={() => router.push("/preview?tab=photo")}><ImageIcon size={14} /></IconBtn>
             <IconBtn label="Compare with a saved build" onClick={() => setCompare(true)} disabled={!saved.length}><Columns2 size={14} /></IconBtn>
             <IconBtn label="Copy share link" onClick={async () => { await navigator.clipboard.writeText(`${location.origin}/share?c=${encodeConfig(config)}${car ? `&car=${encodeURIComponent(`${car.year}|${car.make}|${car.model}|${car.trim}`)}` : ""}`); notify("Share link copied"); }}><Share2 size={14} /></IconBtn>
           </div>

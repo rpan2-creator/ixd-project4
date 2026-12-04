@@ -7,6 +7,7 @@ import { applyMapping, type ApplyResult } from "@/lib/applyCase";
 import { CATEGORIES } from "@/lib/catalog";
 import { useStore } from "@/lib/store";
 import { proxied } from "@/lib/img";
+import { sourceKind } from "@/lib/ai-prompts";
 
 export type CaseItem = {
   id?: string;
@@ -35,8 +36,14 @@ export const caseCost = (c: CaseItem) => {
   return /\dk/i.test(c.cost_text ?? "") && n < 1000 ? n * 1000 : n;
 };
 
+const hostOf = (u: string) => { try { return new URL(u).hostname; } catch { return ""; } };
+
 export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen: (c: CaseItem) => void }) {
   const saved = useStore((s) => s.cases.some((x) => x.url === c.url));
+  const [bad, setBad] = useState(false);
+  const sk = sourceKind(c.url);
+  const SK = { maker: "Maker gallery", forum: "Owner forum", editorial: "Feature", video: "Video", other: c.kind ?? "Web" }[sk];
+  const pic = !bad && (c.image || c.video_id);
   return (
     <motion.button
       layout
@@ -47,9 +54,9 @@ export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen
       className="group relative flex w-full flex-col overflow-hidden rounded-[22px] border border-line bg-bg2 text-left transition hover:border-line2"
       data-cursor="hover"
     >
-      <div className={`relative overflow-hidden bg-black ${c.image || c.video_id ? "aspect-[4/5]" : "aspect-[4/3]"}`}>
-        {c.image || c.video_id ? (
-          <img src={proxied(c.image ?? `https://i.ytimg.com/vi/${c.video_id}/hqdefault.jpg`)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-[1.2s] ease-out group-hover:scale-[1.06]" onError={(e) => ((e.target as HTMLImageElement).style.opacity = "0")} />
+      <div className={`relative overflow-hidden bg-black ${pic ? "aspect-[4/5]" : "aspect-[4/3]"}`}>
+        {pic ? (
+          <img src={proxied(c.image ?? `https://i.ytimg.com/vi/${c.video_id}/hqdefault.jpg`)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-[1.2s] ease-out group-hover:scale-[1.06]" onError={() => setBad(true)} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_35%,rgba(255,90,31,0.14),transparent_65%)]">
             <img src={`https://www.google.com/s2/favicons?domain=${c.site}&sz=64`} alt="" className="h-8 w-8 rounded-md opacity-80" />
@@ -57,8 +64,9 @@ export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-        <div className="absolute left-3 top-3 flex gap-1">
-          {(c.styles ?? []).slice(0, 2).map((s) => (
+        <div className="absolute left-3 top-3 flex flex-wrap gap-1">
+          <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium backdrop-blur ${sk === "maker" ? "bg-accent text-black" : sk === "forum" ? "bg-white text-black" : "bg-black/55"}`}><img src={`https://www.google.com/s2/favicons?domain=${c.site?.includes(".") ? c.site : hostOf(c.url)}&sz=32`} alt="" className="h-3 w-3 rounded-sm" />{SK}</span>
+          {(c.styles ?? []).slice(0, 1).map((s) => (
             <span key={s} className="rounded-full bg-black/55 px-2 py-0.5 text-[10px] backdrop-blur">{s}</span>
           ))}
         </div>
