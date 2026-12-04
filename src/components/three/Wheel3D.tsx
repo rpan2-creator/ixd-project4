@@ -1,6 +1,7 @@
 "use client";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { WheelRim } from "./WheelRim";
 import * as THREE from "three";
 import type { Finish, RimDesign } from "@/lib/catalog";
 
@@ -118,9 +119,9 @@ export function Wheel3D({
   finish,
   caliper,
   bbk,
-  rim,
+  rimModel,
 }: {
-  rim?: React.ReactNode; // a real rim model; replaces the parametric rim (which shows while it loads)
+  rimModel?: { url: string; flip?: boolean }; // a real rim model; replaces the parametric rim (which shows while it loads)
   dia: number;
   width?: number;
   design: RimDesign;
@@ -129,6 +130,10 @@ export function Wheel3D({
   bbk: boolean;
 }) {
   const rimR = dia * 0.0127;
+  const [hideTire, setHideTire] = useState(false);
+  useEffect(() => {
+    if (!rimModel) setHideTire(false);
+  }, [rimModel]);
   const W = width;
   const face = W / 2 - 0.03;
   const spinRef = useRef<THREE.Group>(null);
@@ -207,12 +212,18 @@ export function Wheel3D({
 
   return (
     <group>
-      <mesh geometry={geo.tire} material={mats.tire} castShadow />
+      {!hideTire && <mesh geometry={geo.tire} material={mats.tire} castShadow />}
       {/* brake (static, doesn't spin) */}
       <mesh geometry={geo.disc} material={mats.disc} position={[-0.02, 0, 0]} />
       <mesh geometry={geo.cal} material={mats.cal} position={[face - (bbk ? 0.11 : 0.095), 0, 0]} rotation={[0.9, 0, 0]} />
       <group ref={spinRef}>
-        {rim ? <Suspense fallback={procRim}>{rim}</Suspense> : procRim}
+        {rimModel ? (
+          <Suspense fallback={procRim}>
+            <WheelRim url={rimModel.url} flip={rimModel.flip} dia={dia} width={W} finish={finish} onKeepTire={setHideTire} />
+          </Suspense>
+        ) : (
+          procRim
+        )}
       </group>
     </group>
   );

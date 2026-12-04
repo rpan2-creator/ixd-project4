@@ -27,7 +27,7 @@ export function useWheelModels() {
 const matsOf = (m: THREE.Mesh) => (Array.isArray(m.material) ? m.material : [m.material]);
 const tris = (m: THREE.Mesh) => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position?.count ?? 0) / 3;
 
-export function WheelRim({ url, dia, width, finish, flip = false }: { url: string; dia: number; width: number; finish: Finish; flip?: boolean }) {
+export function WheelRim({ url, dia, width, finish, flip = false, onKeepTire }: { url: string; dia: number; width: number; finish: Finish; flip?: boolean; onKeepTire?: (keep: boolean) => void }) {
   const { scene } = useGLTF(url, "/draco/", true);
 
   const prepared = useMemo(() => {
@@ -46,31 +46,51 @@ export function WheelRim({ url, dia, width, finish, flip = false }: { url: strin
       }
       return b;
     };
-    // drop junk, brakes and tyres
+    // drop junk and brakes (by name)
     for (const m of meshes) {
       const nm = `${m.name} ${m.parent?.name ?? ""} ${matsOf(m).map((x) => x?.name).join(" ")}`;
       if (JUNK_RE.test(nm) || BRAKE_RE.test(nm)) m.visible = false;
     }
     let vis = meshes.filter((m) => m.visible);
-    const all = boxOf(vis);
-    const S = all.getSize(new THREE.Vector3());
+    let all = boxOf(vis);
+    let S = all.getSize(new THREE.Vector3());
     const axis = S.x <= S.y && S.x <= S.z ? "x" : S.y <= S.z ? "y" : "z";
+    const radAxes = (["x", "y", "z"] as const).filter((k) => k !== axis);
+    // two wheels side by side in one file → keep the first
+    const [ra, rb] = radAxes;
+    const long = S[ra] / S[rb] > 1.35 ? ra : S[rb] / S[ra] > 1.35 ? rb : null;
+    if (long) {
+      const mid = (all.min[long] + all.max[long]) / 2;
+      for (const m of vis) if (boxOf([m]).getCenter(new THREE.Vector3())[long] > mid) m.visible = false;
+      vis = meshes.filter((m) => m.visible);
+      all = boxOf(vis);
+      S = all.getSize(new THREE.Vector3());
+    }
     const radial = (b: THREE.Box3) => {
       const s = b.getSize(new THREE.Vector3());
-      return axis === "x" ? Math.max(s.y, s.z) : axis === "y" ? Math.max(s.x, s.z) : Math.max(s.x, s.y);
+      return Math.max(s[ra], s[rb]);
     };
-    const D0 = radial(all);
+    // tyre: named so by its material, or the outermost ring clearly bigger than everything else
+    let tyreFound = false;
     for (const m of vis) {
-      const nm = `${m.name} ${matsOf(m).map((x) => x?.name).join(" ")}`;
-      const b = boxOf([m]);
-      const st = matsOf(m)[0] as THREE.MeshStandardMaterial;
-      const hsl = { h: 0, s: 0, l: 0 };
-      st?.color?.getHSL(hsl);
-      const darkRubber = hsl.l < 0.12 && (st?.metalness ?? 0) < 0.3 && radial(b) > D0 * 0.93;
-      if (TIRE_RE.test(nm) || darkRubber) m.visible = false;
+      if (TIRE_RE.test(matsOf(m).map((x) => x?.name).join(" ")) || /(^|_)(tyre|tire|tread|rubber)/i.test(m.name.replace(/^.*?_/, ""))) {
+        m.visible = false;
+        tyreFound = true;
+      }
+    }
+    vis = meshes.filter((m) => m.visible);
+    if (vis.length > 1) {
+      const sized = vis.map((m) => ({ m, r: radial(boxOf([m])) })).sort((p, q) => q.r - p.r);
+      const rest = sized.filter((x) => x.r < sized[0].r * 0.995);
+      if (rest.length && sized[0].r > rest[0].r * 1.08) {
+        for (const x of sized) if (x.r > rest[0].r * 1.08) x.m.visible = false;
+        tyreFound = true;
+      }
     }
     vis = meshes.filter((m) => m.visible);
     if (!vis.length) vis = meshes.filter((m) => !BRAKE_RE.test(m.name));
+    // a single fused mesh with a texture usually includes its own tyre → keep it and size to the tyre
+    const keepTire = !tyreFound && vis.length <= 2 && vis.every((m) => !!(matsOf(m)[0] as THREE.MeshStandardMaterial)?.map);
     const box = boxOf(vis);
     const C = box.getCenter(new THREE.Vector3());
     const D = radial(box);
@@ -102,7 +122,7 @@ export function WheelRim({ url, dia, width, finish, flip = false }: { url: strin
     }
     const recolor = new Map<THREE.Material, THREE.Material>();
     for (const [mt, t] of share) {
-      if (t / total < 0.12) continue;
+      if (keepTire || t / total < 0.12) continue;
       const src = mt as THREE.MeshStandardMaterial;
       const hsl = { h: 0, s: 0, l: 0 };
       src.color?.getHSL(hsl);
@@ -129,9 +149,10 @@ export function WheelRim({ url, dia, width, finish, flip = false }: { url: strin
       holder.add(clone);
     }
     const halfW = (axis === "x" ? box.max.x - box.min.x : axis === "y" ? box.max.y - box.min.y : box.max.z - box.min.z) / 2;
-    return { holder, C, D, q, halfW, mats: [...recolor.values()] as THREE.MeshPhysicalMaterial[] };
+    return { holder, C, D, q, halfW, keepTire, mats: [...recolor.values()] as THREE.MeshPhysicalMaterial[] };
   }, [scene, flip]);
 
+  useEffect(() => onKeepTire?.(prepared.keepTire), [prepared.keepTire, onKeepTire]);
   useEffect(() => {
     for (const m of prepared.mats) {
       m.color.set(finish.hex);
@@ -141,8 +162,8 @@ export function WheelRim({ url, dia, width, finish, flip = false }: { url: strin
     }
   }, [prepared, finish]);
 
-  // rim diameter: the outer lip is ~1 inch over nominal
-  const s = ((dia + 1) * 0.0254) / prepared.D;
+  // rim diameter: the outer lip is ~1 inch over nominal (or the whole tyre when the model keeps its own)
+  const s = prepared.keepTire ? (0.356 * 2) / prepared.D : ((dia + 1) * 0.0254) / prepared.D;
   // put the rim's outer face just inside the tyre sidewall plane
   const x = width / 2 - prepared.halfW * s + 0.004;
   return (

@@ -208,7 +208,7 @@ function Hotspots({ onHit }: { onHit: (c: Category) => void }) {
 function Loader() {
   const { active, progress } = useProgress();
   return (
-    <div className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center transition-opacity duration-700 ${active ? "opacity-100" : "opacity-0"}`}>
+    <div className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center transition-opacity duration-700 ${active && progress < 100 ? "opacity-100" : "opacity-0"}`}>
       <div className="font-mono text-xs tracking-[0.3em] text-white/60">LOADING 3D</div>
       <div className="mt-3 h-px w-40 overflow-hidden bg-white/10">
         <div className="h-full bg-[var(--accent)] transition-all" style={{ width: `${progress}%` }} />

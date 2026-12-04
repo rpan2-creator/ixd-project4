@@ -9,7 +9,7 @@ import type { ModelAnalysis } from "@/lib/models";
 import { Aero } from "./Aero";
 import { CarAnalysis, analyzeCar } from "./analyze";
 import { Wheel3D } from "./Wheel3D";
-import { WheelRim, useWheelModels } from "./WheelRim";
+import { useWheelModels } from "./WheelRim";
 import { carbonMaterial, gloss } from "./materials";
 
 const WHEEL3D_R = 0.356; // tyre radius Wheel3D is modelled at
@@ -215,7 +215,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
                 finish={finish}
                 caliper={cal}
                 bbk={config.brakes.bbk}
-                rim={rimModel ? <WheelRim url={rimModel.glb_url} dia={Math.min(config.wheel!.dia / s, 24)} width={Math.min(0.36, Math.max(0.2, w.width / s))} finish={finish} flip={!!rimModel.analysis?.flip} /> : undefined}
+                rimModel={rimModel ? { url: rimModel.glb_url, flip: !!rimModel.analysis?.flip } : undefined}
               />
             </group>
           );

@@ -7,6 +7,7 @@ import { BuildConfig, caliperHex, heightDrop, paintFinish, paintHex, tintVlt } f
 import { EXHAUST_TIPS, LEATHERS, TAILS, WHEELS } from "@/lib/catalog";
 import { Aero } from "./Aero";
 import { Wheel3D } from "./Wheel3D";
+import { useWheelModels } from "./WheelRim";
 import { carbonMaterial, gloss } from "./materials";
 
 export const MODEL_URL = "/models/ferrari.glb";
@@ -17,6 +18,7 @@ type WheelSlot = { key: string; pos: THREE.Vector3; side: 1 | -1; front: boolean
 export function CarModel({ config, factoryHex = "#1e2a44" }: { config: BuildConfig; factoryHex?: string }) {
   const { scene } = useGLTF(MODEL_URL, "/draco/");
   const root = useMemo(() => scene.clone(true), [scene]);
+  const wheelModels = useWheelModels();
 
   // ── one-time material setup
   const m = useMemo(() => {
@@ -125,7 +127,7 @@ export function CarModel({ config, factoryHex = "#1e2a44" }: { config: BuildConf
         finish &&
         slots.map((s) => (
           <group key={s.key} position={s.pos} rotation={[0, s.side === 1 ? 0 : Math.PI, 0]}>
-            <Wheel3D dia={config.wheel!.dia} width={s.key.startsWith("wheel_r") ? 0.29 : 0.255} design={wheel.design} finish={finish} caliper={cal} bbk={config.brakes.bbk} />
+            <Wheel3D dia={config.wheel!.dia} width={s.key.startsWith("wheel_r") ? 0.29 : 0.255} design={wheel.design} finish={finish} caliper={cal} bbk={config.brakes.bbk} rimModel={wheelModels[wheel.id] ? { url: wheelModels[wheel.id].glb_url, flip: !!wheelModels[wheel.id].analysis?.flip } : undefined} />
           </group>
         ))}
       <group ref={aeroRef}>
