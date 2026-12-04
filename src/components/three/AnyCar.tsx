@@ -102,7 +102,25 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       mesh.receiveShadow = true;
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map((x) => swap.get(x) ?? x) : swap.get(mesh.material) ?? mesh.material;
     });
-    return { paint, glass, tails, heads, interior, exhaust, carbon: carbonMaterial(10), black: gloss("#08080a") };
+    // Exports that collapse many source materials into one atlas keep the source name in the node name
+    // ("roof_carbon_Carbon1_0" on a catch-all material): give those parts the right surface back.
+    const carbon = carbonMaterial(10);
+    const mirror = new THREE.MeshPhysicalMaterial({ color: "#cdd2d8", metalness: 1, roughness: 0.04 });
+    const usage = new Map<THREE.Material, number>();
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && !Array.isArray(mesh.material)) usage.set(mesh.material, (usage.get(mesh.material) ?? 0) + 1);
+    });
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      const mt = mesh.material as THREE.MeshStandardMaterial;
+      if ((usage.get(mt) ?? 0) < 12 || !mt.map) return;
+      const nm = `${mesh.name} ${mesh.parent?.name ?? ""}`;
+      if (/carbon/i.test(nm) && !/carbon/i.test(mt.name) && !/brake|disc|seat|steer|console|dash|door|int/i.test(nm)) mesh.material = carbon;
+      else if (/mirror_[LR]?_?mirror|_mirror_\d/i.test(nm) && !/mirror/i.test(mt.name)) mesh.material = mirror;
+    });
+    return { paint, glass, tails, heads, interior, exhaust, carbon, black: gloss("#08080a") };
   }, [a, root]);
 
   // stock wheels live outside the body group so lowering moves the body only
