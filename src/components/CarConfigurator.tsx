@@ -119,7 +119,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
       {/* stage */}
       <motion.div key={draft ? `${make}${model}${year}` : "empty"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }} className="absolute inset-0">
         {draft ? (
-          <MyCarScene forCar={draft} config={preview} className="h-full w-full" initial="side" autoRotate={false} />
+          <MyCarScene forCar={draft} config={preview} className="h-full w-full" initial="profile" autoRotate={false} scrollZoom={false} />
         ) : (
           <div className="flex h-full items-center justify-center">
             <div className="text-center">
@@ -185,7 +185,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
               {(step === "make" || step === "model") && (
                 <label className="flex flex-1 items-center gap-2 rounded-full bg-white/5 px-3 py-2">
                   <Search size={13} className="text-muted" />
-                  <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={step === "make" ? "Search makes" : `Search ${make} models`} className="w-full bg-transparent text-sm outline-none placeholder:text-dim" />
+                  <input ref={(el) => el?.focus({ preventScroll: true })} value={q} onChange={(e) => setQ(e.target.value)} placeholder={step === "make" ? "Search makes" : `Search ${make} models`} className="w-full bg-transparent text-sm outline-none placeholder:text-dim" />
                 </label>
               )}
               {step !== "make" && step !== "model" && <div className="hud-label flex-1">{step === "year" ? "Model year" : step === "trim" ? "Trim" : `${make} colours`}</div>}

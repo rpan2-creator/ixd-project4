@@ -1,5 +1,5 @@
 export type SceneMode = "studio" | "showroom" | "night";
-export type CamPreset = "front" | "side" | "rear" | "wheel" | "top" | "hero";
+export type CamPreset = "front" | "side" | "rear" | "wheel" | "top" | "hero" | "profile" | "showcase";
 
 export const CAMS: Record<CamPreset, { pos: [number, number, number]; target: [number, number, number]; label: string }> = {
   hero: { pos: [-5.4, 1.7, -5.6], target: [0, 0.45, 0], label: "3/4 front" },
@@ -8,5 +8,7 @@ export const CAMS: Record<CamPreset, { pos: [number, number, number]; target: [n
   rear: { pos: [3.9, 1.6, 5.4], target: [0, 0.55, 0.2], label: "3/4 rear" },
   wheel: { pos: [-2.4, 0.55, -2.0], target: [-0.84, 0.36, -1.15], label: "Wheel" },
   top: { pos: [0.01, 8.2, 0.2], target: [0, 0, 0.1], label: "Top" },
+  profile: { pos: [-11.5, 1.5, 0.15], target: [0, 0.05, 0.15], label: "Profile" },
+  showcase: { pos: [-6.4, 1.15, -4.4], target: [0, 0.35, 0.3], label: "Showcase" },
 };
 

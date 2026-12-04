@@ -301,6 +301,24 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     }
   }
 
+  // ── 4c. tyres that came out white/light (missing texture) → rubber
+  {
+    const rubber = new THREE.MeshStandardMaterial({ color: "#151517", roughness: 0.92, metalness: 0, name: "offset_rubber" });
+    for (const w of wheels) {
+      const tyre = [...w.meshes].sort((p, q) => meshBox(q as THREE.Mesh).getSize(new THREE.Vector3()).y - meshBox(p as THREE.Mesh).getSize(new THREE.Vector3()).y)[0] as THREE.Mesh | undefined;
+      for (const o of w.meshes) {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) continue;
+        const nm = `${m.name} ${matsOf(m).map((x) => x?.name).join(" ")}`;
+        if (!/tire|tyre|rubber|reifen|pneu|michelin|pirelli|pzero|toyo|bridgestone|continental/i.test(nm) && m !== tyre) continue;
+        const st = matsOf(m)[0] as THREE.MeshStandardMaterial;
+        const hsl = { h: 0, s: 0, l: 0 };
+        st?.color?.getHSL(hsl);
+        if (hsl.l > 0.4 && (st?.metalness ?? 0) < 0.5 && (/tire|tyre|rubber|reifen|pneu|michelin|pirelli|pzero/i.test(nm) || !st?.map)) m.material = rubber;
+      }
+    }
+  }
+
   // ── 5. materials
   const usage = new Map<THREE.Material, { tris: number; box: THREE.Box3; names: string }>();
   const wheelSet = new Set(wheels.flatMap((w) => w.meshes));
