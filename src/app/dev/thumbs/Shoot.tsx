@@ -7,9 +7,14 @@ import { WHEELS } from "@/lib/catalog";
 import { Wheel3D } from "@/components/three/Wheel3D";
 import { useWheelModels } from "@/components/three/WheelRim";
 
+// Renders on a timer instead of requestAnimationFrame, so it also works while the tab is in the background.
 function Snap({ onGl }: { onGl: (c: HTMLCanvasElement) => void }) {
-  const { gl } = useThree();
+  const { gl, advance } = useThree();
   useEffect(() => onGl(gl.domElement), [gl, onGl]);
+  useEffect(() => {
+    const t = setInterval(() => advance(performance.now() / 1000), 250);
+    return () => clearInterval(t);
+  }, [advance]);
   return null;
 }
 
@@ -28,7 +33,7 @@ export function Shoot() {
       setLog((l) => [...l, `${w.id}: ${r.ok ? "ok" : r.error}`]);
       (window as unknown as { __thumbs: string[] }).__thumbs = [...((window as unknown as { __thumbs?: string[] }).__thumbs ?? []), `${w.id}: ${r.ok ? "ok" : r.error}`];
       setI(i + 1);
-    }, m ? 6000 : 1200);
+    }, m ? 9000 : 2500);
     return () => clearTimeout(t);
   }, [i, w, models]);
   useEffect(() => { if (i >= WHEELS.length) (window as unknown as { __thumbsDone: boolean }).__thumbsDone = true; }, [i]);
@@ -36,7 +41,7 @@ export function Shoot() {
   return (
     <div className="mt-6 flex gap-6">
       <div className="h-[384px] w-[384px] rounded-2xl border border-line">
-        <Canvas dpr={1} gl={{ preserveDrawingBuffer: true, alpha: true, antialias: true }} camera={{ position: [2.6, 0.04, 0.22], fov: 17 }}>
+        <Canvas frameloop="never" dpr={1} gl={{ preserveDrawingBuffer: true, alpha: true, antialias: true }} camera={{ position: [2.6, 0.04, 0.22], fov: 17 }}>
           <Snap onGl={(c) => (canvas.current = c)} />
           <ambientLight intensity={0.5} />
           <directionalLight position={[3, 3, 2]} intensity={1.6} />

@@ -47,7 +47,7 @@ function AeroGlyph({ id, on }: { id: string; on: boolean }) {
 
 function Card({ title, children, onPrev, onNext, delay }: { title: string; children: React.ReactNode; onPrev?: () => void; onNext?: () => void; delay: number }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="relative rounded-[22px] bg-white px-4 pb-4 pt-3 shadow-[0_10px_40px_rgba(40,38,70,.10)]">
+    <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="relative w-[78vw] shrink-0 snap-center rounded-[22px] bg-white px-4 pb-4 pt-3 shadow-[0_10px_40px_rgba(40,38,70,.10)] sm:w-auto">
       <div className="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-[#17171c]" style={{ fontStretch: "112%" }}>{title}</div>
       <div className="mt-2 flex h-[72px] items-center justify-center gap-2">
         {onPrev && <button onClick={onPrev} aria-label={`Previous ${title}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-black"><ChevronLeft size={16} /></button>}
@@ -189,7 +189,7 @@ export function HomeStage() {
       </div>
 
       {/* bottom: three option cards */}
-      <div className="absolute inset-x-3 bottom-4 z-20 mx-auto grid max-w-[980px] grid-cols-1 gap-2.5 sm:grid-cols-3 md:inset-x-10 md:bottom-7 md:gap-4">
+      <div className="no-scrollbar absolute inset-x-0 bottom-4 z-20 mx-auto flex max-w-[980px] snap-x gap-2.5 overflow-x-auto px-3 sm:grid sm:grid-cols-3 sm:overflow-visible md:inset-x-10 md:bottom-7 md:gap-4 md:px-0">
         <Card title="Colours" delay={0.7} onPrev={pages > 1 ? () => setPPage((p) => (p - 1 + pages) % pages) : undefined} onNext={pages > 1 ? () => setPPage((p) => (p + 1) % pages) : undefined}>
           {paints.slice(pPage * perPage, pPage * perPage + perPage).map((p) => {
             const on = curHex?.toLowerCase() === p.hex.toLowerCase();
