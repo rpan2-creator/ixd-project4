@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
+import { optimizeGlb } from "@/lib/optimize";
 import { MOD_WORDS, OK_LICENSES, licenseSlug, licenseUrl } from "@/lib/models";
 
 export const maxDuration = 300;
@@ -30,7 +31,13 @@ export async function POST(req: Request) {
   if (dj.glb.size > 50e6) return NextResponse.json({ error: "Model is larger than 50 MB" }, { status: 422 });
 
   // 3. copy into our storage
-  const bin = await fetch(dj.glb.url).then((r) => r.arrayBuffer());
+  const raw = await fetch(dj.glb.url).then((r) => r.arrayBuffer());
+  // web-optimise (textures → 1024 WebP, meshopt geometry); fall back to the original on any error
+  let bin: ArrayBuffer | Uint8Array = raw;
+  try {
+    const o = await optimizeGlb(new Uint8Array(raw));
+    if (o.byteLength < raw.byteLength) bin = o;
+  } catch {}
   const path = isWheel ? `sketchfab/wheel-${uid}.glb` : `sketchfab/${uid}.glb`;
   const up = await db.storage.from("car-models").upload(path, bin, { contentType: "model/gltf-binary", upsert: false });
   if (up.error && !/exists/i.test(up.error.message)) return NextResponse.json({ error: `Storage: ${up.error.message}` }, { status: 502 });
