@@ -10,7 +10,7 @@ import { useWheelModels } from "@/components/three/WheelRim";
 // Renders on a timer instead of requestAnimationFrame, so it also works while the tab is in the background.
 function Snap({ onGl }: { onGl: (c: HTMLCanvasElement) => void }) {
   const { gl, advance } = useThree();
-  useEffect(() => onGl(gl.domElement), [gl, onGl]);
+  useEffect(() => { onGl(gl.domElement); }, [gl, onGl]);
   useEffect(() => {
     const t = setInterval(() => advance(performance.now() / 1000), 250);
     return () => clearInterval(t);
