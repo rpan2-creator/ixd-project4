@@ -120,19 +120,19 @@ function Chip({ ok, children }: { ok: boolean; children: React.ReactNode }) {
 }
 
 /** "Building your car" overlay, shown instead of any demo body while the user's model loads. */
-export function CarLoading({ car, state, small = false }: { car: MyCar; state: ModelState; small?: boolean }) {
+export function CarLoading({ car, state, small = false, light = false }: { car: MyCar; state: ModelState; small?: boolean; light?: boolean }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
       <div className="flex flex-col items-center text-center">
         <div className={`relative ${small ? "h-12 w-12" : "h-24 w-24"}`}>
-          <span className="absolute inset-0 rounded-full border border-white/10" />
+          <span className={`absolute inset-0 rounded-full border ${light ? "border-black/10" : "border-white/10"}`} />
           <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-accent" style={{ animationDuration: "1.1s" }} />
           <span className="absolute inset-[18%] animate-spin rounded-full border border-transparent border-b-white/40" style={{ animationDuration: "1.8s", animationDirection: "reverse" }} />
         </div>
         {!small && (
           <>
-            <div className="font-display mt-6 text-2xl">Building your {car.model}</div>
-            <div className="mt-2 max-w-xs text-xs text-muted">
+            <div className={`font-display mt-6 text-2xl ${light ? "text-[#17171c]" : ""}`}>Loading {car.make} {car.model}</div>
+            <div className={`mt-2 max-w-xs text-xs ${light ? "text-black/50" : "text-muted"}`}>
               {state.status === "importing" ? `First time a ${car.year} ${car.make} ${car.model} is opened — adding its 3D model to the library (about 10 s). Next time it opens instantly.` : state.status === "ready" ? "Loading the model and fitting wheels, paint and glass…" : "Finding your car's 3D model…"}
             </div>
           </>

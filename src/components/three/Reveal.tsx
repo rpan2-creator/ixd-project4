@@ -1,6 +1,6 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MutableRefObject, useMemo, useRef, useState } from "react";
+import { MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 /* Cinematic reveal: a cloth draped over the car's real silhouette (raycast against the body),
@@ -23,7 +23,7 @@ export function Cloth({ progress }: { progress: MutableRefObject<number> }) {
   const base = useRef<Float32Array | null>(null);
   const meta = useRef({ zmin: 0, len: 1 });
   const mat = useMemo(
-    () => new THREE.MeshPhysicalMaterial({ color: "#d8d4cb", roughness: 0.92, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide, transparent: true }),
+    () => new THREE.MeshPhysicalMaterial({ color: "#cfcbc4", roughness: 0.88, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide, transparent: true }),
     [],
   );
   const tries = useRef(0);
@@ -106,7 +106,7 @@ export function Cloth({ progress }: { progress: MutableRefObject<number> }) {
       const e = l * l * (3 - 2 * l);
       const flutter = Math.sin(t * 7 + x * 4 + z * 2.5) * 0.06 * e;
       const breathe = p === 0 ? Math.sin(t * 1.3 + x * 2 + z) * 0.003 : 0;
-      pos.setXYZ(k, x + Math.sin(z * 2 + t) * 0.25 * e, y + e * (2.8 + Math.sin(x * 3) * 0.4) + flutter + breathe, z + e * 3.2 + flutter);
+      pos.setXYZ(k, x + (Math.sin(z * 2 + t) * 0.3 + 0.9) * e, y + e * (3.4 + Math.sin(x * 3 + t * 2) * 0.5) * (1 - e * 0.25) + flutter + breathe, z + e * e * 4.6 + flutter);
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
@@ -117,29 +117,60 @@ export function Cloth({ progress }: { progress: MutableRefObject<number> }) {
   return <mesh geometry={geo} material={mat} castShadow receiveShadow visible={progress.current < 0.999} />;
 }
 
-/** Overhead neon tubes like a dark studio shoot. */
+/** Two crossed neon tubes behind the car + warm floor kicker — the dark-garage look. */
 export function NeonTubes() {
   const tubes: { p: [number, number, number]; r: [number, number, number]; l: number }[] = [
-    { p: [0.6, 3.1, -0.4], r: [0.25, 0.4, Math.PI / 2 - 0.35], l: 6.5 },
-    { p: [-0.8, 3.4, 1.4], r: [-0.3, -0.5, Math.PI / 2 + 0.25], l: 5.5 },
-    { p: [2.4, 2.4, -2.6], r: [0, 0, 0.55], l: 4.2 },
-    { p: [-2.8, 2.7, 2.8], r: [0.4, 0, -0.35], l: 3.6 },
+    { p: [2.6, 2.7, 3.6], r: [0.15, 0.7, Math.PI / 2 - 0.42], l: 7.5 },
+    { p: [3.1, 2.9, 3.2], r: [-0.1, 0.75, Math.PI / 2 + 0.62], l: 5.2 },
   ];
   const core = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), []);
-  const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: "#cfe2ff", transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), []);
+  const glows = useMemo(() => [0.07, 0.16, 0.34].map((r, i) => ({ r, m: new THREE.MeshBasicMaterial({ color: "#dfeaff", transparent: true, opacity: [0.22, 0.09, 0.04][i], blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }) })), []);
   return (
     <group>
       {tubes.map((t, i) => (
         <group key={i} position={t.p} rotation={t.r}>
           <mesh material={core}>
-            <cylinderGeometry args={[0.018, 0.018, t.l, 12]} />
+            <cylinderGeometry args={[0.028, 0.028, t.l, 12]} />
           </mesh>
-          <mesh material={glow}>
-            <cylinderGeometry args={[0.09, 0.09, t.l, 16]} />
-          </mesh>
-          <pointLight intensity={1.4} distance={6} color="#e6efff" />
+          {glows.map((g) => (
+            <mesh key={g.r} material={g.m}>
+              <cylinderGeometry args={[g.r, g.r, t.l * 1.01, 16]} />
+            </mesh>
+          ))}
+          <pointLight intensity={9} distance={11} decay={1.6} color="#e8f0ff" />
         </group>
       ))}
+      {/* warm kicker low on the far side, cool fill from the camera side */}
+      <pointLight position={[3.4, 0.5, 0.5]} intensity={5} distance={7} color="#ff8a3c" />
+      <spotLight position={[-5, 3.2, -6]} angle={0.5} penumbra={1} intensity={14} distance={16} color="#cfdcff" />
     </group>
   );
+}
+
+/** Switch the car's own headlights on while mounted. */
+export function HeadlightsOn({ on = true }: { on?: boolean }) {
+  const { scene } = useThree();
+  const done = useRef<{ m: THREE.MeshStandardMaterial; e: THREE.Color; i: number }[]>([]);
+  const tries = useRef(0);
+  useFrame(() => {
+    if (!on || done.current.length || tries.current++ % 20 !== 0) return;
+    const car = findCar(scene);
+    if (!car) return;
+    const seen = new Set<THREE.Material>();
+    car.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const sm = m as THREE.MeshStandardMaterial;
+        if (sm?.userData?.isHead && !seen.has(sm)) {
+          seen.add(sm);
+          done.current.push({ m: sm, e: sm.emissive.clone(), i: sm.emissiveIntensity });
+          sm.emissive = new THREE.Color("#eaf2ff");
+          sm.emissiveIntensity = 2.6;
+        }
+      }
+    });
+  });
+  useEffect(() => () => { for (const d of done.current) { d.m.emissive = d.e; d.m.emissiveIntensity = d.i; } }, []);
+  return null;
 }

@@ -80,6 +80,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
     const heads = a.mats.heads.map((m) => {
       const t = toPhysical(m);
       swap.set(m, t);
+      t.userData.isHead = true;
       return { mat: t, color: t.color.clone() };
     });
     const interior = a.mats.interior.map((m) => {

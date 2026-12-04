@@ -22,8 +22,9 @@ export async function GET(req: Request) {
 
   let library: unknown[] = [];
   if (db) {
-    const { data } = await db.from("car_models").select("*").ilike("make", make).ilike("model", model).eq("status", "ready").eq("is_modded", modded);
-    library = (data ?? []).sort((a, b) => yearDist(a, year) - yearDist(b, year));
+    const { data } = await db.from("car_models").select("*").ilike("make", make).eq("status", "ready").eq("is_modded", modded);
+    const cm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => yearDist(a, year) - yearDist(b, year));
   }
   const hits = await searchSketchfabModels(`${make} ${model}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
   const more = year ? await searchSketchfabModels(`${make} ${model}`, 24) : [];

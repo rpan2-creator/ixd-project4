@@ -22,11 +22,11 @@ export const STEPS = [
 
 /* Hub navigation: every area is reachable from anywhere — no forced sequence. */
 export const HUB = [
-  { href: "/inspiration", label: "Discover", match: ["/inspiration"] },
-  { href: "/preview?tab=configure", label: "3D Studio", match: ["/preview", "/studio"] },
-  { href: "/parts", label: "Parts & fit", match: ["/parts"] },
-  { href: "/cost", label: "Budget", match: ["/cost"] },
-  { href: "/shops", label: "Shops", match: ["/shops"] },
+  { n: "01", href: "/garage", label: "My car", match: ["/garage"] },
+  { n: "02", href: "/preview?tab=configure", label: "Studio", match: ["/preview", "/studio"] },
+  { n: "03", href: "/inspiration", label: "Real builds", match: ["/inspiration"] },
+  { n: "04", href: "/parts", label: "Parts", match: ["/parts"] },
+  { n: "05", href: "/cost", label: "Quote & shops", match: ["/cost", "/shops", "/plan"] },
 ];
 
 export function nextFor(path: string, hasCar: boolean): { href: string; label: string } {
@@ -50,7 +50,7 @@ function HubNav() {
         return (
           <Link key={n.href} href={n.href} className={`relative rounded-full px-3.5 py-1.5 text-[13px] transition ${active ? "text-ink" : "text-muted hover:text-ink"}`} data-cursor="hover" aria-current={active ? "page" : undefined}>
             {active && <motion.span layoutId="hub-pill" className="absolute inset-0 rounded-full bg-white/10" transition={{ type: "spring", stiffness: 320, damping: 30 }} />}
-            <span className="relative">{n.label}</span>
+            <span className="relative flex items-baseline gap-1.5"><span className={`text-[9px] tabular-nums ${active ? "text-accent" : "text-white/30"}`}>{n.n}</span>{n.label}</span>
           </Link>
         );
       })}
@@ -168,8 +168,8 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
   useEffect(() => setOpen(false), [path]);
   return (
     <>
-      <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive ? "py-2" : "py-4"}`}>
-        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${scrolled || immersive ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
+      <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive || path === "/" ? "py-2" : "py-4"}`}>
+        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" ? "mx-3 bg-[#17171c]/95 py-1.5 shadow-[0_10px_40px_rgba(40,38,70,.18)] md:mx-6" : scrolled || immersive ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
           <Link href="/" className="flex items-center gap-2 pl-1" data-cursor="hover" aria-label="OFFSET home">
             <Logo />
             <span className="font-display text-sm tracking-[0.3em]">OFFSET</span>
@@ -202,7 +202,7 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
               </button>
             </div>
             <div className="mt-8 flex flex-col gap-2">
-              {[{ href: "/garage", label: "My car" }, ...HUB, { href: "/plan", label: "My plans" }].map((n, i) => ({ ...n, k: `0${i + 1}` })).map((n, i) => (
+              {[...HUB, { href: "/plan", label: "My builds" }].map((n, i) => ({ ...n, k: `0${i + 1}` })).map((n, i) => (
                 <motion.div key={n.href} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + i * 0.06 }}>
                   <Link href={n.href} className="flex items-baseline justify-between border-b border-line py-4">
                     <span className="font-display text-2xl">{n.label}</span>

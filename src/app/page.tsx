@@ -7,7 +7,7 @@ import { ArrowRight, ArrowUpRight, Box, Car, Compass, DollarSign, Layers, MapPin
 import { BuildConfig, STOCK, lineItems, paintName, totals, usd } from "@/lib/build";
 import { CATEGORIES, WHEELS, AERO_PRODUCTS, makePaints } from "@/lib/catalog";
 import { matchSpec } from "@/lib/vehicles";
-import { MyCarScene } from "@/components/MyCarScene";
+import { HomeStage, HowItWorks } from "@/components/HomeStage";
 import { BuildSwitcher, buildsFor } from "@/components/BuildSwitcher";
 import { Showcase } from "@/components/Showcase";
 import { RimIcon } from "@/components/RimIcon";
@@ -23,8 +23,8 @@ export default function Home() {
   const [open, setOpen] = useState<CaseItem | null>(null);
   return (
     <>
-      <Hero />
-      <Entries />
+      <HomeStage />
+      <HowItWorks />
       <ForYourCar onOpen={setOpen} />
       <ByPart />
       <ByStyle />
@@ -33,194 +33,6 @@ export default function Home() {
       <Map />
       <CaseDrawer c={open} onClose={() => setOpen(null)} />
     </>
-  );
-}
-
-/* ───────────────────────── hero ───────────────────────── */
-function Hero() {
-  const h = useHydrated();
-  const car = useStore((s) => s.car);
-  if (!h) return <section className="h-[100svh] bg-[#060608]" />;
-  return car ? <MyHero /> : <GuestHero />;
-}
-
-const lum = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-};
-const DEMO_CAR: MyCar = { year: 2024, make: "BMW", model: "M4", trim: "Competition", specSource: "curated", location: "", mods: [], color: { name: "Brooklyn Grey", hex: "#8c9091", finish: "metallic" } };
-const DEMO_WHEELS = ["volk-te37-ultra", "bbs-lm", "volk-ce28n", "vossen-hf5", "bbs-fir"];
-const DEMO_AERO: { id: string; label: string; aero: BuildConfig["aero"] }[] = [
-  { id: "none", label: "Factory", aero: STOCK.aero },
-  { id: "duck", label: "Ducktail", aero: { ...STOCK.aero, lip: true, wing: "ducktail", trim: "carbon", picks: { lip: "adro-lip", wing: "adro-ducktail" } } },
-  { id: "swan", label: "Swan-neck", aero: { lip: true, skirts: true, diffuser: true, wing: "swan", trim: "carbon", picks: { lip: "adro-lip", skirts: "adro-skirts", diffuser: "adro-diffuser", wing: "adro-swan" } } },
-  { id: "gt", label: "GT wing", aero: { lip: true, skirts: true, diffuser: true, wing: "gtwing", trim: "carbon", picks: { lip: "verus-splitter", wing: "apr-gtc300" } } },
-];
-
-/** New visitor: the product itself, configurator-style (side profile + three option cards). */
-function GuestHero() {
-  const [cfg, setCfg] = useState<BuildConfig>({ ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, tire: "michelin-ps4s", paint: { color: "hex:#0f5e48|Isle of Man Green", finish: "metallic", method: "paint" }, aero: DEMO_AERO[1].aero, height: "springs" });
-  const spec = matchSpec("BMW", "M4", 2024);
-  const t = totals(lineItems(cfg, spec, "Competition"));
-  const paints = makePaints("BMW").slice(0, 6);
-  const curPaint = cfg.paint.color.slice(4, 11);
-  return (
-    <section className="relative h-[100svh] min-h-[760px] overflow-hidden bg-[#060608]">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.6 }} className="absolute inset-0">
-        <MyCarScene forCar={DEMO_CAR} config={cfg} className="h-full w-full" initial="profileLow" scrollZoom={false} interactive={false} />
-      </motion.div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-black/80 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black via-black/60 to-transparent" />
-
-      <div className="pointer-events-none absolute inset-x-0 top-24 z-10 mx-auto flex max-w-[1500px] items-start justify-between px-5 md:top-28 md:px-10">
-        <div>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="hud-label !text-white/60">Live 3D · try it right here</motion.div>
-          <h1 className="font-display mt-3 text-[clamp(36px,4.6vw,78px)] leading-[0.9]">
-            {["Build it", "before you buy it."].map((w, k) => (
-              <span key={w} className="block overflow-hidden">
-                <motion.span className={`block ${k === 1 ? "text-accent" : ""}`} initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ delay: 0.3 + k * 0.12, duration: 1, ease: [0.16, 1, 0.3, 1] }}>{w}</motion.span>
-              </span>
-            ))}
-          </h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="mt-4 max-w-md text-sm text-white/65">Your exact car in 3D — real wheels from Volk, BBS, HRE, Vossen; aero from ADRO and Verus; real builds of your model, real prices, a shop to install it.</motion.p>
-        </div>
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }} className="hidden text-right md:block">
-          <div className="hud-label !text-white/50">2024 BMW M4 · est. build</div>
-          <div className="mt-1 text-3xl font-bold tabular-nums" style={{ fontStretch: "112%" }}>{usd(t.low)}<span className="text-white/40">–{usd(t.high)}</span></div>
-          <div className="mt-1 text-[11px] text-white/50">parts + install · live as you change it</div>
-        </motion.div>
-      </div>
-
-      {/* option cards (Porsche-configurator style) */}
-      <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.1, duration: 0.8 }} className="absolute inset-x-3 bottom-6 z-20 mx-auto grid max-w-5xl gap-2 md:inset-x-10 md:grid-cols-[1fr_1.3fr_1fr_auto]">
-        <div className="glass rounded-[22px] p-4">
-          <div className="hud-label mb-3">Colour</div>
-          <div className="flex gap-2">
-            {paints.map((p) => (
-              <button key={p.name} title={p.name} onClick={() => setCfg((c) => ({ ...c, paint: { color: `hex:${p.hex}|${p.name}`, finish: p.finish ?? "gloss", method: "paint" } }))} className={`h-8 w-8 rounded-full border-2 transition hover:scale-110 ${curPaint === p.hex ? "border-accent" : "border-white/15"}`} style={{ background: `radial-gradient(circle at 30% 25%, #ffffff70, ${p.hex} 50%, #000 125%)` }} />
-            ))}
-          </div>
-        </div>
-        <div className="glass rounded-[22px] p-4">
-          <div className="hud-label mb-3">Wheels · real 3D</div>
-          <div className="flex gap-2">
-            {DEMO_WHEELS.map((id) => {
-              const w = WHEELS.find((x) => x.id === id)!;
-              const on = cfg.wheel?.id === id;
-              return (
-                <button key={id} title={`${w.brand} ${w.model}`} onClick={() => setCfg((c) => ({ ...c, wheel: { id, dia: w.sizes.includes(19) ? 19 : w.sizes[0], finish: w.finishes[0].id } }))} className={`rounded-full p-0.5 transition hover:scale-110 ${on ? "ring-2 ring-accent" : ""}`}>
-                  <RimIcon design={w.design} color={lum(w.finishes[0].hex) < 0.25 ? "#9a9da3" : w.finishes[0].hex} size={32} />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="glass rounded-[22px] p-4">
-          <div className="hud-label mb-3">Aero</div>
-          <div className="flex flex-wrap gap-1">
-            {DEMO_AERO.map((a) => (
-              <button key={a.id} onClick={() => setCfg((c) => ({ ...c, aero: a.aero }))} className={`rounded-full px-2.5 py-1 text-[11px] transition ${JSON.stringify(cfg.aero) === JSON.stringify(a.aero) ? "bg-white text-black" : "bg-white/5 text-white/70 hover:bg-white/10"}`}>{a.label}</button>
-            ))}
-          </div>
-        </div>
-        <Link href="/garage" className="group flex items-center justify-center gap-2 rounded-[22px] bg-accent px-6 py-4 text-sm font-semibold text-black" data-cursor="hover">
-          Now on my car <ArrowRight size={15} className="transition group-hover:translate-x-1" />
-        </Link>
-      </motion.div>
-    </section>
-  );
-}
-
-/** Returning user: their own car is the hero; switch between their builds, start a new one, or showcase. */
-function MyHero() {
-  const car = useStore((s) => s.car)!;
-  const config = useStore((s) => s.config);
-  const saved = useStore((s) => s.saved);
-  const activeBuild = useStore((s) => s.activeBuild);
-  const garage = useStore((s) => s.garage);
-  const switchCar = useStore((s) => s.switchCar);
-  const [show, setShow] = useState(false);
-  const router = useRouter();
-  const builds = buildsFor(saved, car);
-  const name = builds.find((b) => b.id === activeBuild)?.name;
-  return (
-    <section className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#060608]">
-      <motion.div initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-0">
-        <MyCarScene config={config} className="h-full w-full" initial="hero" mode="night" autoRotate scrollZoom={false} focalX={-0.5} />
-      </motion.div>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg via-transparent to-black/60" />
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-black/70 to-transparent" />
-
-      <div className="relative z-10 mx-auto flex h-full max-w-[1500px] flex-col justify-end px-5 pb-14 md:px-10">
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="hud-label flex items-center gap-3 !text-white/70">
-          <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent text-accent" /> My garage
-          {garage.length > 1 && (
-            <span className="pointer-events-auto flex gap-1">
-              {garage.map((g) => (
-                <button key={g.id} onClick={() => switchCar(g.id!)} className={`rounded-full px-2 py-0.5 text-[10px] normal-case tracking-normal ${g.id === car.id ? "bg-white text-black" : "bg-white/10 text-white/70 hover:bg-white/20"}`}>{g.model}</button>
-              ))}
-            </span>
-          )}
-        </motion.div>
-        <h1 className="font-display mt-4 text-[clamp(52px,9vw,160px)] leading-[0.84]">
-          <span className="block overflow-hidden"><motion.span className="block" initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ delay: 0.25, duration: 1, ease: [0.16, 1, 0.3, 1] }}>{car.make}</motion.span></span>
-          <span className="block overflow-hidden"><motion.span className="block text-accent" initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ delay: 0.37, duration: 1, ease: [0.16, 1, 0.3, 1] }}>{car.model}</motion.span></span>
-        </h1>
-        <div className="mt-3 text-sm text-white/60">{car.year}{car.trim ? ` · ${car.trim}` : ""}{car.color ? ` · ${car.color.name}` : ""} — {name ? `build “${name}”` : builds.length ? `${builds.length} build${builds.length > 1 ? "s" : ""}` : "your base car"}</div>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <BuildSwitcher />
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/preview?tab=configure" className="group flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-black" data-cursor="hover">Open in 3D Studio <ArrowRight size={14} className="transition group-hover:translate-x-1" /></Link>
-          <button onClick={() => setShow(true)} className="flex items-center gap-2 rounded-full bg-white/10 px-5 py-3 text-sm backdrop-blur hover:bg-white/20"><Sparkles size={14} /> Showcase</button>
-          <Link href="/inspiration" className="flex items-center gap-2 rounded-full px-5 py-3 text-sm text-white/80 hairline hover:bg-white/5">Find {car.model} builds</Link>
-        </div>
-      </div>
-      <AnimatePresence>{show && <Showcase car={car} config={config} name={name} onClose={() => setShow(false)} onStudio={() => router.push("/preview?tab=configure")} />}</AnimatePresence>
-    </section>
-  );
-}
-
-/* ───────────────────────── two ways in ───────────────────────── */
-function Entries() {
-  const router = useRouter();
-  const [pick, setPick] = useState(false);
-  return (
-    <section className="relative z-10 mx-auto -mt-6 max-w-[1500px] px-5 md:px-10">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Reveal>
-          <Link href="/inspiration?scope=any" className="group relative flex h-full min-h-[300px] flex-col justify-between overflow-hidden rounded-[28px] border border-line bg-bg2 p-7 md:p-9" data-cursor="hover">
-            <img src={img("photo-1617531653332-bd46c24f2068", 1400)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40 transition duration-[1.4s] group-hover:scale-105 group-hover:opacity-55" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
-            <div className="relative flex items-center gap-2 text-xs text-white/70"><Compass size={14} className="text-accent" /> Not sure yet</div>
-            <div className="relative">
-              <div className="font-display text-[clamp(34px,4vw,60px)]">Find inspiration</div>
-              <p className="mt-2 max-w-sm text-sm text-white/70">Browse real builds by car, part, style and budget. See what owners changed and what it cost — then put it on your car.</p>
-              <span className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm backdrop-blur transition group-hover:bg-accent group-hover:text-black">Browse builds <ArrowUpRight size={14} /></span>
-            </div>
-          </Link>
-        </Reveal>
-        <Reveal delay={0.08}>
-          <div className="relative flex h-full min-h-[300px] flex-col justify-between overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(135deg,#1a0d06,#0c0d10_60%)] p-7 md:p-9">
-            <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-accent/20 blur-3xl" />
-            <div className="relative flex items-center gap-2 text-xs text-white/70"><Wrench size={14} className="text-accent" /> I know what I want</div>
-            <AnimatePresence mode="wait">
-              {!pick ? (
-                <motion.div key="a" exit={{ opacity: 0, y: -10 }} className="relative">
-                  <div className="font-display text-[clamp(34px,4vw,60px)]">Start with my car</div>
-                  <p className="mt-2 max-w-sm text-sm text-white/70">Pick your car, choose the parts, see them on your 3D model, check fitment and price, then book a shop.</p>
-                  <button onClick={() => setPick(true)} className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-black" data-cursor="hover">Choose my car <ArrowRight size={14} /></button>
-                </motion.div>
-              ) : (
-                <motion.div key="b" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="relative">
-                  <VehiclePicker compact cta="Open my car in 3D" onDone={() => router.push("/preview?tab=configure")} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </Reveal>
-      </div>
-    </section>
   );
 }
 

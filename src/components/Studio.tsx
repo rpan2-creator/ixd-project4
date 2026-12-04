@@ -4,9 +4,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
+import { Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
 import { AERO, AERO_PRODUCTS, BRAKES, aeroFor, makePaints, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
-import { BuildConfig, FIT_COLOR, STOCK, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
+import { BuildConfig, FIT_COLOR, STOCK, paintName, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import type { SceneHandle } from "@/components/three/CarScene";
 import { CarLoading, ModelPicker, ModelStatus } from "@/components/ModelPicker";
@@ -49,9 +49,9 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const setCoachDone = useStore((s) => s.setCoachDone);
   const spec = useSpec();
   const [cat, setCat] = useState<Category>((sp.get("cat") as Category) ?? "wheels");
-  const [panel, setPanel] = useState(true);
-  const [mode, setMode] = useState<SceneMode>("studio");
-  const [cam, setCam] = useState<CamPreset>("hero");
+  const [panel, setPanel] = useState(!!sp.get("cat"));
+  const [mode, setMode] = useState<SceneMode>("garage");
+  const [cam, setCam] = useState<CamPreset>("gt");
   const [compare, setCompare] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const scene = useRef<SceneHandle>(null);
@@ -83,7 +83,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const pickCat = (c: Category) => {
     setCat(c);
     setPanel(true);
-    const camFor: Partial<Record<Category, CamPreset>> = { wheels: "wheel", tires: "wheel", brakes: "wheel", aero: "rear", paint: "hero", height: "side", tint: "front", exhaust: "rear", lighting: "rear", interior: "top" };
+    const camFor: Partial<Record<Category, CamPreset>> = { wheels: "wheel", tires: "wheel", brakes: "wheel", aero: "rear", paint: "gt", height: "side", tint: "front", exhaust: "rear", lighting: "rear", interior: "top" };
     if (camFor[c]) goto(camFor[c]!);
   };
 
@@ -102,40 +102,89 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
 
   if (!h) return <div className="h-[100svh] bg-[#060608]" />;
 
+  const wheelM = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : null;
+  const drop = HEIGHTS.find((x) => x.id === config.height)?.inches ?? 0;
+  const aeroN = (["lip", "skirts", "diffuser"] as const).filter((k) => config.aero[k]).length + (config.aero.wing !== "none" && config.aero.wing ? 1 : 0);
+  const sheet: [string, string, boolean][] = [
+    ["Wheels", wheelM ? `${wheelM.brand} ${wheelM.model} ${config.wheel!.dia}″` : spec ? `Factory ${spec.oe.dia}×${spec.oe.width}` : "Factory", !!wheelM],
+    ["Tyres", config.tire ? TIRES.find((x) => x.id === config.tire)?.model ?? "—" : spec?.oe.tire ?? "Factory", !!config.tire],
+    ["Stance", drop ? `−${drop.toFixed(1)} in` : "Factory height", !!drop],
+    ["Aero", aeroN ? `${aeroN} part${aeroN > 1 ? "s" : ""}` : "Factory", !!aeroN],
+    ["Paint", config.paint.color === "stock" ? car?.color?.name ?? "Factory" : paintName(config), config.paint.color !== "stock"],
+    ["Bolt pattern", spec?.bolt ?? "—", false],
+  ];
+  const DOCK: { id: Category; label: string; icon: React.ReactNode }[] = [
+    { id: "paint", label: "Paint", icon: <Paintbrush size={20} strokeWidth={1.5} /> },
+    { id: "wheels", label: "Wheels", icon: <CircleDot size={20} strokeWidth={1.5} /> },
+    { id: "tires", label: "Tyres", icon: <Circle size={20} strokeWidth={1.5} /> },
+    { id: "height", label: "Stance", icon: <ArrowDownToLine size={20} strokeWidth={1.5} /> },
+    { id: "aero", label: "Aero", icon: <Wind size={20} strokeWidth={1.5} /> },
+    { id: "brakes", label: "Brakes", icon: <Disc size={20} strokeWidth={1.5} /> },
+    { id: "lighting", label: "Lights", icon: <Lightbulb size={20} strokeWidth={1.5} /> },
+    { id: "tint", label: "Tint", icon: <SunDim size={20} strokeWidth={1.5} /> },
+    { id: "exhaust", label: "Exhaust", icon: <Volume2 size={20} strokeWidth={1.5} /> },
+    { id: "interior", label: "Interior", icon: <Armchair size={20} strokeWidth={1.5} /> },
+  ];
+  const dockBtn = "group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-[10.5px] transition md:w-[78px]";
+
   return (
-    <div className="relative h-[100svh] overflow-hidden bg-[#060608]">
-      {/* 3D viewport */}
-      <CarScene ref={scene} config={config} mode={mode} hotspots onHotspot={pickCat} className="absolute inset-0" initial="hero" focalX={panel && wide ? -1.1 : 0} car={sceneCar} noDemo={noDemo} />
+    <div className="relative h-[100svh] overflow-hidden bg-[#0b0b0d]">
+      {/* 3D viewport — car sits right of the spec sheet, like a garage screen */}
+      <CarScene ref={scene} config={config} mode={mode} hotspots={!panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide ? 0 : panel ? 0.75 : -0.85} car={sceneCar} noDemo={noDemo} />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(0,0,0,.55)_100%)]" />
       <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
 
-      {/* top-left: car + reference notice */}
-      <div className="pointer-events-none absolute left-4 z-10 max-w-sm md:left-6" style={{ top: 80 + topOffset }}>
-        <div className="pointer-events-auto">
-          {car ? (
-            <Link href="/garage" className="group flex items-center gap-2" data-cursor="hover">
-              <span className={`h-2 w-2 rounded-full ${spec ? "bg-ok" : "bg-warn"}`} />
-              <span className="font-display text-lg leading-tight md:text-2xl">
-                {car.year} {car.make} <span className="text-accent">{car.model}</span>
-              </span>
-            </Link>
-          ) : (
-            <Link href="/garage" className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm" data-cursor="hover">
-              <Car size={14} className="text-warn" /> Add your car to check fitment <ArrowRight size={13} />
-            </Link>
-          )}
-          <ModelStatus state={ms} analysis={analysis} error={modelErr} hasCar={!!car} onOpen={() => setModelOpen(true)} />
-        </div>
-      </div>
-
-      {/* top-right: view controls */}
-      <div className="absolute right-4 z-10 flex flex-col items-end gap-2 md:right-6" style={{ top: 80 + topOffset }}>
-        {car && (
-          <button onClick={() => setShowcase(true)} className="group flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-accent" data-cursor="hover">
-            <Sparkles size={13} /> Showcase this build
-          </button>
+      {/* left: garage spec sheet */}
+      <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }} className={`absolute left-4 z-10 w-[min(300px,calc(100vw-32px))] md:left-8 ${panel && !wide ? "hidden" : ""}`} style={{ top: 76 + topOffset }}>
+        <div className="text-[22px] font-light tracking-tight text-white/90">Garage</div>
+        {car ? (
+          <>
+            <div className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/70"><span className="h-2.5 w-4 rounded-[2px]" style={{ background: `linear-gradient(180deg, ${car.color?.hex ?? "#888"} 0 50%, #fff 50% 100%)` }} />{car.make}</div>
+            <div className="mt-1 text-[17px] font-bold leading-tight">{car.model} {car.trim} ’{String(car.year).slice(2)}</div>
+            <div className="mt-0.5 text-[11px] text-white/50">Base colour: {car.color?.name ?? "not set"}</div>
+            <div className="mt-2.5 flex items-center gap-2">
+              <span className="rounded-md border border-white/25 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide">EST {usd(t.low)}</span>
+              <Link href="/garage" className="text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline">Change car</Link>
+            </div>
+          </>
+        ) : (
+          <Link href="/garage" className="mt-3 flex items-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-black" data-cursor="hover">
+            <Car size={15} /> Add your car first <ArrowRight size={14} />
+          </Link>
         )}
+        <div className="mt-5 hidden space-y-[7px] md:block">
+          {sheet.map(([k, v, on]) => (
+            <div key={k} className="grid grid-cols-[92px_1fr] items-baseline gap-3 text-[11.5px]">
+              <span className="text-right text-white/45">{k}</span>
+              <span className={`truncate font-semibold ${on ? "text-white" : "text-white/70"}`}>{v}{on && <span className="ml-1.5 inline-block h-1 w-1 -translate-y-0.5 rounded-full bg-accent" />}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 hidden gap-4 md:flex">
+          {([
+            [<ShieldCheck key="a" size={16} />, `${f.counts.fits} fit`, f.counts.fits > 0 ? "text-ok" : "text-white/35"],
+            [<TriangleAlert key="b" size={16} />, `${f.counts.confirm} confirm`, f.counts.confirm > 0 ? "text-warn" : "text-white/35"],
+            [<Ban key="c" size={16} />, `${f.counts.nofit} no fit`, f.counts.nofit > 0 ? "text-bad" : "text-white/35"],
+            [<Box key="d" size={16} />, analysis ? "3D ready" : "3D…", analysis ? "text-ok" : "text-white/35"],
+          ] as [React.ReactNode, string, string][]).map(([icon, label, cls]) => (
+            <div key={label} className={`flex flex-col items-center gap-1 text-[9.5px] ${cls}`}>{icon}<span>{label}</span></div>
+          ))}
+        </div>
+        <div className="mt-3 hidden md:block"><ModelStatus state={ms} analysis={analysis} error={modelErr} hasCar={!!car} onOpen={() => setModelOpen(true)} /></div>
+      </motion.div>
+
+      {/* top-right: price + tools */}
+      <div className="absolute right-4 z-10 flex flex-col items-end gap-2 md:right-8" style={{ top: 76 + topOffset }}>
+        <div className="text-right">
+          <div className="font-mono text-lg md:text-xl">
+            <Ticker value={t.low} format={usd} />
+            <span className="text-muted">–</span>
+            <Ticker value={t.high} format={usd} />
+          </div>
+          <div className="text-[10px] text-muted">est. parts + install · {lines.length} item{lines.length === 1 ? "" : "s"}</div>
+        </div>
         <div className="glass flex rounded-full p-1">
-          {(["hero", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
+          {(["gt", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
             <button key={p} onClick={() => goto(p)} className="relative rounded-full px-2.5 py-1.5 text-[11px]" data-cursor="hover">
               {cam === p && <motion.span layoutId="cam" className="absolute inset-0 rounded-full bg-white" />}
               <span className={`relative ${cam === p ? "text-black" : "text-muted"}`}>{CAMS[p].label}</span>
@@ -145,8 +194,8 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         <div className="flex gap-2">
           <div className="glass flex rounded-full p-1">
             {([
-              ["studio", Warehouse, "Studio"],
-              ["showroom", Sun, "Showroom"],
+              ["garage", Warehouse, "Garage"],
+              ["showroom", Sun, "Daylight"],
               ["night", Moon, "Night"],
             ] as const).map(([m, Icon, l]) => (
               <button key={m} onClick={() => setMode(m)} title={l} aria-label={l} className={`rounded-full p-2 transition ${mode === m ? "bg-white text-black" : "text-muted hover:text-ink"}`}>
@@ -155,57 +204,33 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
             ))}
           </div>
           <div className="glass flex rounded-full p-1">
-            <IconBtn label="Undo (⌘Z)" onClick={undo} disabled={!past}>
-              <Undo2 size={14} />
-            </IconBtn>
-            <IconBtn label="Redo (⇧⌘Z)" onClick={redo} disabled={!future}>
-              <Redo2 size={14} />
-            </IconBtn>
-            <IconBtn label="Reset to factory" onClick={() => { reset(); notify("Reset to factory"); }}>
-              <RotateCcw size={14} />
-            </IconBtn>
-            <IconBtn label="Save image" onClick={() => { const c = document.querySelector("canvas"); if (!c) return; const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "offset-build.png"; a.click(); }}>
-              <Camera size={14} />
-            </IconBtn>
+            <IconBtn label="Undo (⌘Z)" onClick={undo} disabled={!past}><Undo2 size={14} /></IconBtn>
+            <IconBtn label="Redo (⇧⌘Z)" onClick={redo} disabled={!future}><Redo2 size={14} /></IconBtn>
+            <IconBtn label="Reset to factory" onClick={() => { reset(); notify("Reset to factory"); }}><RotateCcw size={14} /></IconBtn>
+            <IconBtn label="Save image" onClick={() => { const c = document.querySelector("canvas"); if (!c) return; const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "offset-build.png"; a.click(); }}><Camera size={14} /></IconBtn>
+            <IconBtn label="Compare with a saved build" onClick={() => setCompare(true)} disabled={!saved.length}><Columns2 size={14} /></IconBtn>
+            <IconBtn label="Copy share link" onClick={async () => { await navigator.clipboard.writeText(`${location.origin}/share?c=${encodeConfig(config)}${car ? `&car=${encodeURIComponent(`${car.year}|${car.make}|${car.model}|${car.trim}`)}` : ""}`); notify("Share link copied"); }}><Share2 size={14} /></IconBtn>
           </div>
         </div>
       </div>
 
-      {/* left: category rail */}
-      <nav aria-label="Part categories" className="absolute bottom-28 left-4 z-20 flex flex-col justify-center gap-1 md:left-6" style={{ top: 150 + topOffset }}>
-        {CATEGORIES.map((c) => {
-          const on = cat === c.id && panel;
-          const count = lines.filter((l) => l.cat === c.id).length;
-          return (
-            <button key={c.id} onClick={() => (on ? setPanel(false) : pickCat(c.id))} className={`group relative flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${on ? "bg-white text-black" : "glass text-ink hover:bg-white/10"}`} data-cursor="hover" aria-pressed={on}>
-              <span className="w-4 text-center text-sm">{CAT_ICON[c.id]}</span>
-              <span className="hidden text-xs font-medium lg:block">{c.label}</span>
-              {count > 0 && <span className={`ml-auto h-1.5 w-1.5 rounded-full ${on ? "bg-accent" : "bg-accent"}`} />}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* option panel */}
+      {/* option panel — opens from the dock, on the right */}
       <AnimatePresence>
         {panel && (
           <motion.aside
             key={cat}
-            initial={{ opacity: 0, x: -30, filter: "blur(6px)" }}
+            initial={{ opacity: 0, x: 30, filter: "blur(6px)" }}
             animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, x: -20 }}
+            exit={{ opacity: 0, x: 20 }}
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            style={{ top: 150 + topOffset }}
-            className="glass absolute bottom-28 left-[76px] z-20 flex w-[min(380px,calc(100vw-96px))] flex-col overflow-hidden rounded-3xl lg:left-[196px]"
+            className="glass absolute bottom-[150px] right-3 z-20 flex max-h-[52svh] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl md:bottom-[160px] md:right-8 md:top-[196px] md:max-h-none md:w-[380px]"
           >
-            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
               <div>
                 <div className="font-display text-base">{CATEGORIES.find((c) => c.id === cat)!.label}</div>
                 <div className="text-[11px] text-muted">{CATEGORIES.find((c) => c.id === cat)!.hint}</div>
               </div>
-              <button onClick={() => setPanel(false)} className="rounded-full p-1.5 text-muted hover:text-ink" aria-label="Close panel">
-                <ChevronLeft size={16} />
-              </button>
+              <button onClick={() => { setPanel(false); goto("gt"); }} className="rounded-full p-1.5 text-muted hover:text-ink" aria-label="Close panel"><X size={16} /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               <Panel cat={cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} />
@@ -214,58 +239,33 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         )}
       </AnimatePresence>
 
-      {/* build carousel (GT7-style) */}
+      {/* builds of this car — the carousel under the car */}
       {car && (
-        <div className="absolute inset-x-0 bottom-[96px] z-20 flex justify-center px-3 md:bottom-[104px]">
+        <div className="absolute inset-x-0 bottom-[104px] z-20 flex justify-center px-3 md:bottom-[112px]">
           <BuildSwitcher />
         </div>
       )}
 
-      {/* bottom build bar */}
-      <div className="absolute inset-x-3 bottom-3 z-30 md:inset-x-6 md:bottom-5">
-        <div className="glass mx-auto flex max-w-5xl flex-wrap items-center gap-3 rounded-[28px] p-2 pl-5 md:flex-nowrap">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-xs text-muted">
-              <span className="h-2 w-2 rounded-full" style={{ background: lines.length ? FIT_COLOR[f.worst] : "var(--none)" }} />
-              {lines.length ? `${f.counts.fits} fit · ${f.counts.confirm} to confirm${f.counts.nofit ? ` · ${f.counts.nofit} don't fit` : ""}${f.counts.nodata ? ` · ${f.counts.nodata} no data` : ""}` : "Factory configuration — pick a category to start"}
-            </div>
-            <div className="no-scrollbar mt-1 flex gap-1.5 overflow-x-auto">
-              {lines.filter((l) => l.partId || ["aero", "paint", "height", "brakes", "tint"].includes(l.cat)).map((l) => (
-                <button key={l.name} onClick={() => pickCat(l.cat)} className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] hairline hover:bg-white/10">
-                  {l.name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="font-mono text-base md:text-lg">
-              <Ticker value={t.low} format={usd} />
-              <span className="text-muted">–</span>
-              <Ticker value={t.high} format={usd} />
-            </div>
-            <div className="text-[10px] text-muted">est. parts + install, {lines.length} items</div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <IconBtn label="Compare with a saved build" onClick={() => setCompare(true)} disabled={!saved.length} boxed>
-              <Columns2 size={15} />
-            </IconBtn>
-            <IconBtn label="Save build" onClick={() => setSaveOpen(true)} boxed>
-              <Save size={15} />
-            </IconBtn>
-            <IconBtn
-              label="Copy share link"
-              boxed
-              onClick={async () => {
-                await navigator.clipboard.writeText(`${location.origin}/share?c=${encodeConfig(config)}${car ? `&car=${encodeURIComponent(`${car.year}|${car.make}|${car.model}|${car.trim}`)}` : ""}`);
-                notify("Share link copied");
-              }}
-            >
-              <Share2 size={15} />
-            </IconBtn>
-            <button onClick={() => router.push("/parts")} className="group flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-black disabled:opacity-40" data-cursor="hover">
-              Parts &amp; cost <ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
-            </button>
-          </div>
+      {/* bottom dock */}
+      <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/80 to-transparent pb-2 pt-6 md:pb-3">
+        <div className="no-scrollbar mx-auto flex max-w-[1180px] items-end gap-0.5 overflow-x-auto px-3 md:justify-center">
+          <Link href="/garage" className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Car size={20} strokeWidth={1.5} /><span>Change car</span></Link>
+          <span className="mx-1 mb-3 h-8 w-px shrink-0 bg-white/10" />
+          {DOCK.map((d) => {
+            const on = cat === d.id && panel;
+            const count = lines.filter((l) => l.cat === d.id).length;
+            return (
+              <button key={d.id} onClick={() => (on ? (setPanel(false), goto("gt")) : pickCat(d.id))} aria-pressed={on} className={`${dockBtn} relative ${on ? "bg-white text-black" : "text-white/60 hover:bg-white/5 hover:text-white"}`} data-cursor="hover">
+                {d.icon}
+                <span>{d.label}</span>
+                {count > 0 && <span className="absolute right-3 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />}
+              </button>
+            );
+          })}
+          <span className="mx-1 mb-3 h-8 w-px shrink-0 bg-white/10" />
+          <button onClick={() => setSaveOpen(true)} className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Save size={20} strokeWidth={1.5} /><span>Save build</span></button>
+          {car && <button onClick={() => setShowcase(true)} className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Sparkles size={20} strokeWidth={1.5} /><span>Reveal</span></button>}
+          <button onClick={() => router.push("/cost")} className={`${dockBtn} bg-accent font-semibold text-black`} data-cursor="hover"><Receipt size={20} strokeWidth={1.5} /><span>Quote</span></button>
         </div>
       </div>
 
@@ -563,9 +563,9 @@ function Note({ children }: { children: React.ReactNode }) {
 function Coach({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0);
   const tips = [
-    { t: "Pick a category", d: "Wheels, aero, paint and more live on the left. Changes render instantly.", pos: "left-[90px] top-1/2 lg:left-[210px]" },
-    { t: "Drag to orbit", d: "Rotate, zoom, or jump to a preset view. Tap the glowing dots on the car to edit that part.", pos: "right-6 top-36" },
-    { t: "Watch fit & price", d: "Every change is checked against your car and priced. When you're happy, Review & buy.", pos: "bottom-28 right-6" },
+    { t: "Pick what to change", d: "Paint, wheels, stance, aero and more live in the dock along the bottom. Changes render on your car instantly.", pos: "bottom-32 left-1/2 -translate-x-1/2" },
+    { t: "Your garage sheet", d: "The left side always shows what's on the car, whether each part fits, and the running price.", pos: "left-6 top-72" },
+    { t: "Save builds, then reveal", d: "Save as many builds of this car as you like and flip between them under the car. Hit Reveal to unveil one, Quote to price it.", pos: "bottom-32 right-6" },
   ];
   const tip = tips[i];
   return (

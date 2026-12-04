@@ -1,3 +1,5 @@
+"use client";
+import { useState } from "react";
 import type { RimDesign } from "@/lib/catalog";
 
 const P = (r: number, a: number) => [Math.sin(a) * r, -Math.cos(a) * r] as const;
@@ -38,4 +40,13 @@ export function RimIcon({ design, color = "#c9ccd1", size = 72, lip }: { design:
       <circle r="5" fill="#0b0b0c" />
     </svg>
   );
+}
+
+const THUMB_BASE = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/car-models/thumbs/wheel-`;
+/** Rendered picture of the real wheel (falls back to the line icon until a thumbnail exists). */
+export function WheelThumb({ id, design, color = "#9a9da3", size = 56, className = "" }: { id: string; design: RimDesign; color?: string; size?: number; className?: string }) {
+  const [bad, setBad] = useState(false);
+  if (bad || !process.env.NEXT_PUBLIC_SUPABASE_URL) return <RimIcon design={design} color={color} size={size} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`${THUMB_BASE}${id}.png`} alt="" width={size} height={size} loading="lazy" onError={() => setBad(true)} className={`object-contain ${className}`} style={{ width: size, height: size }} />;
 }

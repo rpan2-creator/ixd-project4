@@ -1,6 +1,6 @@
 "use client";
 import { CameraControls, ContactShadows, Environment, Html, Lightformer, MeshReflectorMaterial, useProgress, useTexture } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import type { BuildConfig } from "@/lib/build";
@@ -29,9 +29,12 @@ const SCENES: Record<SceneMode, { bg: string; floor: string; mix: number; strips
   studio: { bg: "#060608", floor: "#0a0a0c", mix: 3.5, strips: "#ffffff", ambient: 0.15 },
   showroom: { bg: "#c9cacd", floor: "#b8b9bc", mix: 1.4, strips: "#ffffff", ambient: 0.6 },
   night: { bg: "#05060c", floor: "#07080d", mix: 5, strips: "#ff6a2a", ambient: 0.08 },
+  paper: { bg: "#dedde5", floor: "#dedde5", mix: 0, strips: "#ffffff", ambient: 0.9 },
+  garage: { bg: "#0b0b0d", floor: "#101012", mix: 6, strips: "#ffffff", ambient: 0.12 },
+  reveal: { bg: "#050506", floor: "#0a0a0b", mix: 9, strips: "#ffffff", ambient: 0.04 },
 };
 
-export type SceneHandle = { goto: (p: CamPreset) => void };
+export type SceneHandle = { goto: (p: CamPreset) => void; rotate: (deg: number) => void };
 
 type Props = {
   config: BuildConfig;
@@ -47,38 +50,41 @@ type Props = {
   scrollZoom?: boolean; // false on pages that scroll, so the wheel scrolls the page
   noDemo?: boolean; // never show the reference body (e.g. while the user's own model loads)
   children?: React.ReactNode; // extra 3D content (e.g. the reveal cloth)
+  fov?: number;
   bare?: boolean; // hide strips/backdrop (showcase stage brings its own lights)
 };
 
-export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true, noDemo = false, children, bare = false }, ref) {
+export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true, noDemo = false, children, bare = false, fov = 30 }, ref) {
   const s = SCENES[mode];
+  const light = mode === "showroom" || mode === "paper";
   const cc = useRef<CameraControls>(null);
   useImperativeHandle(ref, () => ({
     goto: (p) => {
       const c = CAMS[p];
       cc.current?.setLookAt(...c.pos, ...c.target, true);
     },
+    rotate: (deg) => cc.current?.rotate((deg * Math.PI) / 180, 0, true),
   }));
   return (
     <div className={className}>
       <div className="relative h-full w-full">
-      <Canvas shadows dpr={[1, 1.8]} camera={{ position: CAMS[initial].pos, fov: 30, near: 0.1, far: 80 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: mode === "showroom" ? 1.0 : 1.25 }}>
+      <Canvas shadows dpr={[1, 1.8]} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
         <color attach="background" args={[s.bg]} />
-        <fog attach="fog" args={[s.bg, 12, 26]} />
+        <fog attach="fog" args={[s.bg, mode === "paper" ? 18 : 12, mode === "paper" ? 40 : 26]} />
         <ambientLight intensity={s.ambient} />
-        <directionalLight position={[4, 8, 3]} intensity={mode === "showroom" ? 1.2 : 0.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
+        <directionalLight position={[4, 8, 3]} intensity={light ? 1.2 : mode === "reveal" ? 0.25 : 0.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
         <Suspense fallback={null}>
           <Suspense fallback={null}>
             <Car config={config} autoRotate={autoRotate} car={car} noDemo={noDemo} />
           </Suspense>
-          <Floor color={s.floor} mix={s.mix} />
-          {!bare && <Strips color={s.strips} mode={mode} />}
-          {!bare && <Backdrop mode={mode} />}
+          {mode === "paper" ? <PaperFloor /> : <Floor color={s.floor} mix={s.mix} wet={mode === "reveal" || mode === "garage"} />}
+          {!bare && !light && mode !== "reveal" && <Strips color={s.strips} mode={mode} />}
+          {!bare && mode !== "paper" && mode !== "reveal" && <Backdrop mode={mode} />}
           {children}
           {hotspots && onHotspot && <Hotspots onHit={onHotspot} />}
         </Suspense>
         <Environment resolution={512} frames={1}>
-          <color attach="background" args={[mode === "showroom" ? "#9a9b9f" : "#0a0a0d"]} />
+          <color attach="background" args={[mode === "paper" ? "#c9c9d2" : mode === "showroom" ? "#9a9b9f" : "#0a0a0d"]} />
           {/* overhead softbox + strip lights: these become the reflections on the paint */}
           <Lightformer form="rect" intensity={mode === "night" ? 1.5 : 3} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
           {[-3, -1, 1, 3].map((z) => (
@@ -102,14 +108,21 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           smoothTime={0.6}
           dollySpeed={0.5}
         />
+        <EnvK k={mode === "reveal" ? 0.16 : mode === "garage" ? 0.8 : 1} />
         <Target cc={cc} initial={initial} />
         <Focal cc={cc} x={focalX} />
       </Canvas>
-      <Loader />
+      {!car && !noDemo && <Loader />}
       </div>
     </div>
   );
 });
+
+function EnvK({ k }: { k: number }) {
+  const scene = useThree((s) => s.scene);
+  useEffect(() => { (scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = k; }, [scene, k]);
+  return null;
+}
 
 function Target({ cc, initial }: { cc: React.RefObject<CameraControls | null>; initial: CamPreset }) {
   useEffect(() => {
@@ -155,12 +168,25 @@ function AoShadow() {
   );
 }
 
-function Floor({ color, mix }: { color: string; mix: number }) {
+/** Light configurator stage: no visible floor, just a soft shadow and a turntable ring. */
+function PaperFloor() {
+  return (
+    <>
+      <ContactShadows position={[0, 0.003, 0]} opacity={0.5} scale={12} blur={2.2} far={1.4} color="#3a3948" />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.15]}>
+        <ringGeometry args={[3.42, 3.445, 128]} />
+        <meshBasicMaterial color="#b9b8c4" toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
+
+function Floor({ color, mix, wet = false }: { color: string; mix: number; wet?: boolean }) {
   return (
     <>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]} receiveShadow>
         <circleGeometry args={[18, 64]} />
-        <MeshReflectorMaterial blur={[300, 80]} resolution={1024} mixBlur={1} mixStrength={mix} roughness={0.85} depthScale={1.1} minDepthThreshold={0.4} maxDepthThreshold={1.3} color={color} metalness={0.5} mirror={0.4} />
+        <MeshReflectorMaterial blur={wet ? [220, 60] : [300, 80]} resolution={1024} mixBlur={wet ? 0.7 : 1} mixStrength={mix} roughness={wet ? 0.55 : 0.85} depthScale={1.1} minDepthThreshold={0.4} maxDepthThreshold={1.3} color={color} metalness={0.5} mirror={0.4} />
       </mesh>
       <ContactShadows position={[0, 0.003, 0]} opacity={0.55} scale={10} blur={2.4} far={1.2} />
     </>
