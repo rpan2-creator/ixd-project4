@@ -15,7 +15,7 @@ import { useWheelModels } from "@/components/three/WheelRim";
 import { Showcase } from "@/components/Showcase";
 import { useSceneFor } from "@/lib/useMyScene";
 import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
-import { RimIcon } from "@/components/RimIcon";
+import { WheelThumb } from "@/components/RimIcon";
 import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
 
 const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
@@ -729,7 +729,7 @@ function WheelsPanel({ config, set, canSwap }: { config: BuildConfig; set: (fn: 
               aria-pressed={on}
             >
               <div className="transition-transform duration-700 group-hover:rotate-[72deg]">
-                <RimIcon design={w.design} color={w.finishes[0].hex === "#0e0e10" || w.finishes[0].hex === "#141416" ? "#55575d" : w.finishes[0].hex} size={60} />
+                <WheelThumb id={w.id} design={w.design} color={w.finishes[0].hex === "#0e0e10" || w.finishes[0].hex === "#141416" ? "#55575d" : w.finishes[0].hex} size={64} />
               </div>
               <div className="mt-2 text-[10px] uppercase tracking-wider text-muted">{w.brand}</div>
               <div className="text-xs font-medium leading-tight">{w.model}</div>
