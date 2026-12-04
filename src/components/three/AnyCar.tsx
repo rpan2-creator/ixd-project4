@@ -9,6 +9,7 @@ import type { ModelAnalysis } from "@/lib/models";
 import { Aero } from "./Aero";
 import { CarAnalysis, analyzeCar } from "./analyze";
 import { Wheel3D } from "./Wheel3D";
+import { WheelRim, useWheelModels } from "./WheelRim";
 import { carbonMaterial, gloss } from "./materials";
 
 const WHEEL3D_R = 0.356; // tyre radius Wheel3D is modelled at
@@ -112,6 +113,8 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   }, [a, onReady]);
 
   const wheel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
+  const wheelModels = useWheelModels();
+  const rimModel = wheel ? wheelModels[wheel.id] : undefined;
   const swap = !!wheel && a.canSwap;
 
   useEffect(() => {
@@ -205,7 +208,15 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
           const s = w.radius / WHEEL3D_R;
           return (
             <group key={i} position={w.center} rotation={[0, w.side === 1 ? 0 : Math.PI, 0]} scale={s}>
-              <Wheel3D dia={Math.min(config.wheel!.dia / s, 24)} width={Math.min(0.36, Math.max(0.2, w.width / s))} design={wheel!.design} finish={finish} caliper={cal} bbk={config.brakes.bbk} />
+              <Wheel3D
+                dia={Math.min(config.wheel!.dia / s, 24)}
+                width={Math.min(0.36, Math.max(0.2, w.width / s))}
+                design={wheel!.design}
+                finish={finish}
+                caliper={cal}
+                bbk={config.brakes.bbk}
+                rim={rimModel ? <WheelRim url={rimModel.glb_url} dia={Math.min(config.wheel!.dia / s, 24)} width={Math.min(0.36, Math.max(0.2, w.width / s))} finish={finish} flip={!!rimModel.analysis?.flip} /> : undefined}
+              />
             </group>
           );
         })}

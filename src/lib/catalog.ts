@@ -118,6 +118,12 @@ function more(): WheelModel[] {
     w("velgen-vf5", "Velgen", "VF5", "five", "Flow formed", [18, 19, 20], 380, 21.5, [F.matteBlack, F.gunmetal], "Budget flow-formed five-spoke.", "https://www.velgenwheels.com/"),
     w("konig-hypergram", "Konig", "Hypergram", "six", "Flow formed", [15, 17, 18], 260, 17.9, [F.bronze, F.black, F.white], "Six-spoke tuner classic at entry price.", "https://www.konigwheels.com/"),
     w("fifteen52-tarmac", "fifteen52", "Tarmac", "five", "Cast", [17, 18, 19], 300, 22.0, [F.white, F.black, F.silver], "Rally-inspired five-spoke.", "https://www.fifteen52.com/"),
+    w("hre-522m", "HRE", "522M", "split5", "Forged", [19, 20, 21], 2500, 18.2, [F.silver, F.black, F.gunmetal], "Forged split five-spoke from HRE's M-series.", "https://www.hrewheels.com/"),
+    w("work-meister-s1", "Work", "Meister S1 3P", "five", "Cast", [17, 18, 19], 900, 21.0, [F.silver, F.black, F.gold], "Three-piece deep-dish five-spoke, JDM stance classic.", "https://www.work-wheels.co.jp/"),
+    w("vossen-vfs4", "Vossen", "VFS-4", "twin5", "Flow formed", [19, 20, 21], 520, 22.4, [F.black, F.silver, F.bronze], "Flow-formed twin-spoke with step lip.", "https://vossenwheels.com/"),
+    w("rotiform-six", "Rotiform", "SIX", "six", "Cast", [18, 19, 20], 380, 23.8, [F.silver, F.black, F.gold], "Six-spoke with exposed hardware look.", "https://www.rotiform.com/"),
+    w("rotiform-kb1", "Rotiform", "KB1", "multi10", "Cast", [18, 19, 20], 360, 23.0, [F.black, F.silver], "Blade-spoke Euro look.", "https://www.rotiform.com/"),
+    w("rotiform-zmo", "Rotiform", "ZMO", "twin5", "Cast", [18, 19, 20], 370, 23.2, [F.silver, F.black], "Twin-spoke turbofan-era style.", "https://www.rotiform.com/"),
     w("adv1-adv5", "ADV.1", "ADV5.0 Track", "split5", "Forged", [19, 20, 21], 2800, 18.6, [F.black, F.silver, F.bronze], "Bespoke forged split-spoke.", "https://www.adv1wheels.com/"),
   ];
 }

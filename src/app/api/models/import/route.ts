@@ -7,12 +7,14 @@ export const maxDuration = 300;
 // POST { uid, make, model, year?, gen? } → downloads the GLB from Sketchfab into Supabase Storage
 // and registers it in car_models. Idempotent on source_uid.
 export async function POST(req: Request) {
-  const { uid, make, model, year, gen } = await req.json();
-  if (!uid || !make || !model || !/^[a-f0-9]{32}$/.test(uid)) return NextResponse.json({ error: "uid, make, model required" }, { status: 400 });
+  const { uid, make, model, year, gen, kind, wheel_id } = await req.json();
+  const isWheel = kind === "wheel";
+  if (!uid || !/^[a-f0-9]{32}$/.test(uid) || (isWheel ? !wheel_id : !make || !model)) return NextResponse.json({ error: "uid + make/model (or wheel_id) required" }, { status: 400 });
   const db = serverSupabase();
   const token = process.env.SKETCHFAB_API_TOKEN;
   if (!db) return NextResponse.json({ error: "Database not configured" }, { status: 500 });
-  const { data: existing } = await db.from("car_models").select("*").eq("source_uid", uid).maybeSingle();
+  const table = isWheel ? "wheel_models" : "car_models";
+  const { data: existing } = await db.from(table).select("*").eq("source_uid", uid).maybeSingle();
   if (existing?.glb_url) return NextResponse.json({ model: existing, existed: true });
   if (!token) return NextResponse.json({ error: "SKETCHFAB_API_TOKEN is not set in Vercel", needsToken: true }, { status: 200 });
 
@@ -29,11 +31,19 @@ export async function POST(req: Request) {
 
   // 3. copy into our storage
   const bin = await fetch(dj.glb.url).then((r) => r.arrayBuffer());
-  const path = `sketchfab/${uid}.glb`;
+  const path = isWheel ? `sketchfab/wheel-${uid}.glb` : `sketchfab/${uid}.glb`;
   const up = await db.storage.from("car-models").upload(path, bin, { contentType: "model/gltf-binary", upsert: false });
   if (up.error && !/exists/i.test(up.error.message)) return NextResponse.json({ error: `Storage: ${up.error.message}` }, { status: 502 });
   const glb_url = db.storage.from("car-models").getPublicUrl(path).data.publicUrl;
 
+  if (isWheel) {
+    const { data, error } = await db
+      .from("wheel_models")
+      .upsert({ wheel_id, title: meta.name, source: "sketchfab", source_uid: uid, author: meta.user?.displayName ?? null, author_url: meta.user?.profileUrl ?? null, license: meta.license?.label ?? slug, license_url: licenseUrl(slug), glb_url, size_mb: Math.round((bin.byteLength / 1e6) * 10) / 10, faces: meta.faceCount ?? null }, { onConflict: "source_uid" })
+      .select("*")
+      .single();
+    return NextResponse.json(error ? { error: error.message } : { model: data });
+  }
   const y = String(meta.name).match(/\b(19[5-9]\d|20[0-3]\d)\b/);
   const row = {
     make,
@@ -62,9 +72,9 @@ export async function POST(req: Request) {
 
 // PATCH { id, analysis } → save calibration (orientation, paint materials…)
 export async function PATCH(req: Request) {
-  const { id, analysis } = await req.json();
+  const { id, analysis, kind } = await req.json();
   const db = serverSupabase();
   if (!db || !id) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  const { data, error } = await db.from("car_models").update({ analysis }).eq("id", id).select("*").single();
+  const { data, error } = await db.from(kind === "wheel" ? "wheel_models" : "car_models").update({ analysis }).eq("id", id).select("*").single();
   return NextResponse.json(error ? { error: error.message } : { model: data });
 }

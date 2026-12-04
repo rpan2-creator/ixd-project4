@@ -1,6 +1,6 @@
 "use client";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Finish, RimDesign } from "@/lib/catalog";
 
@@ -118,7 +118,9 @@ export function Wheel3D({
   finish,
   caliper,
   bbk,
+  rim,
 }: {
+  rim?: React.ReactNode; // a real rim model; replaces the parametric rim (which shows while it loads)
   dia: number;
   width?: number;
   design: RimDesign;
@@ -189,6 +191,20 @@ export function Wheel3D({
     };
   }, [finish, caliper]);
 
+  const procRim = (
+    <group>
+      <mesh geometry={geo.barrel} material={mats.barrel} />
+      <mesh geometry={geo.lip} material={mats.lip} position={[face + 0.012, 0, 0]} />
+      {geo.spokes.map((g, i) => <mesh key={i} geometry={g} material={mats.face} position={[face - 0.02, 0, 0]} castShadow />)}
+      <mesh geometry={geo.hub} material={mats.face} position={[face - 0.01, 0, 0]} />
+      <mesh geometry={geo.cap} material={mats.cap} position={[face + 0.018, 0, 0]} />
+      {Array.from({ length: 5 }).map((_, i) => {
+        const a = (i / 5) * Math.PI * 2;
+        return <mesh key={i} geometry={geo.nut} material={mats.nut} position={[face + 0.016, Math.cos(a) * 0.052, Math.sin(a) * 0.052]} />;
+      })}
+    </group>
+  );
+
   return (
     <group>
       <mesh geometry={geo.tire} material={mats.tire} castShadow />
@@ -196,15 +212,7 @@ export function Wheel3D({
       <mesh geometry={geo.disc} material={mats.disc} position={[-0.02, 0, 0]} />
       <mesh geometry={geo.cal} material={mats.cal} position={[face - (bbk ? 0.11 : 0.095), 0, 0]} rotation={[0.9, 0, 0]} />
       <group ref={spinRef}>
-        <mesh geometry={geo.barrel} material={mats.barrel} />
-        <mesh geometry={geo.lip} material={mats.lip} position={[face + 0.012, 0, 0]} />
-        {geo.spokes.map((g, i) => <mesh key={i} geometry={g} material={mats.face} position={[face - 0.02, 0, 0]} castShadow />)}
-        <mesh geometry={geo.hub} material={mats.face} position={[face - 0.01, 0, 0]} />
-        <mesh geometry={geo.cap} material={mats.cap} position={[face + 0.018, 0, 0]} />
-        {Array.from({ length: 5 }).map((_, i) => {
-          const a = (i / 5) * Math.PI * 2;
-          return <mesh key={i} geometry={geo.nut} material={mats.nut} position={[face + 0.016, Math.cos(a) * 0.052, Math.sin(a) * 0.052]} />;
-        })}
+        {rim ? <Suspense fallback={procRim}>{rim}</Suspense> : procRim}
       </group>
     </group>
   );
