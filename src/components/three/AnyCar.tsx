@@ -37,7 +37,11 @@ function toPhysical(src: THREE.Material) {
 
 export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinish }: { url: string; hints?: ModelAnalysis; config: BuildConfig; tire?: string; onReady?: (a: CarAnalysis) => void; baseColor?: string; baseFinish?: "gloss" | "metallic" | "matte" }) {
   const { scene } = useGLTF(url, "/draco/", true);
-  const root = useMemo(() => scene.clone(true), [scene]);
+  const root = useMemo(() => {
+    const r = scene.clone(true);
+    r.userData.isCar = true;
+    return r;
+  }, [scene]);
   const tireDia = tireDiameterM(tire);
   const a = useMemo(() => analyzeCar(root, hints ?? {}, tireDia), [root, hints, tireDia]);
 

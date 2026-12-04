@@ -46,9 +46,11 @@ type Props = {
   car?: SceneCar | null; // the user's own model; falls back to the reference body
   scrollZoom?: boolean; // false on pages that scroll, so the wheel scrolls the page
   noDemo?: boolean; // never show the reference body (e.g. while the user's own model loads)
+  children?: React.ReactNode; // extra 3D content (e.g. the reveal cloth)
+  bare?: boolean; // hide strips/backdrop (showcase stage brings its own lights)
 };
 
-export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true, noDemo = false }, ref) {
+export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true, noDemo = false, children, bare = false }, ref) {
   const s = SCENES[mode];
   const cc = useRef<CameraControls>(null);
   useImperativeHandle(ref, () => ({
@@ -70,8 +72,9 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
             <Car config={config} autoRotate={autoRotate} car={car} noDemo={noDemo} />
           </Suspense>
           <Floor color={s.floor} mix={s.mix} />
-          <Strips color={s.strips} mode={mode} />
-          <Backdrop mode={mode} />
+          {!bare && <Strips color={s.strips} mode={mode} />}
+          {!bare && <Backdrop mode={mode} />}
+          {children}
           {hotspots && onHotspot && <Hotspots onHit={onHotspot} />}
         </Suspense>
         <Environment resolution={512} frames={1}>

@@ -10,6 +10,9 @@ import { BuildConfig, FIT_COLOR, STOCK, decodeConfig, encodeConfig, fitSummary, 
 import { useSpec, useStore } from "@/lib/store";
 import type { SceneHandle } from "@/components/three/CarScene";
 import { CarLoading, ModelPicker, ModelStatus } from "@/components/ModelPicker";
+import { BuildSwitcher } from "@/components/BuildSwitcher";
+import { useWheelModels } from "@/components/three/WheelRim";
+import { Showcase } from "@/components/Showcase";
 import { useSceneFor } from "@/lib/useMyScene";
 import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
 import { RimIcon } from "@/components/RimIcon";
@@ -24,6 +27,9 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const setCarState = useStore((s) => s.setCar);
   const { sceneCar, loading: modelLoading, noDemo, state: ms, analysis, error: modelErr, importUid, choose, hintsOverride, setHintsOverride } = useSceneFor(carForModel);
   const [modelOpen, setModelOpen] = useState(false);
+  const [showcase, setShowcase] = useState(false);
+  const savedAll = useStore((s) => s.saved);
+  const activeBuildId = useStore((s) => s.activeBuild);
   const h = useHydrated();
   const sp = useSearchParams();
   const router = useRouter();
@@ -123,6 +129,11 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
 
       {/* top-right: view controls */}
       <div className="absolute right-4 z-10 flex flex-col items-end gap-2 md:right-6" style={{ top: 80 + topOffset }}>
+        {car && (
+          <button onClick={() => setShowcase(true)} className="group flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-accent" data-cursor="hover">
+            <Sparkles size={13} /> Showcase this build
+          </button>
+        )}
         <div className="glass flex rounded-full p-1">
           {(["hero", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
             <button key={p} onClick={() => goto(p)} className="relative rounded-full px-2.5 py-1.5 text-[11px]" data-cursor="hover">
@@ -203,6 +214,13 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         )}
       </AnimatePresence>
 
+      {/* build carousel (GT7-style) */}
+      {car && (
+        <div className="absolute inset-x-0 bottom-[96px] z-20 flex justify-center px-3 md:bottom-[104px]">
+          <BuildSwitcher />
+        </div>
+      )}
+
       {/* bottom build bar */}
       <div className="absolute inset-x-3 bottom-3 z-30 md:inset-x-6 md:bottom-5">
         <div className="glass mx-auto flex max-w-5xl flex-wrap items-center gap-3 rounded-[28px] p-2 pl-5 md:flex-nowrap">
@@ -270,6 +288,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         )}
       </AnimatePresence>
       <AnimatePresence>{!coachDone && <Coach onDone={setCoachDone} />}</AnimatePresence>
+      <AnimatePresence>{showcase && car && <Showcase car={car} config={config} name={savedAll.find((b) => b.id === activeBuildId)?.name} onClose={() => setShowcase(false)} onStudio={() => setShowcase(false)} />}</AnimatePresence>
       <AnimatePresence>{saveOpen && <SaveDialog onClose={() => setSaveOpen(false)} onSave={(n) => { save(n); notify("Build saved to My builds"); setSaveOpen(false); }} />}</AnimatePresence>
       <AnimatePresence>{compare && <Compare current={config} onClose={() => setCompare(false)} onLoad={(c) => { load(c); setCompare(false); }} />}</AnimatePresence>
     </div>
@@ -675,7 +694,8 @@ function WheelsPanel({ config, set, canSwap }: { config: BuildConfig; set: (fn: 
   const [q, setQ] = useState("");
   const [fitOnly, setFitOnly] = useState(false);
   const sel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
-  const list = WHEELS.filter((w) => (brand === "All" || w.brand === brand) && `${w.brand} ${w.model}`.toLowerCase().includes(q.toLowerCase()));
+  const real = useWheelModels();
+  const list = WHEELS.filter((w) => (brand === "All" || w.brand === brand) && `${w.brand} ${w.model}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => Number(!!real[b.id]) - Number(!!real[a.id]));
   return (
     <div className="space-y-4">
       {!canSwap && <Note>This 3D model has its wheels merged into the body, so new wheels can&rsquo;t be swapped on it. Pick another model with &ldquo;Change model&rdquo; at the top left.</Note>}
@@ -716,6 +736,7 @@ function WheelsPanel({ config, set, canSwap }: { config: BuildConfig; set: (fn: 
               <div className="mt-0.5 text-[10px] text-dim">{w.construction} · {w.sizes[0]}–{w.sizes[w.sizes.length - 1]}&quot;</div>
               <div className="mt-1 text-[10px] tabular-nums text-accent2">from {usd(Math.min(...Object.values(w.priceByDia)) * 4)}/set</div>
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full" title={fit.reason} style={{ background: FIT_COLOR[fit.status] }} />
+              {real[w.id] && <span className="absolute left-2 top-2 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-semibold text-accent">REAL 3D</span>}
             </motion.button>
           );
         })}

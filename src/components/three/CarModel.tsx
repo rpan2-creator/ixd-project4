@@ -17,7 +17,11 @@ type WheelSlot = { key: string; pos: THREE.Vector3; side: 1 | -1; front: boolean
 
 export function CarModel({ config, factoryHex = "#1e2a44" }: { config: BuildConfig; factoryHex?: string }) {
   const { scene } = useGLTF(MODEL_URL, "/draco/");
-  const root = useMemo(() => scene.clone(true), [scene]);
+  const root = useMemo(() => {
+    const r = scene.clone(true);
+    r.userData.isCar = true;
+    return r;
+  }, [scene]);
   const wheelModels = useWheelModels();
 
   // ── one-time material setup
