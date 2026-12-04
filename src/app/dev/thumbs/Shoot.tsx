@@ -1,6 +1,7 @@
 "use client";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Environment } from "@react-three/drei";
+import { Environment, Lightformer } from "@react-three/drei";
+import { Suspense } from "react";
 import { useEffect, useRef, useState } from "react";
 import { WHEELS } from "@/lib/catalog";
 import { Wheel3D } from "@/components/three/Wheel3D";
@@ -22,7 +23,7 @@ export function Shoot() {
     if (i < 0 || !w) return;
     const m = models[w.id];
     const t = setTimeout(async () => {
-      const png = canvas.current?.toDataURL("image/png");
+      const png = (canvas.current ?? document.querySelector("canvas"))?.toDataURL("image/png");
       const r = png ? await fetch("/api/thumbs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: w.id, png }) }).then((x) => x.json()).catch((e) => ({ error: String(e) })) : { error: "no canvas" };
       setLog((l) => [...l, `${w.id}: ${r.ok ? "ok" : r.error}`]);
       (window as unknown as { __thumbs: string[] }).__thumbs = [...((window as unknown as { __thumbs?: string[] }).__thumbs ?? []), `${w.id}: ${r.ok ? "ok" : r.error}`];
@@ -39,8 +40,14 @@ export function Shoot() {
           <Snap onGl={(c) => (canvas.current = c)} />
           <ambientLight intensity={0.5} />
           <directionalLight position={[3, 3, 2]} intensity={1.6} />
-          <Environment preset="studio" />
-          {w && <Wheel3D key={w.id} dia={19} design={w.design} finish={w.finishes[0]} caliper="#55585e" bbk={false} rimModel={m ? { url: m.glb_url, flip: !!m.analysis?.flip } : undefined} />}
+          <Environment resolution={256} frames={1}>
+            <color attach="background" args={["#8f9097"]} />
+            <Lightformer form="rect" intensity={5} position={[4, 4, 2]} scale={[6, 6, 1]} target={[0, 0, 0]} />
+            <Lightformer form="rect" intensity={3} position={[4, -3, -3]} scale={[5, 2, 1]} target={[0, 0, 0]} />
+            <Lightformer form="ring" intensity={4} position={[5, 0, 0]} scale={3} target={[0, 0, 0]} />
+            <Lightformer form="rect" intensity={2} position={[2, 0, 5]} scale={[3, 6, 1]} target={[0, 0, 0]} />
+          </Environment>
+          <Suspense fallback={null}>{w && <Wheel3D key={w.id} dia={19} design={w.design} finish={w.finishes[0]} caliper="#55585e" bbk={false} rimModel={m ? { url: m.glb_url, flip: !!m.analysis?.flip } : undefined} />}</Suspense>
         </Canvas>
       </div>
       <div className="text-xs">
