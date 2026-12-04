@@ -130,7 +130,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#0b0b0d]">
       {/* 3D viewport — car sits right of the spec sheet, like a garage screen */}
-      <CarScene ref={scene} config={config} mode={mode} hotspots={!panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide ? 0 : panel ? 0.75 : -0.85} car={sceneCar} noDemo={noDemo} />
+      <CarScene ref={scene} config={config} mode={mode} hotspots={!panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide ? 0 : panel ? 0.3 : -0.85} car={sceneCar} noDemo={noDemo} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(0,0,0,.55)_100%)]" />
       <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
 
@@ -182,7 +182,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
           </div>
           <div className="text-[10px] text-muted">{lines.length ? `est. parts + install · ${lines.length} item${lines.length === 1 ? "" : "s"}` : "Factory spec — pick something in the dock"}</div>
         </div>
-        <div className="glass flex rounded-full p-1">
+        <div className="glass hidden rounded-full p-1 md:flex">
           {(["gt", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
             <button key={p} onClick={() => goto(p)} className="relative rounded-full px-2.5 py-1.5 text-[11px]" data-cursor="hover">
               {cam === p && <motion.span layoutId="cam" className="absolute inset-0 rounded-full bg-white" />}
@@ -190,7 +190,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
+        <div className="hidden gap-2 md:flex">
           <div className="glass flex rounded-full p-1">
             {([
               ["garage", Warehouse, "Garage"],
