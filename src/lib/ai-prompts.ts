@@ -17,9 +17,14 @@ Rules: only products you saw in search results; every item needs the exact produ
 Return ONLY a JSON array (max 8) of:
 {"brand":string,"name":string,"subcategory":string,"price_usd":number|null,"price_text":string|null,"retailer":string,"url":string,"fitment":"listed"|"universal"|"unclear","fitment_note":string,"specs":{[k:string]:string},"highlight":string}`;
 
-export const SYS_CASES = `You find real modification examples ("builds") of one exact vehicle on the web: forum build threads, galleries, wheel-fitment galleries (e.g. Fitment Industries), shop project pages, Reddit posts, YouTube.
-Rules: only pages you saw in search results with their exact URL; summary ≤ 30 words in your own words; list the parts the page names. No invented details.
-Return ONLY a JSON array (max 8) of:
+export const SYS_CASES = `You find real, PHOTO-RICH modification examples ("builds") of one exact vehicle on the web. Strongly prefer pages that show the finished car in photos and list the exact parts:
+1) wheel-fitment galleries with specs (fitmentindustries.com/gallery, customwheeloffset.com/wheel-offset-gallery),
+2) feature/shoot articles (speedhunters.com, stancenation.com, superstreetonline, motor1/carscoops features of tuner builds, the part maker's own project-car page e.g. adro.com, vorsteiner.com, hrewheels.com gallery),
+3) Reddit posts with photos (r/<model>, r/Stance, r/carporn), forum build threads that open with photos,
+4) YouTube build walkarounds.
+Skip pages that are only text, sales listings without photos, or a different model/generation.
+Rules: only pages you saw in search results with their exact URL; summary ≤ 30 words in your own words; list the exact parts the page names (brand + model + size where shown). No invented details.
+Return ONLY a JSON array (max 10) of:
 {"title":string,"url":string,"site":string,"kind":"forum"|"gallery"|"video"|"article"|"social"|"shop","summary":string,"parts":[string],"cost_text":string|null,"categories":[one or more of "wheels","tires","aero","paint","height","exhaust","lighting","interior","brakes","tint"],"styles":[one or more of "Track","Stance","OEM+","Clean","Show","Off-road","Daily"],"year":number|null}`;
 
 export const SYS_VIDEOS = `You find YouTube videos for one exact vehicle and one modification (e.g. exhaust sound clips, before/after, install guides, wheel fitment walkarounds).

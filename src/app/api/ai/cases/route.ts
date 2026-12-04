@@ -4,7 +4,7 @@ import { enrichImages, grounded, searchJSON, vehicleLabel, youtubeId } from "@/l
 import { CATEGORY_QUERY, SYS_CASES } from "@/lib/ai-prompts";
 
 export const maxDuration = 60;
-type Case = { title: string; url: string; site: string; kind: string; summary: string; parts: string[]; cost_text: string | null; image?: string | null; video_id?: string | null; categories?: string[]; styles?: string[]; year?: number | null };
+type Case = { images?: string[]; title: string; url: string; site: string; kind: string; summary: string; parts: string[]; cost_text: string | null; image?: string | null; video_id?: string | null; categories?: string[]; styles?: string[]; year?: number | null };
 
 export async function POST(req: Request) {
   const { car, category } = await req.json();
@@ -17,13 +17,13 @@ export async function POST(req: Request) {
       const r = await searchJSON<Case[]>({ system: SYS_CASES, prompt: `Vehicle: ${car.year} ${label} (similar model years are fine). Find real modified examples${cat ? ` focused on ${CATEGORY_QUERY[cat] ?? cat}` : " (wheels, aero, exhaust, wraps, stance)"}.`, maxUses: 5 });
       if (!r.ok) throw r;
       const items = grounded(Array.isArray(r.data) ? r.data : [], r.sources).map((c) => ({ ...c, video_id: youtubeId(c.url) }));
-      const payload = await enrichImages(items, 8);
+      const payload = (await enrichImages(items, 10, 6)).sort((a, b) => Number(!!b.image) - Number(!!a.image));
       // grow the case library
       const db = serverSupabase();
       if (db && payload.length) {
         const rows = payload.map((c) => ({
           url: c.url, title: c.title, site: c.site, kind: c.kind, summary: c.summary, parts: c.parts ?? [], cost_text: c.cost_text,
-          image: c.image ?? null, images: c.image ? [c.image] : [], video_id: c.video_id ?? null,
+          image: c.image ?? null, images: c.images ?? (c.image ? [c.image] : []), video_id: c.video_id ?? null,
           categories: (c.categories?.length ? c.categories : cat ? [cat] : []).slice(0, 6), styles: (c.styles ?? []).slice(0, 4),
           make: car.make, model: car.model, year: c.year ?? car.year ?? null, vehicle: vehicleLabel(car), source: "web",
         }));

@@ -1,11 +1,12 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Bookmark, BookmarkCheck, Box, Check, ExternalLink, Loader2, Search, Sparkles, X } from "lucide-react";
 import { applyMapping, type ApplyResult } from "@/lib/applyCase";
 import { CATEGORIES } from "@/lib/catalog";
 import { useStore } from "@/lib/store";
+import { proxied } from "@/lib/img";
 
 export type CaseItem = {
   id?: string;
@@ -17,6 +18,7 @@ export type CaseItem = {
   parts?: string[];
   cost_text?: string | null;
   image?: string | null;
+  images?: string[];
   video_id?: string | null;
   make?: string | null;
   model?: string | null;
@@ -47,7 +49,7 @@ export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen
     >
       <div className={`relative overflow-hidden bg-black ${c.image || c.video_id ? "aspect-[4/5]" : "aspect-[4/3]"}`}>
         {c.image || c.video_id ? (
-          <img src={c.image ?? `https://i.ytimg.com/vi/${c.video_id}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition duration-[1.2s] ease-out group-hover:scale-[1.06]" onError={(e) => ((e.target as HTMLImageElement).style.opacity = "0")} />
+          <img src={proxied(c.image ?? `https://i.ytimg.com/vi/${c.video_id}/hqdefault.jpg`)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-[1.2s] ease-out group-hover:scale-[1.06]" onError={(e) => ((e.target as HTMLImageElement).style.opacity = "0")} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_35%,rgba(255,90,31,0.14),transparent_65%)]">
             <img src={`https://www.google.com/s2/favicons?domain=${c.site}&sz=64`} alt="" className="h-8 w-8 rounded-md opacity-80" />
@@ -65,7 +67,7 @@ export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/60">{c.vehicle ?? [c.year, c.make, c.model].filter(Boolean).join(" ")}</div>
           <div className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug">{c.title}</div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-white/60">
-            <span>{c.parts?.length ? `${c.parts.length} parts` : c.kind}</span>
+            <span>{c.parts?.length ? `${c.parts.length} parts` : c.kind}{(c.images?.length ?? 0) > 1 ? ` · ${c.images!.length} photos` : ""}</span>
             {c.cost_text && <span className="tabular-nums text-accent2">{c.cost_text}</span>}
           </div>
         </div>
@@ -84,6 +86,9 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
   const addItem = useStore((s) => s.addItem);
   const saved = useStore((s) => (c ? s.cases.some((x) => x.url === c.url) : false));
   const [state, setState] = useState<{ busy: boolean; res?: ApplyResult; err?: string }>({ busy: false });
+  const [shot, setShot] = useState(0);
+  useEffect(() => setShot(0), [c?.url]);
+  const pics = c ? [...new Set([...(c.images ?? []), ...(c.image ? [c.image] : [])])] : [];
 
   const apply = async () => {
     if (!c) return;
@@ -132,13 +137,24 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
             <div className="relative aspect-[16/10] shrink-0 overflow-hidden bg-black">
               {c.video_id ? (
                 <iframe src={`https://www.youtube-nocookie.com/embed/${c.video_id}`} title={c.title} className="h-full w-full" allow="encrypted-media; picture-in-picture" allowFullScreen />
-              ) : c.image ? (
-                <img src={c.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+              ) : pics.length ? (
+                <AnimatePresence mode="wait">
+                  <motion.img key={pics[shot % pics.length]} initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }} src={proxied(pics[shot % pics.length])} alt="" className="h-full w-full object-cover" />
+                </AnimatePresence>
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-dim">No photo on the source page — open it to see the build</div>
               )}
-              {!c.video_id && <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0b0c0f] to-transparent" />}
+              {!c.video_id && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0b0c0f] to-transparent" />}
             </div>
+            {!c.video_id && pics.length > 1 && (
+              <div className="no-scrollbar -mt-10 relative z-10 flex gap-2 overflow-x-auto px-6 md:px-8">
+                {pics.map((p, i) => (
+                  <button key={p} onClick={() => setShot(i)} className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition ${shot % pics.length === i ? "border-accent" : "border-transparent opacity-60 hover:opacity-100"}`}>
+                    <img src={proxied(p)} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="space-y-6 p-6 md:p-8">
               <div>
                 <div className="hud-label">{c.vehicle ?? [c.year, c.make, c.model].filter(Boolean).join(" ")} · {c.site}</div>

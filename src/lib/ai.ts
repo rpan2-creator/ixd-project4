@@ -105,28 +105,55 @@ export function grounded<T extends { url?: string }>(items: T[], sources: Search
 }
 
 /** og:image / twitter:image of a page — used for case photos and product images. */
-export async function ogImage(url: string, ms = 4500): Promise<string | null> {
+const UA = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", accept: "text/html,application/xhtml+xml", "accept-language": "en-US,en;q=0.9" };
+const BAD_IMG = /avatar|logo|icon|emoji|smilie|sprite|badge|banner|\/ads?\/|placeholder|default|favicon|pixel|spacer|gravatar|\/flags?\/|rating|button|thumb_?\d{2}\b|\b1x1\b/i;
+
+/** Up to `max` photos from a page: og/twitter image, Reddit post media, then large content images. */
+export async function pageImages(url: string, max = 6, ms = 5000): Promise<string[]> {
   const yt = youtubeId(url);
-  if (yt) return `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`;
+  if (yt) return [`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`];
+  const out: string[] = [];
+  const push = (u?: string | null) => {
+    if (!u) return;
+    try {
+      const abs = new URL(u.replace(/&amp;/g, "&"), url).toString();
+      if (!BAD_IMG.test(abs) && !out.includes(abs)) out.push(abs);
+    } catch {}
+  };
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
   try {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), ms);
-    const r = await fetch(url, { signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", accept: "text/html,application/xhtml+xml", "accept-language": "en-US,en;q=0.9" }, redirect: "follow" });
-    clearTimeout(t);
-    if (!r.ok) return null;
-    const html = (await r.text()).slice(0, 200_000);
-    const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)(?::src)?["'][^>]*content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i);
-    if (m && !/logo|default|placeholder|favicon/i.test(m[1])) return new URL(m[1].replace(/&amp;/g, "&"), url).toString();
-    // Fall back to the first content photo (forum attachments, article images).
-    for (const im of html.matchAll(/<img[^>]+(?:data-src|data-url|src)=["']([^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/gi)) {
-      const src = im[1].replace(/&amp;/g, "&");
-      if (/avatar|logo|icon|emoji|smilie|sprite|badge|banner|\/ads?\//i.test(src)) continue;
-      return new URL(src, url).toString();
+    if (/reddit\.com\/r\//.test(url)) {
+      const j = await fetch(url.replace(/\/?(\?.*)?$/, ".json"), { signal: ctl.signal, headers: UA }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const post = j?.[0]?.data?.children?.[0]?.data;
+      if (post) {
+        if (/\.(jpe?g|png|webp)$/i.test(post.url ?? "")) push(post.url);
+        for (const it of Object.values(post.media_metadata ?? {}) as { s?: { u?: string } }[]) push(it.s?.u);
+        push(post.preview?.images?.[0]?.source?.url);
+      }
     }
-    return m ? new URL(m[1].replace(/&amp;/g, "&"), url).toString() : null;
-  } catch {
-    return null;
-  }
+    if (out.length < max) {
+      const r = await fetch(url, { signal: ctl.signal, headers: UA, redirect: "follow" });
+      if (r.ok) {
+        const html = (await r.text()).slice(0, 400_000);
+        const og = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)(?::src)?["'][^>]*content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i);
+        push(og?.[1]);
+        for (const im of html.matchAll(/<img[^>]+?(?:data-src|data-url|data-lazy-src|src)=["']([^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["'][^>]*>/gi)) {
+          const tag = im[0];
+          const w = Number(tag.match(/width=["']?(\d+)/i)?.[1] ?? 0);
+          if (w && w < 300) continue;
+          push(im[1]);
+          if (out.length >= max) break;
+        }
+      }
+    }
+  } catch {}
+  clearTimeout(t);
+  return out.slice(0, max);
+}
+
+export async function ogImage(url: string, ms = 4500): Promise<string | null> {
+  return (await pageImages(url, 1, ms))[0] ?? null;
 }
 
 export function youtubeId(url: string): string | null {
@@ -134,8 +161,16 @@ export function youtubeId(url: string): string | null {
   return m ? m[1] : null;
 }
 
-export async function enrichImages<T extends { url?: string; image?: string | null }>(items: T[], limit = 10): Promise<T[]> {
-  return Promise.all(items.map(async (it, i) => (i < limit && !it.image && it.url ? { ...it, image: await ogImage(it.url) } : it)));
+export async function enrichImages<T extends { url?: string; image?: string | null; images?: string[] }>(items: T[], limit = 10, perItem = 1): Promise<T[]> {
+  return Promise.all(
+    items.map(async (it, i) => {
+      if (i >= limit || !it.url) return it;
+      const imgs = await pageImages(it.url, perItem);
+      const all = [...(it.image ? [it.image] : []), ...imgs.filter((x) => x !== it.image)];
+      return { ...it, image: all[0] ?? null, images: all.slice(0, perItem) };
+    }),
+  );
 }
 
 export const vehicleLabel = (v: { year: number; make: string; model: string; trim?: string }) => `${v.year} ${v.make} ${v.model}${v.trim ? ` ${v.trim}` : ""}`;
+

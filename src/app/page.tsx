@@ -8,6 +8,7 @@ import { ArrowRight, ArrowUpRight, Box, Car, Compass, DollarSign, Layers, MapPin
 import { BuildConfig, STOCK, paintName } from "@/lib/build";
 import { CATEGORIES, WHEELS, AERO_PRODUCTS } from "@/lib/catalog";
 import { img } from "@/lib/inspiration";
+import { proxied } from "@/lib/img";
 import { useStore } from "@/lib/store";
 import type { CarModelRow } from "@/lib/models";
 import { VehiclePicker } from "@/components/VehiclePicker";
@@ -206,7 +207,7 @@ function ForYourCar({ onOpen }: { onOpen: (c: CaseItem) => void }) {
       <Head kicker="For your car" title={car ? `${car.make} ${car.model} builds` : "Builds for your car"} desc={car ? "Real builds of your model from forums, galleries and owners." : "Add your car and we'll pull builds of your exact model from around the web."} href={car ? "/inspiration" : "/garage"} cta={car ? "See all" : "Add my car"} />
       {car && (
         <div className="no-scrollbar -mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 md:-mx-10 md:px-10">
-          {items.map((c, i) => (
+          {items.filter((c) => c.image || c.video_id).map((c, i) => (
             <div key={c.url} className="w-[260px] shrink-0 snap-start md:w-[300px]"><CaseCard c={c} i={i} onOpen={onOpen} /></div>
           ))}
           {!items.length && (
@@ -297,7 +298,7 @@ function ByStyle() {
 function Trending({ onOpen }: { onOpen: (c: CaseItem) => void }) {
   const items = useCases({ limit: "16" });
   const withPics = items.filter((c) => c.image || c.video_id);
-  const list = withPics.length >= 6 ? withPics : items;
+  const list = withPics;
   if (!list.length) return null;
   return (
     <section className="mx-auto max-w-[1500px] px-5 pt-28 md:px-10">
@@ -347,7 +348,7 @@ function Continue() {
           <div className="flex items-center gap-2 text-xs text-muted"><Sparkles size={13} className="text-accent" /> Saved builds</div>
           <div className="mt-4 flex -space-x-3">
             {cases.slice(0, 5).map((c) => (
-              <span key={c.url} className="h-14 w-14 overflow-hidden rounded-full border-2 border-bg2 bg-black">{c.image && <img src={c.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />}</span>
+              <span key={c.url} className="h-14 w-14 overflow-hidden rounded-full border-2 border-bg2 bg-black">{c.image && <img src={proxied(c.image)} alt="" className="h-full w-full object-cover" />}</span>
             ))}
             {!cases.length && <span className="text-sm text-muted">Nothing saved yet</span>}
           </div>

@@ -37,6 +37,7 @@ function Inner() {
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [open, setOpen] = useState<CaseItem | null>(null);
   const [sf, setSf] = useState<SfModel | null>(null);
+  const [textOnly, setTextOnly] = useState(false);
   const mine = scope === "mine" && !!car;
 
   useEffect(() => {
@@ -78,6 +79,7 @@ function Inner() {
     const all = [...live.items.map((x) => ({ ...x, make: x.make ?? car?.make, model: x.model ?? car?.model, year: x.year ?? car?.year })), ...lib.items];
     return all
       .filter((x) => (seen.has(x.url) ? false : (seen.add(x.url), true)))
+      .filter((x) => textOnly || x.image || x.video_id)
       .filter((x) => style === "all" || !x.styles?.length || x.styles.includes(style))
       .filter((x) => {
         if (budget === "any") return true;
@@ -85,7 +87,7 @@ function Inner() {
         return v !== null && v <= b.max && v >= b.min;
       })
       .sort((p, r) => Number(!!(r.image || r.video_id)) - Number(!!(p.image || p.video_id)));
-  }, [live.items, lib.items, style, budget, b, car]);
+  }, [live.items, lib.items, style, budget, b, car, textOnly]);
 
   const curated = useMemo(() => BUILDS.filter((x) => (style === "all" || x.styles.includes(style as never)) && (budget === "any" || (x.reportedCost !== null && x.reportedCost <= b.max && x.reportedCost >= b.min))), [style, budget, b]);
 
@@ -159,6 +161,7 @@ function Inner() {
               No builds match these filters yet. {mine ? "Try “All parts” or a different style." : "Pick your car to search the web for builds of it."}
             </div>
           )}
+          <button onClick={() => setTextOnly((v) => !v)} className="mt-4 text-xs text-muted hover:text-ink">{textOnly ? "Hide builds without photos" : "Also show builds without photos (forum threads, articles)"}</button>
           {live.loading && feed.length > 0 && <div className="mt-4 flex items-center gap-2 text-xs text-muted"><Loader2 size={12} className="animate-spin" /> Searching the web for more {car?.model} builds…</div>}
         </section>
 
