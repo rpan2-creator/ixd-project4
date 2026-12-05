@@ -153,7 +153,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           {children}
           {hotspots && onHotspot && <Hotspots onHit={onHotspot} />}
         </Suspense>
-        <Environment resolution={512} frames={1} files={hdri} environmentIntensity={hdri ? 1 : undefined}>
+        <Environment resolution={512} frames={1} files={hdri} environmentIntensity={hdri ? 0.5 : undefined}>
           <color attach="background" args={[mode === "paper" ? "#34343c" : mode === "showroom" ? "#9a9b9f" : "#0a0a0d"]} />
           {mode === "paper" && <Lightformer form="rect" intensity={1.6} position={[0, -3, 0]} rotation-x={-Math.PI / 2} scale={[20, 20, 1]} color="#e4e3ec" />}
           {mode === "paper" && <Lightformer form="rect" intensity={5} position={[-7, 3, -4]} rotation-y={Math.PI / 3} scale={[6, 4, 1]} />}
@@ -180,12 +180,12 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           smoothTime={0.6}
           dollySpeed={0.5}
         />
-        <EnvK k={mode === "reveal" ? 0.3 : mode === "garage" ? 0.8 : 1} />
+        <EnvK k={mode === "reveal" ? 0.3 : mode === "garage" ? 0.55 : mode === "showroom" ? 0.75 : 0.9} />
         {fx && fxOk && (
           <EffectComposer multisampling={0} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.6} distanceFalloff={0.8} intensity={2.2} />
             <Bloom mipmapBlur luminanceThreshold={1} intensity={mode === "reveal" || mode === "night" ? 0.9 : 0.35} />
-            <ToneMapping mode={ToneMappingMode.AGX} />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
             <Vignette offset={0.25} darkness={mode === "showroom" || mode === "paper" ? 0.25 : 0.55} />
             <SMAA />
           </EffectComposer>
