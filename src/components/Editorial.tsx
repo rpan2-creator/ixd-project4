@@ -141,8 +141,8 @@ function Intro() {
 function Hero({ start }: { start: { href: string; label: string } }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const zoom = useTransform(p, [0, 0.85], [1, 2.3]);
-  const lift = useTransform(p, [0, 0.85], ["0%", "-6%"]);
+  const cam = useRef<import("@/components/three/CarScene").SceneHandle>(null);
+  useMotionValueEvent(p, "change", (v) => cam.current?.blend("heroLine", "heroIn", Math.min(1, v / 0.85) ** 1.4));
   const titleO = useTransform(p, [0, 0.3], [1, 0]);
   const titleBlur = useTransform(p, [0, 0.3], ["blur(0px)", "blur(14px)"]);
   const titleScale = useTransform(p, [0, 0.3], [1, 1.12]);
@@ -151,8 +151,8 @@ function Hero({ start }: { start: { href: string; label: string } }) {
   return (
     <section ref={ref} className="relative h-[230svh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <motion.div style={{ scale: zoom, y: lift }} className="absolute inset-0 origin-[50%_62%]">
-          <MyCarScene forCar={HERO} config={HERO_CFG} className="h-full w-full" mode="reveal" initial="heroLine" fov={30} scrollZoom={false} interactive={false}>
+        <motion.div className="absolute inset-0">
+          <MyCarScene sceneRef={cam} forCar={HERO} config={HERO_CFG} className="h-full w-full" mode="reveal" initial="heroLine" fov={30} scrollZoom={false} interactive={false}>
             <NeonTubes />
             <HeadlightsOn />
             <SideCar url={SIDE.left} x={-3.05} z={1.1} ry={0.18} hex="#141518" />

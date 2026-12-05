@@ -34,7 +34,7 @@ const SCENES: Record<SceneMode, { bg: string; floor: string; mix: number; strips
   reveal: { bg: "#050506", floor: "#0a0a0b", mix: 9, strips: "#ffffff", ambient: 0.04 },
 };
 
-export type SceneHandle = { goto: (p: CamPreset) => void; rotate: (deg: number) => void; cine: (p: CamPreset, seconds: number, rotateDeg?: number) => void; jump: (p: CamPreset) => void };
+export type SceneHandle = { goto: (p: CamPreset) => void; rotate: (deg: number) => void; cine: (p: CamPreset, seconds: number, rotateDeg?: number) => void; jump: (p: CamPreset) => void; blend: (a: CamPreset, b: CamPreset, t: number) => void };
 
 type Props = {
   config: BuildConfig;
@@ -108,6 +108,12 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
       setTimeout(() => { if (cc.current) cc.current.smoothTime = 0.25; }, seconds * 1000 + 200);
     },
     jump: (p) => { const k = CAMS[p]; cc.current?.setLookAt(...k.pos, ...k.target, false); },
+    // scroll-driven camera: place the camera part-way between two presets
+    blend: (a, b, t) => {
+      const A = CAMS[a], B = CAMS[b];
+      const l = (x: number[], y: number[]) => x.map((v, i) => v + (y[i] - v) * t) as [number, number, number];
+      cc.current?.setLookAt(...l(A.pos, B.pos), ...l(A.target, B.target), false);
+    },
   }));
   return (
     <div className={className} ref={wrap}>
