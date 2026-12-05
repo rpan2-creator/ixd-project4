@@ -22,6 +22,11 @@ import { useHydrated } from "@/components/ui";
 
 const DEMO_CAR: MyCar = { year: 2024, make: "BMW", model: "M4", trim: "Competition", specSource: "curated", location: "", mods: [], modelId: "39b31fc5-ce17-427f-94cf-d6a2e3474f63", color: { name: "São Paulo Yellow", hex: "#d9d21c", finish: "gloss" } };
 const DEMO_CFG: BuildConfig = { ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, tire: "michelin-ps4s", height: "springs" };
+const CREDITS = [
+  { by: "Res1n", url: "https://creativecommons.org/licenses/by/4.0/" },
+  { by: "Ddiaz Design", url: "https://creativecommons.org/licenses/by/4.0/" },
+  { by: "Mona x Supercars", url: "https://creativecommons.org/licenses/by/4.0/" },
+];
 // the showcase fleet — the home page always demonstrates the product on these, never on the visitor's own car
 const FLEET: { car: MyCar; cfg: BuildConfig }[] = [
   { car: DEMO_CAR, cfg: { ...DEMO_CFG, paint: { color: "hex:#0f5e48|Isle of Man Green", finish: "metallic", method: "paint" }, aero: { ...STOCK.aero, lip: true, wing: "ducktail", trim: "carbon", picks: { lip: "adro-lip", wing: "adro-ducktail" } } } },
@@ -215,6 +220,9 @@ export function HomeStage() {
           <button onClick={() => switchTo(1)} aria-label="Next car" className="flex h-7 w-7 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronRight size={14} /></button>
         </div>
       </motion.div>
+      <p className="absolute bottom-[132px] left-0 right-0 z-10 hidden text-center text-[9.5px] text-black/35 md:bottom-[158px] md:block">
+        3D model by {CREDITS[fi].by} · <a href={CREDITS[fi].url} target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a> · Sketchfab
+      </p>
 
       {/* four option cards (reference: Colors / Wheels / Lights) */}
       <div className="no-scrollbar absolute inset-x-0 bottom-4 z-20 mx-auto flex max-w-[1240px] snap-x gap-2.5 overflow-x-auto px-3 md:bottom-7 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-10">

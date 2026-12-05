@@ -278,6 +278,13 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
       {/* GT7 carousel: every car in the garage and every build of it */}
       {car && <GarageCarousel onSwitch={slide} />}
 
+      {/* CC-BY credit for the 3D model on screen */}
+      {ms.status === "ready" && ms.model?.author && (
+        <div className="pointer-events-auto absolute bottom-[118px] left-4 z-20 hidden max-w-[320px] truncate text-[10px] text-white/35 md:block md:bottom-[112px]">
+          3D model: “{ms.model.title}” by {ms.model.author_url ? <a href={ms.model.author_url} target="_blank" rel="noreferrer" className="underline hover:text-white/70">{ms.model.author}</a> : ms.model.author}
+          {ms.model.license ? <> · {ms.model.license_url ? <a href={ms.model.license_url} target="_blank" rel="noreferrer" className="underline hover:text-white/70">{ms.model.license}</a> : ms.model.license}</> : null}
+        </div>
+      )}
       {/* bottom dock — six entries */}
       <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent pb-2 pt-8 md:pb-3">
         <div className="no-scrollbar mx-auto flex max-w-[860px] items-end justify-between gap-1 overflow-x-auto px-3">
