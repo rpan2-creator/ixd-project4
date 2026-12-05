@@ -38,9 +38,12 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
   const mats = useMemo(() => {
     const carbon = carbonMaterial(14);
     // carbon reads dark with a sharp clear-coat highlight; without this, upward faces mirror the softbox and look grey
-    carbon.color.set("#6f7076");
-    carbon.envMapIntensity = 0.55;
-    carbon.roughness = 0.38;
+    carbon.color.set("#585960");
+    carbon.metalness = 0.08;
+    carbon.envMapIntensity = 0.32;
+    carbon.roughness = 0.42;
+    carbon.clearcoat = 0.75;
+    carbon.clearcoatRoughness = 0.1;
     const matte = carbonMaterial(14);
     matte.map = null;
     matte.color.set("#0d0d0f");
@@ -50,6 +53,7 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
     const lamp = new THREE.MeshStandardMaterial({ color: "#ff1a1a", emissive: "#ff1a1a", emissiveIntensity: 2.2, toneMapped: false });
     const metal = new THREE.MeshStandardMaterial({ color: "#9a9ca3", metalness: 0.9, roughness: 0.3 });
     const gl = gloss("#070709");
+    gl.envMapIntensity = 0.5;
     for (const m of [carbon, matte, gl]) m.side = THREE.DoubleSide;
     return { carbon, matte, gloss: gl, lamp, metal };
   }, []);
