@@ -197,7 +197,12 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       else t.mat.color.set(tail.hex);
       t.mat.emissiveIntensity = config.lighting.tails === "stock" ? t.emissive : 0.15;
     }
-    for (const h of mats.heads) h.mat.color.copy(config.lighting.heads === "tinted" ? new THREE.Color("#2a2c30") : h.color);
+    for (const h of mats.heads) {
+      h.mat.color.copy(config.lighting.heads === "tinted" ? new THREE.Color("#2a2c30") : config.lighting.heads === "yellow" ? new THREE.Color("#e8c21a") : h.color);
+      h.mat.emissive = new THREE.Color(config.lighting.on ? (config.lighting.heads === "yellow" ? "#ffd84a" : "#eaf2ff") : "#000000");
+      h.mat.emissiveIntensity = config.lighting.on ? 2.4 : 0;
+    }
+    if (config.lighting.on) for (const t of mats.tails) t.mat.emissiveIntensity = Math.max(t.mat.emissiveIntensity, 1.6);
     const lh = LEATHERS.find((x) => x.id === config.interior.leather)?.hex;
     for (const i of mats.interior) {
       i.mat.color.set(lh ?? i.color);
@@ -235,6 +240,19 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
 
   return (
     <group>
+      {config.lighting.glow && (
+        <group>
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, 0.15]} scale={[2.6, 5.6, 1]}>
+            <circleGeometry args={[1, 48]} />
+            <meshBasicMaterial color={config.lighting.glow} transparent opacity={0.34} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          </mesh>
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.014, 0.15]} scale={[1.7, 4.6, 1]}>
+            <circleGeometry args={[1, 48]} />
+            <meshBasicMaterial color={config.lighting.glow} transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          </mesh>
+          <pointLight position={[0, 0.12, 0.15]} color={config.lighting.glow} intensity={3} distance={4.5} />
+        </group>
+      )}
       <group ref={bodyRef}>
         <group rotation={a.rotation} scale={a.scale} position={a.offset}>
           <primitive object={root} />

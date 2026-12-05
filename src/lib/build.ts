@@ -12,7 +12,7 @@ export type BuildConfig = {
   brakes: { caliper: string; bbk: boolean };
   tint: string;
   exhaust: { system: "stock" | "axleback" | "catback" | "titanium"; tips: string };
-  lighting: { tails: string; heads: "stock" | "tinted" };
+  lighting: { tails: string; heads: "stock" | "tinted" | "yellow"; on?: boolean; glow?: string | null };
   interior: { leather: string };
   power?: string[]; // engine / performance parts (POWER_MODS ids)
   carbon?: string[]; // carbon body panels (CARBON_PARTS ids)
@@ -182,6 +182,7 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     const e = EXHAUSTS.find((x) => x.id === c.exhaust.system)!;
     L.push({ cat: "exhaust", name: e.name, detail: `${EXHAUST_TIPS.find((x) => x.id === c.exhaust.tips)?.name ?? "Factory tips"} · ${e.note}`, qty: 1, low: e.price[0], high: e.price[1], install: e.install, fit: genericConfirm, reason: v ? `Needs a ${v.make} ${v.model}-specific system` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${e.name}` });
   }
+  if (c.lighting.glow) L.push({ cat: "lighting", name: "LED underglow kit", detail: "App-controlled RGB, 4 strips", qty: 1, low: 120, high: 450, install: [150, 400], fit: "confirm", reason: "Legal colours and use while driving vary by state", source: "Est. range", buy: "underglow LED kit" });
   for (const id of c.power ?? []) {
     const m = POWER_MODS.find((x) => x.id === id);
     if (m) L.push({ cat: "engine", name: m.name, detail: `${m.what} · install ${m.hours}`, qty: 1, low: m.price[0], high: m.price[1], install: m.install, fit: genericConfirm, reason: m.needs === "tune" && !(c.power ?? []).includes("tune") ? "Needs an ECU tune to run properly — add one" : m.note, source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${m.name}` });
@@ -196,7 +197,7 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
   }
   if (c.lighting.heads !== "stock") {
     const o = LIGHTING.find((x) => x.id === "heads")!;
-    L.push({ cat: "lighting", name: o.name, detail: "Light smoke", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: "confirm", reason: "Reduces light output; check state rules", source: "Shop average" });
+    L.push({ cat: "lighting", name: o.name, detail: c.lighting.heads === "yellow" ? "Yellow lamp film" : "Light smoke", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: "confirm", reason: "Reduces light output; check state rules", source: "Shop average" });
   }
   if (c.interior.leather !== "stock") {
     const o = INTERIOR[0];

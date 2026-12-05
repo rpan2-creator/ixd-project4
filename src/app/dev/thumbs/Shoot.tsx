@@ -33,7 +33,7 @@ export function Shoot() {
       setLog((l) => [...l, `${w.id}: ${r.ok ? "ok" : r.error}`]);
       (window as unknown as { __thumbs: string[] }).__thumbs = [...((window as unknown as { __thumbs?: string[] }).__thumbs ?? []), `${w.id}: ${r.ok ? "ok" : r.error}`];
       setI(i + 1);
-    }, m ? 9000 : 2500);
+    }, m ? 14000 : 2500);
     return () => clearTimeout(t);
   }, [i, w, models]);
   useEffect(() => { if (i >= WHEELS.length) (window as unknown as { __thumbsDone: boolean }).__thumbsDone = true; }, [i]);

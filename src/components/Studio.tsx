@@ -473,7 +473,16 @@ function Panel({ cat, config, set, canSwap = true }: { cat: Category; config: Bu
         </div>
         <div>
           <div className="hud-label mb-2">Headlights</div>
-          <Seg value={config.lighting.heads} options={[{ v: "stock", l: "Clear" }, { v: "tinted", l: "Light smoke" }]} onChange={(v) => set((c) => ({ ...c, lighting: { ...c.lighting, heads: v as "stock" | "tinted" } }))} />
+          <Seg value={config.lighting.heads} options={[{ v: "stock", l: "Clear" }, { v: "tinted", l: "Light smoke" }, { v: "yellow", l: "Yellow" }]} onChange={(v) => set((c) => ({ ...c, lighting: { ...c.lighting, heads: v as "stock" | "tinted" | "yellow" } }))} />
+        </div>
+        <Toggle on={!!config.lighting.on} title="Lights on" sub="Switch the lamps on to judge tint and colour — best in the night scene" onClick={() => set((c) => ({ ...c, lighting: { ...c.lighting, on: !c.lighting.on } }))} />
+        <div>
+          <div className="hud-label mb-2">Underglow</div>
+          <div className="flex flex-wrap gap-2">
+            {[[null, "Off"], ["#ff5a1f", "Orange"], ["#2a7bff", "Blue"], ["#a04bff", "Purple"], ["#19e68c", "Green"], ["#ffffff", "White"], ["#ff2a4a", "Red"]].map(([hex, l]) => (
+              <button key={l} onClick={() => set((c) => ({ ...c, lighting: { ...c.lighting, glow: hex } }))} aria-pressed={(config.lighting.glow ?? null) === hex} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] ${(config.lighting.glow ?? null) === hex ? "bg-white text-black" : "bg-white/5 text-muted hover:text-ink"}`}>{hex && <span className="h-2.5 w-2.5 rounded-full" style={{ background: hex }} />}{l}</button>
+            ))}
+          </div>
         </div>
         <Note>{LIGHTING.map((l) => `${l.name}: ${usd(l.price[0])}–${usd(l.price[1])}. ${l.note}.`).join(" ")}</Note>
       </div>
