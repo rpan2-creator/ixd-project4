@@ -317,6 +317,50 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       }
       }
     }
+    // calipers merged into a bigger mesh (e.g. one red material shared with lamps): split the
+    // triangles that sit inside a wheel into their own mesh so only they take the new colour
+    root.updateWorldMatrix(true, true);
+    const wheelMeshes = new Set(a.wheels.flatMap((w) => w.meshes));
+    const wheelBoxes = a.wheels.map((w) => { const b = new THREE.Box3(); w.meshes.forEach((m) => b.expandByObject(m)); return b; });
+    const paintMats = new Set(a.mats.paint as THREE.Material[]);
+    const v = new THREE.Vector3();
+    const cands: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      const me = o as THREE.Mesh;
+      if (!me.isMesh || wheelMeshes.has(me) || Array.isArray(me.material)) return;
+      if (me.userData.calSplit) { const m0 = me.material as THREE.MeshStandardMaterial; if (!seen.has(m0)) { seen.add(m0); out.push({ m: m0, c: (me.userData.calColor as THREE.Color | undefined)?.clone() ?? m0.color.clone() }); } return; }
+      cands.push(me);
+    });
+    for (const me of cands) {
+      const mt = me.material as THREE.MeshStandardMaterial;
+      if (!mt?.color || seen.has(mt) || paintMats.has(mt)) continue;
+      mt.color.getHSL(hsl);
+      if (!(hsl.s > 0.45 && hsl.l > 0.12 && hsl.l < 0.75)) continue;
+      const bb = new THREE.Box3().setFromObject(me);
+      if (!wheelBoxes.some((wb) => wb.intersectsBox(bb))) continue;
+      const g = me.geometry, pos = g.attributes.position, idx = g.index;
+      const nTri = (idx ? idx.count : pos.count) / 3;
+      const vi = (t: number, k: number) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+      const ins: number[] = [], outs: number[] = [];
+      for (let t = 0; t < nTri; t++) {
+        let cx = 0, cy = 0, cz = 0;
+        for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pos, vi(t, k)).applyMatrix4(me.matrixWorld); cx += v.x / 3; cy += v.y / 3; cz += v.z / 3; }
+        v.set(cx, cy, cz);
+        (wheelBoxes.some((wb) => wb.containsPoint(v)) ? ins : outs).push(vi(t, 0), vi(t, 1), vi(t, 2));
+      }
+      if (!ins.length) continue;
+      if (!outs.length) { seen.add(mt); out.push({ m: mt, c: mt.color.clone() }); continue; }
+      const gIn = g.clone(); gIn.setIndex(ins);
+      const gOut = g.clone(); gOut.setIndex(outs);
+      me.geometry = gOut;
+      const m2 = mt.clone();
+      const sub = new THREE.Mesh(gIn, m2);
+      sub.userData.calSplit = true;
+      sub.userData.calColor = m2.color.clone();
+      sub.castShadow = me.castShadow;
+      me.add(sub);
+      out.push({ m: m2 as THREE.MeshStandardMaterial, c: m2.color.clone() });
+    }
     return out;
   }, [root, a]);
   useEffect(() => {
