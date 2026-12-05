@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { AeroFit } from "./analyze";
 import { carbonMaterial, gloss } from "./materials";
@@ -40,10 +40,9 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
     // carbon reads dark with a sharp clear-coat highlight; without this, upward faces mirror the softbox and look grey
     carbon.color.set("#585960");
     carbon.metalness = 0.08;
-    carbon.envMapIntensity = 0.32;
-    carbon.roughness = 0.42;
-    carbon.clearcoat = 0.75;
-    carbon.clearcoatRoughness = 0.1;
+    carbon.roughness = 0.45;
+    carbon.clearcoat = 0.5;
+    carbon.clearcoatRoughness = 0.15;
     const matte = carbonMaterial(14);
     matte.map = null;
     matte.color.set("#0d0d0f");
@@ -53,10 +52,18 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
     const lamp = new THREE.MeshStandardMaterial({ color: "#ff1a1a", emissive: "#ff1a1a", emissiveIntensity: 2.2, toneMapped: false });
     const metal = new THREE.MeshStandardMaterial({ color: "#9a9ca3", metalness: 0.9, roughness: 0.3 });
     const gl = gloss("#070709");
-    gl.envMapIntensity = 0.5;
     for (const m of [carbon, matte, gl]) m.side = THREE.DoubleSide;
     return { carbon, matte, gloss: gl, lamp, metal };
   }, []);
+  // The studio HDRI has very bright softboxes; flat bolt-on faces mirror them and read white.
+  // Give aero its own (dimmer) copy of the environment so envMapIntensity actually applies.
+  const scene = useThree((st) => st.scene);
+  useFrame(() => {
+    const env = scene.environment;
+    if (!env || mats.carbon.envMap === env) return;
+    const set: [THREE.MeshStandardMaterial, number][] = [[mats.carbon, 0.08], [mats.matte, 0.05], [mats.gloss as THREE.MeshStandardMaterial, 0.14], [mats.metal, 0.5]];
+    for (const [m, k] of set) { m.envMap = env; m.envMapIntensity = k; m.needsUpdate = true; }
+  });
   const paintDS = useMemo(() => { if (!paint) return undefined; const c = paint.clone(); c.side = THREE.DoubleSide; return c; }, [paint]);
   const pick = (fk: AeroFinish): THREE.Material => (fk === "paint" && paintDS ? paintDS : fk === "gloss" ? mats.gloss : fk === "matte" ? mats.matte : mats.carbon);
   const mat = pick(finish);
