@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   if (db) {
     const { data } = await db.from("car_models").select("*").ilike("make", make).eq("status", "ready").eq("is_modded", modded);
     const cm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
-    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => Number(trimHit(b)) - Number(trimHit(a)) || yearDist(a, year) - yearDist(b, year));
+    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => Number(trimHit(b)) - Number(trimHit(a)) || yearDist(a, year) - yearDist(b, year) || Number(!!a.license_risk) - Number(!!b.license_risk));
   }
   const gen = year ? matchSpec(make, model, year)?.gen : undefined;
   const hits = await searchSketchfabModels(`${make} ${model}${distinct ? ` ${trim}` : ""}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);

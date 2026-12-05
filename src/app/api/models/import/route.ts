@@ -1,3 +1,4 @@
+import { gameMarker } from "@/lib/license";
 import { adminOnly, guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
   const raw = await fetch(dj.glb.url).then((r) => r.arrayBuffer());
   // web-optimise (textures → 1024 WebP, meshopt geometry); fall back to the original on any error
   let bin: ArrayBuffer | Uint8Array = raw;
+  const marker = gameMarker(new Uint8Array(raw));
   try {
     const o = await optimizeGlb(new Uint8Array(raw));
     if (o.byteLength < raw.byteLength) bin = o;
@@ -59,6 +61,7 @@ export async function POST(req: Request) {
     model,
     gen: gen ?? null,
     trim: trim ?? null,
+    license_risk: marker ? `game-extracted (${marker})` : null,
     year_from: y ? +y[1] : year ?? null,
     year_to: y ? +y[1] : year ?? null,
     title: meta.name,
