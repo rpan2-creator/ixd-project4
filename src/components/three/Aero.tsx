@@ -37,6 +37,10 @@ const along = (s: THREE.Shape, depth: number, center = true) => {
 export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint, keys = {}, specs = {}, finishes = {} }: { finishes?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", AeroFinish>>; lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material; keys?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", string>>; specs?: AeroSpecs }) {
   const mats = useMemo(() => {
     const carbon = carbonMaterial(14);
+    // carbon reads dark with a sharp clear-coat highlight; without this, upward faces mirror the softbox and look grey
+    carbon.color.set("#6f7076");
+    carbon.envMapIntensity = 0.55;
+    carbon.roughness = 0.38;
     const matte = carbonMaterial(14);
     matte.map = null;
     matte.color.set("#0d0d0f");
