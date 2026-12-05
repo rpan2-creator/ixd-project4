@@ -12,6 +12,12 @@ export type AeroFit = {
   sillY: number; sillX: number; sillZ0: number; sillZ1: number;
   diffY: number; diffHalf: number;
   deckY: number; deckZ: number; deckHalf: number;
+  /** measured body contours ([x, z, y] in metres) so bolt-on parts follow this exact car's surfaces */
+  lipProfile?: [number, number, number][];
+  sillProfile?: [number, number, number][];
+  rearProfile?: [number, number, number][];
+  deckProfile?: [number, number, number][];
+  canard?: [number, number, number][];
 };
 export type CarAnalysis = {
   rotation: THREE.Euler; // applied to the raw scene
@@ -23,6 +29,8 @@ export type CarAnalysis = {
   mats: { paint: THREE.Material[]; glass: THREE.Material[]; tails: THREE.Material[]; heads: THREE.Material[]; interior: THREE.Material[]; exhaust: THREE.Material[]; trim: THREE.Material[] };
   factoryHex: string;
   fit: AeroFit;
+  /** factory rear spoiler meshes: hidden when an aftermarket wing replaces them */
+  spoiler: THREE.Mesh[];
   size: { length: number; width: number; height: number; wheelbase: number };
 };
 
@@ -454,8 +462,18 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   const p0 = mats.paint[0] as THREE.MeshStandardMaterial | undefined;
   const factoryHex = p0?.color ? `#${p0.color.getHexString()}` : "#1e2a44";
 
-  // ── 6. anchors for bolt-on aero (raycast the body)
-  const body = meshes.filter((m) => m.visible && !wheelSet.has(m) && !matsOf(m).some((x) => mats.glass.includes(x)));
+  // ── 5b. factory rear spoiler: a small, wide, flat piece sitting on top of the rear deck
+  const glassSet = new Set(mats.glass);
+  const spoiler = meshes.filter((m) => {
+    if (!m.visible || wheelSet.has(m) || matsOf(m).some((x) => glassSet.has(x) || mats.tails.includes(x))) return false;
+    const b = meshBox(m);
+    const sz = b.getSize(new THREE.Vector3());
+    return b.min.z > box.max.z - S.z * 0.17 && b.max.y > box.min.y + S.y * 0.68 && sz.x > S.x * 0.5 && sz.y < S.y * 0.16 && sz.z < S.z * 0.12 && triCount(m) < 4000;
+  });
+  const spoilerSet = new Set(spoiler);
+
+  // ── 6. anchors for bolt-on aero (raycast the body, without the factory spoiler)
+  const body = meshes.filter((m) => m.visible && !wheelSet.has(m) && !spoilerSet.has(m) && !matsOf(m).some((x) => mats.glass.includes(x)));
   const ray = new THREE.Raycaster();
   const hit = (o: THREE.Vector3, d: THREE.Vector3) => {
     ray.set(o, d);
@@ -493,6 +511,54 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   const frontFace = hit(new THREE.Vector3(0, lipY + 0.05, front - 1), new THREE.Vector3(0, 0, 1))?.z ?? front;
   const rearFace = hit(new THREE.Vector3(0, diffY + 0.05, rear + 1), new THREE.Vector3(0, 0, -1))?.z ?? rear;
 
+  // ── 7. body contours, so parts hug this car instead of a generic curve
+  const lipProfile: [number, number, number][] = [];
+  const NL = 28;
+  for (let i = 0; i <= NL; i++) {
+    const x = -halfW * 0.97 + (halfW * 1.94 * i) / NL;
+    const fzHit = hit(new THREE.Vector3(x, lipY + 0.035, front - 1), new THREE.Vector3(0, 0, 1))?.z;
+    if (fzHit === undefined || fzHit > front + S.z * 0.13) continue;
+    const by = hit(new THREE.Vector3(x, -1, fzHit + 0.05), up)?.y;
+    if (by === undefined || by > lipY + 0.12) continue;
+    lipProfile.push([x, fzHit, by]);
+  }
+  const sillProfile: [number, number, number][] = [];
+  const NS = 16;
+  for (let i = 0; i <= NS; i++) {
+    const z = fz + R * 1.1 + ((rz - R * 1.1 - (fz + R * 1.1)) * i) / NS;
+    const x = hit(new THREE.Vector3(halfW + 1, sillY + 0.06, z), new THREE.Vector3(-1, 0, 0))?.x;
+    if (x === undefined) continue;
+    const y = hit(new THREE.Vector3(x - 0.04, -1, z), up)?.y ?? sillY;
+    sillProfile.push([x, z, Math.min(y, sillY + 0.08)]);
+  }
+  const rearProfile: [number, number, number][] = [];
+  for (let i = 0; i <= 20; i++) {
+    const x = -halfW * 0.8 + (halfW * 1.6 * i) / 20;
+    const z = hit(new THREE.Vector3(x, diffY + 0.04, rear + 1), new THREE.Vector3(0, 0, -1))?.z;
+    if (z === undefined || z < rear - S.z * 0.12) continue;
+    const y = hit(new THREE.Vector3(x, -1, z - 0.05), up)?.y ?? diffY;
+    rearProfile.push([x, z, Math.min(y, diffY + 0.1)]);
+  }
+  const deckProfile: [number, number, number][] = [];
+  for (let i = 0; i <= 20; i++) {
+    const x = -deckHalf + (deckHalf * 2 * i) / 20;
+    const y = hit(new THREE.Vector3(x, H + 2, deckZ), down)?.y;
+    if (y === undefined || y < H * 0.45) continue;
+    // trailing edge of the deck at this x: last surface point before the tail drops away
+    const ze = hit(new THREE.Vector3(x, y - 0.03, rear + 1), new THREE.Vector3(0, 0, -1))?.z ?? rear;
+    deckProfile.push([x, Math.min(ze, rear), y]);
+  }
+  // canards sit on the bumper's outer corner, a little above the lip
+  const canard: [number, number, number][] = [];
+  if (lipProfile.length) {
+    const edge = lipProfile[lipProfile.length - 1];
+    for (const dy of [0.1, 0.17]) {
+      const zc = edge[1] + 0.1;
+      const xc = hit(new THREE.Vector3(halfW + 1, edge[2] + dy, zc), new THREE.Vector3(-1, 0, 0))?.x;
+      if (xc !== undefined) canard.push([xc, zc, edge[2] + dy]);
+    }
+  }
+
   // detach from the temporary wrapper
   wrap.remove(raw);
   holder?.add(raw);
@@ -512,7 +578,9 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       sillY, sillX, sillZ0: fz + R * 1.08, sillZ1: rz - R * 1.08,
       diffY, diffHalf: Math.min(halfW * 0.7, 0.72),
       deckY, deckZ, deckHalf: deckHalf * 0.96,
+      lipProfile, sillProfile, rearProfile, deckProfile, canard,
     },
+    spoiler,
     size: { length: S.z, width: S.x, height: S.y, wheelbase: Math.abs(rz - fz) },
   };
 }

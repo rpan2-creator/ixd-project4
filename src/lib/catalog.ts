@@ -198,6 +198,9 @@ export const CALIPERS = [
   { id: "black", name: "Black", hex: "#111" },
   { id: "blue", name: "Blue", hex: "#2f6fdc" },
   { id: "green", name: "Green", hex: "#2e8b57" },
+  { id: "silver", name: "Silver", hex: "#c9ccd2" },
+  { id: "gold", name: "Gold", hex: "#c9a23a" },
+  { id: "orange", name: "Orange", hex: "#e8661c" },
 ];
 export const BRAKES: (Option & { minDia?: number })[] = [
   { id: "paint", name: "Caliper paint / covers", price: [250, 600], install: [0, 0], note: "Price includes labour" },

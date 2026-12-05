@@ -126,8 +126,12 @@ const meta = (p: Part, mod?: string | null) => ({ brand: p.brand, name: p.name, 
 export function effectOf(cat: Category, name: string): ((c: BuildConfig) => BuildConfig) | null {
   const n = name.toLowerCase();
   if (cat === "height") return /sway|end link|bar kit/.test(n) ? null : (c) => ({ ...c, height: /air|bag/.test(n) ? "slammed" : /coilover|damper|ddc|v3|v5|clubsport/.test(n) ? "coilovers" : "springs" });
-  if (cat === "exhaust") return (c) => ({ ...c, exhaust: { ...c.exhaust, system: /titan/.test(n) ? "titanium" : /axle|slip-on|slip on|muffler/.test(n) ? "axleback" : "catback" } });
-  if (cat === "brakes") return /big brake|caliper|piston|bbk/.test(n) ? (c) => ({ ...c, brakes: { ...c.brakes, bbk: true, caliper: (n.match(/\b(red|yellow|black|blue|green)\b/)?.[1] ?? (/silver/.test(n) ? "stock" : c.brakes.caliper)) as BuildConfig["brakes"]["caliper"] } }) : null;
+  if (cat === "exhaust") {
+    // tip finish from the product name, so two systems never look identical on the car
+    const tips = /black|diamond|ceramic/.test(n) ? "black" : /titan|burnt|blue/.test(n) ? "titanium" : /carbon/.test(n) ? "carbon" : /polish|chrome|silver|stainless|npp|s-type/.test(n) ? "polished" : "polished";
+    return (c) => ({ ...c, exhaust: { ...c.exhaust, system: /titan/.test(n) ? "titanium" : /axle|slip-on|slip on|muffler/.test(n) ? "axleback" : "catback", tips } });
+  }
+  if (cat === "brakes") return /big brake|caliper|piston|bbk/.test(n) ? (c) => ({ ...c, brakes: { ...c.brakes, bbk: true, caliper: (n.match(/\b(red|yellow|black|blue|green|silver|gold|orange)\b/)?.[1] ?? (/brembo/.test(n) ? "red" : c.brakes.caliper)) as BuildConfig["brakes"]["caliper"] } }) : null;
   if (cat === "lighting") {
     if (/blackout|dark/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: "dark" } });
     if (/tail/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: /clear/.test(n) ? "stock" : "smoked" } });
@@ -139,7 +143,7 @@ export function effectOf(cat: Category, name: string): ((c: BuildConfig) => Buil
   return null;
 }
 const STOCK_FOR = (cat: Category, c: BuildConfig): BuildConfig =>
-  cat === "height" ? { ...c, height: "stock" } : cat === "exhaust" ? { ...c, exhaust: { ...c.exhaust, system: "stock" } } : cat === "brakes" ? { ...c, brakes: { ...c.brakes, bbk: false } } : cat === "lighting" ? { ...c, lighting: { tails: "stock", heads: "stock" } } : cat === "tint" ? { ...c, tint: "none" } : c;
+  cat === "height" ? { ...c, height: "stock" } : cat === "exhaust" ? { ...c, exhaust: { ...c.exhaust, system: "stock", tips: "stock" } } : cat === "brakes" ? { ...c, brakes: { ...c.brakes, bbk: false } } : cat === "lighting" ? { ...c, lighting: { tails: "stock", heads: "stock" } } : cat === "tint" ? { ...c, tint: "none" } : c;
 
 export function effectLine(tab: Tab, name: string, wing?: string): string | null {
   const n = name.toLowerCase();

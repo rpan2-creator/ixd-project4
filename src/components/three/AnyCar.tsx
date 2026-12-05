@@ -284,6 +284,10 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   const finish = wheel?.finishes.find((f) => f.id === config.wheel?.finish) ?? wheel?.finishes[0];
   const cal = caliperHex(config);
   const ae = config.aero;
+  // an aftermarket wing replaces the factory spoiler — never show both
+  useEffect(() => {
+    for (const m of a.spoiler ?? []) m.visible = ae.wing === "none";
+  }, [a, ae.wing]);
   const aeroSpecs = useMemo(() => specsFromConfig(ae, config.partMeta as never, AERO_PRODUCTS), [ae, config.partMeta]);
   const aeroFinish = aeroSpecs.finish ?? (ae.trim === "black" ? "gloss" : "carbon");
 
