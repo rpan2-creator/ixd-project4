@@ -284,6 +284,27 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   const finish = wheel?.finishes.find((f) => f.id === config.wheel?.finish) ?? wheel?.finishes[0];
   const cal = caliperHex(config);
   const ae = config.aero;
+  // factory calipers (when the factory wheels stay on) take the chosen caliper colour too
+  const factoryCal = useMemo(() => {
+    const out: { m: THREE.MeshStandardMaterial; c: THREE.Color }[] = [];
+    const seen = new Set<THREE.Material>();
+    root.traverse((o) => {
+      const me = o as THREE.Mesh;
+      if (!me.isMesh) return;
+      for (const mt of (Array.isArray(me.material) ? me.material : [me.material]) as THREE.MeshStandardMaterial[]) {
+        if (!mt?.color || seen.has(mt) || !/calip|brembo/i.test(`${mt.name} ${me.name}`)) continue;
+        seen.add(mt);
+        out.push({ m: mt, c: mt.color.clone() });
+      }
+    });
+    return out;
+  }, [root]);
+  useEffect(() => {
+    for (const { m, c } of factoryCal) {
+      if (config.brakes.caliper === "stock") m.color.copy(c);
+      else m.color.set(cal);
+    }
+  }, [factoryCal, config.brakes.caliper, cal]);
   // an aftermarket wing replaces the factory spoiler — never show both
   useEffect(() => {
     for (const m of a.spoiler ?? []) m.visible = ae.wing === "none";

@@ -174,7 +174,7 @@ function Hero({ start }: { start: { href: string; label: string } }) {
           <h1 className="font-editorial text-[clamp(44px,6.6vw,116px)] leading-[0.95]">
             <Words now delay={0.3} text="For those who" /><br /><Words now text="refuse ordinary" delay={0.55} className="italic" />
           </h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mx-auto mt-5 max-w-md px-6 text-[11px] uppercase tracking-[0.18em] text-white/55 md:text-[12px] md:tracking-[0.3em]">Your exact car · real parts in 3D · real prices</motion.p>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mx-auto mt-5 max-w-3xl px-6 text-[11px] uppercase tracking-[0.18em] text-white/55 md:text-[12px] md:tracking-[0.3em]">Your exact car · real parts in 3D · real prices</motion.p>
         </motion.div>
         <motion.div style={{ opacity: titleO }} className="absolute inset-x-0 bottom-[8vh] flex flex-col items-center gap-6 px-4">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5 }} className="flex flex-wrap justify-center gap-3">
