@@ -174,7 +174,7 @@ export function HomeStage() {
           transition={{ x: { duration: 1.6, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.5 } }}
           className="absolute inset-x-0 bottom-[150px] top-[84px] md:bottom-[178px]"
         >
-          <MyCarScene key={`${fov}-${fi}`} sceneRef={scene} forCar={car} config={cfg} className="h-full w-full" mode="paper" initial="config" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader />
+          <MyCarScene key={`${fov}-${fi}`} sceneRef={scene} forCar={car} config={cfg} className="h-full w-full" mode="paper" initial="config" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader smallLoader />
         </motion.div>
       </AnimatePresence>
 

@@ -14,6 +14,7 @@ import { BuildSwitcher } from "@/components/BuildSwitcher";
 import { useWheelModels } from "@/components/three/WheelRim";
 import { Showcase } from "@/components/Showcase";
 import { useSceneFor } from "@/lib/useMyScene";
+import { useTrimSpec } from "@/lib/useTrimSpec";
 import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
 import { CARBON_PARTS, EXHAUST_GAIN, POWER_MODS, engineFor, estimate, playExhaust, stopExhaust } from "@/lib/power";
 import { GarageCarousel } from "@/components/BuildSwitcher";
@@ -114,13 +115,13 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
     return () => window.removeEventListener("keydown", k);
   }, [undo, redo]);
 
+  const ts = useTrimSpec(car);
   if (!h) return <div className="h-[100svh] bg-[#060608]" />;
 
   const wheelM = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : null;
   const drop = HEIGHTS.find((x) => x.id === config.height)?.inches ?? 0;
   const aeroN = (["lip", "skirts", "diffuser"] as const).filter((k) => config.aero[k]).length + (config.aero.wing !== "none" && config.aero.wing ? 1 : 0) + (config.carbon?.length ?? 0);
   const eng = engineFor(car?.make, car?.model);
-  const ts = car?.trimSpec;
   const baseHp = ts?.hp ?? eng?.hp;
   const pw = estimate(baseHp ? { ...(eng ?? { cyl: ts?.cyl ?? 6, turbo: /turbo/i.test(ts?.aspiration ?? "") }), hp: baseHp, tq: ts?.tq_lbft ?? eng?.tq ?? 0, cyl: ts?.cyl ?? eng?.cyl ?? 6, turbo: ts?.aspiration ? /turbo|super/i.test(ts.aspiration) : eng?.turbo ?? true } : eng, config.power ?? [], config.exhaust.system);
   // GT7 sheet: factory performance first, then what has been changed

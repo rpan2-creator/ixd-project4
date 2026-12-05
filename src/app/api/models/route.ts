@@ -31,7 +31,10 @@ export async function GET(req: Request) {
   if (db) {
     const { data } = await db.from("car_models").select("*").ilike("make", make).eq("status", "ready").eq("is_modded", modded);
     const cm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
-    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => Number(trimHit(b)) - Number(trimHit(a)) || yearDist(a, year) - yearDist(b, year) || Number(!!a.license_risk) - Number(!!b.license_risk));
+    // Same generation = same body, so within the generation prefer: right trim → clean licence → a file light enough to open fast → closest year.
+    const heavy = (r: { size_mb?: number | string | null }) => Number(Number(r.size_mb ?? 0) > 18);
+    const sameGen = (r: { year_from: number | null; year_to: number | null }) => Number(yearDist(r, year) <= 3);
+    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => Number(trimHit(b)) - Number(trimHit(a)) || sameGen(b) - sameGen(a) || Number(!!a.license_risk) - Number(!!b.license_risk) || heavy(a) - heavy(b) || yearDist(a, year) - yearDist(b, year));
   }
   const gen = year ? matchSpec(make, model, year)?.gen : undefined;
   const hits = await searchSketchfabModels(`${make} ${model}${distinct ? ` ${trim}` : ""}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
