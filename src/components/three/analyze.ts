@@ -618,6 +618,34 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     const ze = hit(new THREE.Vector3(x, y - 0.03, rear + 1), new THREE.Vector3(0, 0, -1))?.z ?? rear;
     deckProfile.push([x, Math.min(ze, rear), y]);
   }
+  // Roofline bodies (SUV, hatch, wagon): the "deck" is the roof's trailing edge, so a spoiler is a roof spoiler.
+  {
+    const yC = hit(new THREE.Vector3(0, H + 2, deckZ), down)?.y;
+    if (yC !== undefined && yC > box.min.y + H * 0.84) {
+      let zEnd: number | undefined;
+      let yEnd = 0;
+      for (let z = rear - 0.02; z > rear - S.z * 0.35; z -= 0.025) {
+        const y = hit(new THREE.Vector3(0, H + 2, z), down)?.y;
+        if (y !== undefined && y > box.min.y + H * 0.84) { zEnd = z; yEnd = y; break; }
+      }
+      if (zEnd !== undefined) {
+        const rh = hit(new THREE.Vector3(halfW + 1, yEnd - 0.05, zEnd - 0.1), new THREE.Vector3(-1, 0, 0))?.x ?? halfW * 0.75;
+        const roof: [number, number, number][] = [];
+        for (let i = 0; i <= 16; i++) {
+          const x = -rh * 0.92 + (rh * 1.84 * i) / 16;
+          const y = hit(new THREE.Vector3(x, H + 2, zEnd - 0.03), down)?.y;
+          if (y === undefined || y < yEnd - 0.12) continue;
+          roof.push([x, zEnd + 0.015, y]);
+        }
+        if (roof.length >= 6) {
+          deckProfile.length = 0;
+          deckProfile.push(...roof);
+          deckY = yEnd;
+          deckZ = zEnd;
+        }
+      }
+    }
+  }
   // remove single-sample spikes (a ray that found a grille opening or tow hook instead of the bumper face)
   const despike = (pr: [number, number, number][], k: 1 | 2, tol: number) => {
     for (let i = pr.length - 2; i >= 1; i--) {
