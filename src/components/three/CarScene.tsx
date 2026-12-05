@@ -10,6 +10,20 @@ import { AnyCar } from "./AnyCar";
 import type { CarAnalysis } from "./analyze";
 import type { ModelAnalysis } from "@/lib/models";
 import { Component, type ReactNode } from "react";
+import { Bloom, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
+
+/** Studio HDRI (Poly Haven, CC0, via @pmndrs/assets) — loaded once, only when a scene needs it. */
+let hdriP: Promise<string> | null = null;
+function useStudioHdri(on: boolean) {
+  const [u, setU] = useState<string | undefined>();
+  useEffect(() => {
+    if (!on) return;
+    hdriP ??= import("@pmndrs/assets/hdri/studio.exr").then((m) => m.default as string);
+    hdriP.then(setU).catch(() => {});
+  }, [on]);
+  return on ? u : undefined;
+}
 
 export type SceneCar = { url: string; hints?: ModelAnalysis; tire?: string; baseColor?: string; baseFinish?: "gloss" | "metallic" | "matte"; onReady?: (a: CarAnalysis) => void; onError?: (e: Error) => void };
 
@@ -51,16 +65,18 @@ type Props = {
   noDemo?: boolean; // never show the reference body (e.g. while the user's own model loads)
   children?: React.ReactNode; // extra 3D content (e.g. the reveal cloth)
   fov?: number;
+  fx?: boolean; // post-processing (ambient occlusion, bloom, AA, filmic tone)
   bare?: boolean; // hide strips/backdrop (showcase stage brings its own lights)
 };
 
-export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true, noDemo = false, children, bare = false, fov = 30 }, ref) {
+export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ config, mode = "studio", autoRotate = false, hotspots = false, onHotspot, interactive = true, className = "", initial = "hero", focalX = 0, car = null, scrollZoom = true, noDemo = false, children, bare = false, fov = 30, fx = true }, ref) {
   const s = SCENES[mode];
   const light = mode === "showroom" || mode === "paper";
   const cc = useRef<CameraControls>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
   const [dpr, setDpr] = useState(1.5);
+  const [fxOk, setFxOk] = useState(true);
   // stop rendering when the canvas is off-screen or the tab is hidden — the biggest win for pages with several scenes
   useEffect(() => {
     const el = wrap.current;
@@ -72,6 +88,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     document.addEventListener("visibilitychange", upd);
     return () => { io.disconnect(); document.removeEventListener("visibilitychange", upd); };
   }, []);
+  const hdri = useStudioHdri(mode === "garage" || mode === "showroom" || mode === "studio" || mode === "paper");
   const shadowKey = useMemo(() => JSON.stringify([config?.height, config?.wheel, config?.aero, car?.url]) + (autoRotate ? "|spin" : ""), [config?.height, config?.wheel, config?.aero, car?.url, autoRotate]);
   // close-ups aimed from the measured car (wheel position differs per model), the rest from the presets
   const sceneObj = useRef<THREE.Scene | null>(null);
@@ -118,14 +135,14 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
   return (
     <div className={className} ref={wrap}>
       <div className="relative h-full w-full">
-      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
+      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.AgXToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
         <AspectFov base={fov} />
         <GrabScene into={sceneObj} />
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
         <fog attach="fog" args={[s.bg, mode === "paper" ? 18 : 12, mode === "paper" ? 40 : 26]} />
         <ambientLight intensity={s.ambient} />
         <directionalLight position={[4, 8, 3]} intensity={light ? 1.2 : mode === "reveal" ? 0.25 : 0.6} />
-        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.5)} />
+        <PerformanceMonitor onDecline={() => { setDpr(1); setFxOk(false); }} onIncline={() => setDpr(1.5)} />
         <Suspense fallback={null}>
           <Suspense fallback={null}>
             <Car config={config} autoRotate={autoRotate} car={car} noDemo={noDemo} />
@@ -136,7 +153,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           {children}
           {hotspots && onHotspot && <Hotspots onHit={onHotspot} />}
         </Suspense>
-        <Environment resolution={512} frames={1}>
+        <Environment resolution={512} frames={1} files={hdri} environmentIntensity={hdri ? 1 : undefined}>
           <color attach="background" args={[mode === "paper" ? "#34343c" : mode === "showroom" ? "#9a9b9f" : "#0a0a0d"]} />
           {mode === "paper" && <Lightformer form="rect" intensity={1.6} position={[0, -3, 0]} rotation-x={-Math.PI / 2} scale={[20, 20, 1]} color="#e4e3ec" />}
           {mode === "paper" && <Lightformer form="rect" intensity={5} position={[-7, 3, -4]} rotation-y={Math.PI / 3} scale={[6, 4, 1]} />}
@@ -164,6 +181,15 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           dollySpeed={0.5}
         />
         <EnvK k={mode === "reveal" ? 0.3 : mode === "garage" ? 0.8 : 1} />
+        {fx && fxOk && (
+          <EffectComposer multisampling={0} enableNormalPass={false}>
+            <N8AO halfRes aoRadius={0.6} distanceFalloff={0.8} intensity={2.2} />
+            <Bloom mipmapBlur luminanceThreshold={1} intensity={mode === "reveal" || mode === "night" ? 0.9 : 0.35} />
+            <ToneMapping mode={ToneMappingMode.AGX} />
+            <Vignette offset={0.25} darkness={mode === "showroom" || mode === "paper" ? 0.25 : 0.55} />
+            <SMAA />
+          </EffectComposer>
+        )}
         <Target cc={cc} initial={initial} />
         <Focal cc={cc} x={focalX} />
       </Canvas>
