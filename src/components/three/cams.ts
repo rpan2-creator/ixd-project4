@@ -10,7 +10,7 @@ export const CAMS: Record<CamPreset, { pos: [number, number, number]; target: [n
   top: { pos: [0.01, 8.2, 0.2], target: [0, 0, 0.1], label: "Top" },
   profile: { pos: [-11.5, 1.5, 0.15], target: [0, 0.05, 0.15], label: "Profile" },
   profileLow: { pos: [-11, 2.3, 0.6], target: [0, 1.25, 0.6], label: "Profile" },
-  config: { pos: [-10.9, 1.0, 0.15], target: [0, 0.78, 0.15], label: "Profile" },
+  config: { pos: [-9.3, 0.95, 0.15], target: [0, 0.72, 0.15], label: "Profile" },
   exhaust: { pos: [1.5, 0.42, 4.9], target: [0.25, 0.38, 2.0], label: "Exhaust close-up" },
   engine: { pos: [-1.5, 1.75, -4.4], target: [0, 0.8, -1.5], label: "Engine close-up" },
   gt: { pos: [-6.6, 1.25, -5.2], target: [0, 0.5, 0.1], label: "3/4 front" },
