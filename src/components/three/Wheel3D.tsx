@@ -202,8 +202,9 @@ export function Wheel3D({
       groove: new THREE.MeshStandardMaterial({ color: "#050506", roughness: 1 }),
       machined: new THREE.MeshPhysicalMaterial({ color: finish.lip ?? "#cfd3d8", metalness: 1, roughness: finish.lip ? 0.12 : 0.28, clearcoat: 0.5 }),
       dark: new THREE.MeshStandardMaterial({ color: "#0a0a0b", roughness: 0.7 }),
-      disc: new THREE.MeshStandardMaterial({ color: "#7c7f86", metalness: 0.9, roughness: 0.38 }),
-      cal: new THREE.MeshPhysicalMaterial({ color: caliper, metalness: 0.2, roughness: 0.3, clearcoat: 1 }),
+      disc: new THREE.MeshStandardMaterial({ color: "#8a8d94", metalness: 0.85, roughness: 0.36, emissive: "#3a3c40", emissiveIntensity: 0.5 }),
+      // the wheel well is in deep shadow: a little self-light keeps painted calipers readable, like a studio fill light
+      cal: new THREE.MeshPhysicalMaterial({ color: caliper, metalness: 0.15, roughness: 0.32, clearcoat: 1, emissive: caliper, emissiveIntensity: 0.38 }),
       nut: new THREE.MeshStandardMaterial({ color: "#c9ccd1", metalness: 1, roughness: 0.2 }),
       cap: new THREE.MeshStandardMaterial({ color: "#111", metalness: 0.5, roughness: 0.3 }),
     };
