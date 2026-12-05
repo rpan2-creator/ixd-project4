@@ -86,7 +86,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     const len = box.max.z - box.min.z, wid = box.max.x - box.min.x, hgt = box.max.y - box.min.y;
     if (p === "wheel") {
       const wx = box.min.x + wid * 0.06, wz = box.min.z + len * 0.19, wy = Math.max(0.3, hgt * 0.27);
-      return { pos: [wx - 1.75, wy + 0.25, wz - 1.15], target: [wx + 0.05, wy, wz] };
+      return { pos: [wx - 2.7, wy + 0.4, wz - 1.6], target: [wx + 0.1, wy, wz + 0.15] };
     }
     const ez = box.max.z, ey = Math.max(0.25, hgt * 0.22);
     return { pos: [box.min.x + wid * 0.2 - 0.6, ey + 0.12, ez + 2.6], target: [box.min.x + wid * 0.32, ey, ez - 0.2] };

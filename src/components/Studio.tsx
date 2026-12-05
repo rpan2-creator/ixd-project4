@@ -178,8 +178,8 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#0b0b0d]">
       {/* 3D viewport — slides out / in when switching car or build (GT7 carousel) */}
-      <div ref={stageRef} className="absolute inset-0">
-        <CarScene ref={scene} config={peek ? { ...STOCK } : config} mode={mode} hotspots={hot && !panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide ? 0 : panel ? 0.55 : -0.7} car={sceneCar} noDemo={noDemo} />
+      <div ref={stageRef} className="absolute inset-y-0 left-0 right-0" style={wide && panel ? { right: 440 } : undefined}>
+        <CarScene ref={scene} config={peek ? { ...STOCK } : config} mode={mode} hotspots={hot && !panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide || panel ? 0 : -0.7} car={sceneCar} noDemo={noDemo} />
       </div>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(0,0,0,.6)_100%)]" />
       <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
