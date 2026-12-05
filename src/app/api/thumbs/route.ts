@@ -9,6 +9,6 @@ export async function POST(req: Request) {
   if (!db || !WHEELS.some((w) => w.id === id) || typeof png !== "string" || !png.startsWith("data:image/png;base64,")) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const bin = Buffer.from(png.slice(22), "base64");
   if (bin.byteLength > 600_000) return NextResponse.json({ error: "too large" }, { status: 413 });
-  const up = await db.storage.from("car-models").upload(`thumbs/wheel-v2-${id}.png`, bin, { contentType: "image/png", upsert: false, cacheControl: "31536000" });
+  const up = await db.storage.from("car-models").upload(`thumbs/wheel-v3-${id}.png`, bin, { contentType: "image/png", upsert: false, cacheControl: "31536000" });
   return NextResponse.json(up.error ? { error: up.error.message } : { ok: true });
 }

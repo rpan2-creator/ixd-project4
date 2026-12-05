@@ -42,7 +42,7 @@ export function RimIcon({ design, color = "#c9ccd1", size = 72, lip }: { design:
   );
 }
 
-const THUMB_BASE = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/car-models/thumbs/wheel-v2-`;
+const THUMB_BASE = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/car-models/thumbs/wheel-v3-`;
 /** Rendered picture of the real wheel (falls back to the line icon until a thumbnail exists). */
 export function WheelThumb({ id, design, color = "#9a9da3", size = 56, className = "" }: { id: string; design: RimDesign; color?: string; size?: number; className?: string }) {
   const [bad, setBad] = useState(false);

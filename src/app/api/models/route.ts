@@ -70,7 +70,7 @@ export async function GET(req: Request) {
   ranked = ranked.slice(0, 8);
   // only reuse a library model if it's the same generation (±4 model years); otherwise import the right one
   const best = (library[0] as { year_from: number | null; year_to: number | null } | undefined) ?? null;
-  const close = best && (!year || yearDist(best, year) <= 3);
+  const close = best && (!year || yearDist(best, year) <= 6);
   return NextResponse.json({
     model: close ? best : null,
     nearest: best,
