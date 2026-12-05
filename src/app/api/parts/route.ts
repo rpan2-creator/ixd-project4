@@ -56,7 +56,7 @@ export async function GET(req: Request) {
     if (!car.length) return { fit: "no", gen: rows[0].gen };
     const t = car.find((r) => !r.trims?.length || !cTrim || r.trims.some((x) => cTrim.includes(x.toLowerCase()) || x.toLowerCase().includes(cTrim)));
     if (!t) return { fit: "no", note: `For ${car[0].trims!.join(", ")} only`, gen: car[0].gen };
-    return { fit: t.note ? "check" : "fits", note: t.note, gen: t.gen };
+    return { fit: "fits", note: t.note, gen: t.gen }; // notes are conditions shown with the part (e.g. coupe only), not doubts
   };
   const showAll = u.searchParams.get("all") === "1";
   const data = (raw ?? []).map((r) => { const e = exact(r.id); return e ? { ...r, fit: e.fit, fit_note: e.note ?? null, fit_gen: e.gen ?? null, universal: false } : { ...r, fit: fit(r as Row), universal: !r.vehicle }; }).filter((r) => showAll || !vk || r.fit !== "no").sort((a, b) => (a.fit === "fits" ? 0 : 1) - (b.fit === "fits" ? 0 : 1)).slice(0, lim);

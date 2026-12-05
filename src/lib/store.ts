@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { BuildConfig, STOCK } from "./build";
 import { WHEELS, type Category } from "./catalog";
-import { VehicleSpec, vehicleSpec } from "./vehicles";
+import { VehicleSpec, matchSpec, vehicleSpec } from "./vehicles";
 
 export type CarColor = { name: string; hex: string; finish?: "gloss" | "metallic" | "matte" };
 export type MyCar = {
@@ -194,7 +194,7 @@ export const useStore = create<State>()(
 
 export function specOf(car?: MyCar): VehicleSpec | undefined {
   if (!car) return undefined;
-  return car.apiSpec ?? vehicleSpec(car.specId);
+  return car.apiSpec ?? vehicleSpec(car.specId) ?? matchSpec(car.make, car.model, car.year);
 }
 export function useSpec() {
   const car = useStore((s) => s.car);
