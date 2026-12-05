@@ -196,7 +196,9 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
       L.push({ cat: "aero", name: `${pick.brand} ${pick.name}`, detail: pick.note ?? `${pick.finish} finish`, qty: 1, low: pick.price[0], high: pick.price[1], install: pick.install, fit: genericConfirm, reason: v ? `Ordered as the ${carName} version` : "Add your car", source: "Est. range", buy: `${pick.brand} ${v ? `${v.make} ${v.model} ` : ""}${pick.name}` });
       continue;
     }
-    const o = AERO.find((x) => x.id === id)!;
+    const o0 = AERO.find((x) => x.id === id)!;
+    // a "ducktail" on an SUV / hatch / wagon is a roof spoiler
+    const o = id === "ducktail" && v && ["suv", "hatch", "wagon", "truck"].includes(v.body) ? { ...o0, name: "Carbon roof spoiler", note: "Bonds to the tailgate's top edge" } : o0;
     L.push({ cat: "aero", name: o.name, detail: o.note ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: genericConfirm, reason: v ? `Priced as the ${carName}-specific part` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ${v.gen} ` : ""}${o.name}` });
   }
   if (c.paint.color !== "stock") {
