@@ -469,15 +469,17 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   // Whole meshes are hidden; wings merged into bigger meshes get those triangles cut (toggleable).
   const glassSet = new Set(mats.glass);
   const paintSet0 = new Set(mats.paint);
-  const reddish = (m: THREE.Mesh) => matsOf(m).some((x) => { const c = (x as THREE.MeshStandardMaterial).color; return !!c && c.r > 0.45 && c.g < 0.3 && c.b < 0.3 && !paintSet0.has(x); });
+  const hsl = { h: 0, s: 0, l: 0 };
+  const reddish = (m: THREE.Mesh) => matsOf(m).some((x) => { const c = (x as THREE.MeshStandardMaterial).color; if (!c || paintSet0.has(x)) return false; c.getHSL(hsl); return hsl.s > 0.55 && hsl.l > 0.08 && (hsl.h < 0.04 || hsl.h > 0.94); });
   // a small, wide, flat separate piece on top of the rear deck (painted lip spoilers included)
-  const spoiler: THREE.Mesh[] = meshes.filter((m) => {
+  const spoilerCand: THREE.Mesh[] = meshes.filter((m) => {
     if (!m.visible || wheelSet.has(m) || reddish(m) || matsOf(m).some((x) => glassSet.has(x) || mats.tails.includes(x))) return false;
     const b = meshBox(m);
     const sz = b.getSize(new THREE.Vector3());
     return b.min.z > box.max.z - S.z * 0.17 && b.max.y > box.min.y + S.y * 0.68 && sz.x > S.x * 0.5 && sz.y < S.y * 0.16 && sz.z < S.z * 0.12 && triCount(m) < 4000;
   });
-  const paintMeshes = meshes.filter((m) => m.visible && !wheelSet.has(m) && !spoiler.includes(m) && matsOf(m).some((x) => paintSet0.has(x)));
+  const paintMeshes = meshes.filter((m) => m.visible && !wheelSet.has(m) && !spoilerCand.includes(m) && matsOf(m).some((x) => paintSet0.has(x)));
+  const spoiler: THREE.Mesh[] = [];
   const wingCut: { m: THREE.Mesh; full: THREE.BufferAttribute | null; cut: THREE.BufferAttribute }[] = [];
   {
     const r0 = new THREE.Raycaster();
@@ -490,6 +492,11 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
         const y = r0.intersectObjects(paintMeshes, false)[0]?.point.y;
         if (y !== undefined) deckTop = Math.max(deckTop, y);
       }
+    // a factory spoiler sits on the deck; tail-lamp strips and badges below it are not spoilers
+    for (const m of spoilerCand) {
+      const b = meshBox(m);
+      if (!Number.isFinite(deckTop) || (b.max.y > deckTop + 0.01 && b.min.y > deckTop - 0.09)) spoiler.push(m);
+    }
     if (paintMeshes.length && deckTop > box.min.y + S.y * 0.45) {
       const yCut = deckTop + 0.035;
       const v = new THREE.Vector3();
