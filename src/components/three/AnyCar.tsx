@@ -313,6 +313,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
           const s = w.radius / WHEEL3D_R;
           return (
             <group key={i} position={w.center} rotation={[0, w.side === 1 ? 0 : Math.PI, 0]} scale={s}>
+              <SpinIn key={`${wheel!.id}|${finish.id}|${config.wheel!.dia}`} delay={i * 0.06}>
               <Wheel3D
                 dia={Math.min(config.wheel!.dia / s, 24)}
                 width={Math.min(0.36, Math.max(0.2, w.width / s))}
@@ -322,11 +323,27 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
                 bbk={config.brakes.bbk}
                 rimModel={rimModel ? { url: rimModel.glb_url, flip: !!rimModel.analysis?.flip } : undefined}
               />
+              </SpinIn>
             </group>
           );
         })}
     </group>
   );
+}
+
+/** New wheels arrive spinning about the axle and grow into place. */
+function SpinIn({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
+  const g = useRef<THREE.Group>(null);
+  const t = useRef(-delay);
+  useFrame((_, dt) => {
+    if (!g.current || t.current >= 1) return;
+    t.current = Math.min(1, t.current + Math.min(dt, 1 / 30) / 0.7);
+    const k = Math.max(0, t.current);
+    const e = 1 - Math.pow(1 - k, 3);
+    g.current.rotation.x = -(1 - e) * Math.PI * 3;
+    g.current.scale.setScalar(0.55 + 0.45 * e);
+  });
+  return <group ref={g} scale={0.55}>{children}</group>;
 }
 
 // Debug/QA helper: window.__offsetAnalyze(url) → summary of what the analyzer finds in any GLB.

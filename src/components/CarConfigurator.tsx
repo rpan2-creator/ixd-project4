@@ -41,6 +41,11 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
   const [trim, setTrim] = useState(active?.trim ?? "");
   const [color, setColor] = useState<CarColor | undefined>(active?.color);
   const [step, setStep] = useState<Step>(active ? null : "make");
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setStep(null); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
   const [models, setModels] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [spec, setSpec] = useState<{ spec?: VehicleSpec; source: MyCar["specSource"] } | null>(null);

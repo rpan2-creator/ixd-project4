@@ -53,6 +53,11 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const spec = useSpec();
   const [cat, setCat] = useState<Category>((sp.get("cat") as Category) ?? "wheels");
   const [panel, setPanel] = useState(!!sp.get("cat"));
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
   const [mode, setMode] = useState<SceneMode>("garage");
   const [cam, setCam] = useState<CamPreset>("gt");
   const [compare, setCompare] = useState(false);
@@ -189,11 +194,11 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         )}
         <div className="mt-5 hidden space-y-[6px] md:block">
           {perf.map(([k, v]) => (
-            <div key={k} className="grid grid-cols-[96px_1fr] items-baseline gap-3 text-[11.5px]"><span className="text-right text-white/45">{k}</span><span className="truncate font-semibold text-white/90">{v}</span></div>
+            <div key={k} className="grid grid-cols-[96px_1fr] items-baseline gap-3 text-[11.5px]"><span className="text-right text-white/45">{k}</span><motion.span key={v} initial={{ opacity: 0, y: 8, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45 }} className="truncate font-semibold text-white/90">{v}</motion.span></div>
           ))}
           <div className="!my-3 ml-[108px] h-px bg-white/10" />
           {sheet.map(([k, v, on]) => (
-            <div key={k} className="grid grid-cols-[96px_1fr] items-baseline gap-3 text-[11.5px]"><span className="text-right text-white/45">{k}</span><span className={`truncate font-semibold ${on ? "text-accent" : "text-white/70"}`}>{v}</span></div>
+            <div key={k} className="grid grid-cols-[96px_1fr] items-baseline gap-3 text-[11.5px]"><span className="text-right text-white/45">{k}</span><motion.span key={v} initial={{ opacity: 0, y: 8, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.45 }} className={`truncate font-semibold ${on ? "text-accent" : "text-white/70"}`}>{v}</motion.span></div>
           ))}
         </div>
         <div className="mt-5 hidden gap-5 md:flex">
