@@ -112,7 +112,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {!immersive && <ScrollBar />}
       <Nav onAdvisor={() => setAdvisor(true)} immersive={immersive} />
       <main id="main" className={immersive ? "" : "pb-24"}>{children}</main>
-      {!immersive && <BuildBar />}
+      {!immersive && !path.startsWith("/garage") && path !== "/" && <BuildBar />}
       {!immersive && <Footer />}
       <Cursor />
       <Toast />
