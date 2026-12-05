@@ -24,9 +24,12 @@ export async function GET(req: Request) {
   type Row = { vehicle?: string | null; category: string; specs?: { sheet?: { specs?: { k: string; v: string }[]; fitment?: { note?: string } } } | null; name: string };
   const fit = (r: Row): "fits" | "check" | "no" => {
     if (r.vehicle) {
-      const v = String(r.vehicle).toLowerCase();
-      if (vk && (vk.includes(v) || v.includes(vk) || (make && v === make))) return "fits";
-      return vk ? "no" : "check";
+      const v = String(r.vehicle).toLowerCase().replace(/^(19|20)\d\d\s+/, "").trim();
+      if (!vk) return "check";
+      if (vk === v || vk.includes(v) || (make && v === make)) return "fits";
+      // a more specific variant of the user's model (e.g. "Civic Type R" for a "Civic"): show, but ask to check
+      if (v.startsWith(vk + " ")) return "check";
+      return "no";
     }
     if (r.category !== "wheels" || !bolt) return "check";
     const text = [...(r.specs?.sheet?.specs ?? []).map((x) => `${x.k} ${x.v}`), r.specs?.sheet?.fitment?.note ?? "", r.name].join(" ").toLowerCase().replace(/×/g, "x").replace(/\s*x\s*/g, "x");
