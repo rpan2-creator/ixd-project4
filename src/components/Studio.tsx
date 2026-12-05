@@ -2,6 +2,7 @@
 import { AnimatePresence, animate, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { BuildSummary } from "./BuildSummary";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Target, Gauge, Play, Square, Image as ImageIcon, Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
@@ -81,8 +82,9 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const [saveOpen, setSaveOpen] = useState(false);
   const scene = useRef<SceneHandle>(null);
   const [wide, setWide] = useState(true);
+  const [xl, setXl] = useState(true);
   useEffect(() => {
-    const on = () => setWide(window.innerWidth >= 900);
+    const on = () => { setWide(window.innerWidth >= 900); setXl(window.innerWidth >= 1180); };
     on();
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
@@ -205,7 +207,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
     <div className="relative h-[100svh] overflow-hidden bg-[#0b0b0d]">
       {/* 3D viewport — slides out / in when switching car or build (GT7 carousel) */}
       <div ref={stageRef} className="absolute inset-y-0 left-0 right-0" style={{ right: wide && panel && (picked || tab.kind === "fine") ? 380 : 0, bottom: panel && tab.kind !== "fine" ? 300 : 0, transition: "bottom .45s cubic-bezier(.16,1,.3,1), right .45s cubic-bezier(.16,1,.3,1)" }}>
-        <CarScene ref={scene} config={peek ? { ...STOCK } : config} mode={mode} hotspots={hot && !panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide || (panel && (picked || tab.kind === "fine")) ? 0 : panel ? 0 : -0.7} car={sceneCar} noDemo={noDemo} />
+        <CarScene ref={scene} config={peek ? { ...STOCK } : config} mode={mode} hotspots={hot && !panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide || panel ? 0 : xl && car ? -0.05 : -0.7} car={sceneCar} noDemo={noDemo} />
       </div>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(0,0,0,.6)_100%)]" />
       <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
@@ -228,7 +230,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
 
       {/* left: GT7 garage sheet */}
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }} className={`absolute left-4 z-10 w-[min(290px,calc(100vw-32px))] md:left-8 ${panel ? "hidden 2xl:block" : ""}`} style={{ top: 112 + topOffset }}>
-        <div className="text-[24px] font-light tracking-tight text-white/90">Garage</div>
+        <div className="text-[12px] uppercase tracking-[0.22em] text-white/45">Your car</div>
         {car ? (
           <>
             <div className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/70"><span className="h-2.5 w-4 rounded-[2px]" style={{ background: `linear-gradient(180deg, ${car.color?.hex ?? "#888"} 0 50%, #fff 50% 100%)` }} />{car.make}</div>
@@ -296,6 +298,13 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         </div>
       </div>
 
+      {/* right: the build list — every change, its price, the total and next steps */}
+      {car && !panel && xl && (
+        <div className="pointer-events-none absolute bottom-[150px] right-8 z-20 flex items-start" style={{ top: 166 + topOffset }}>
+          <BuildSummary lines={lines} set={set} onSave={() => setSaveOpen(true)} onOpen={(c) => openTab(TABS.find((x) => x.cat === c)?.id ?? "wheels")} />
+        </div>
+      )}
+
       {/* detail sheet for the picked part (or the options of tyres) — the car steps aside */}
       <AnimatePresence>
         {panel && (picked || tab.kind === "fine") && (
@@ -353,7 +362,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
               </div>
             </div>
           ))}
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 border-l border-white/10 pl-2">
+          <div className="sticky right-0 ml-auto flex shrink-0 items-center gap-1.5 border-l border-white/10 bg-gradient-to-l from-black via-black/95 to-black/70 pl-2">
             <button onClick={() => { (window as unknown as { __advisorQ?: string }).__advisorQ = undefined; window.dispatchEvent(new Event("open-advisor")); }} className="flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-fuchsia-200/80 hover:bg-white/5 hover:text-white"><Sparkles size={18} strokeWidth={1.5} />Ask AI</button>
             {car && <button onClick={() => setShowcase(true)} className="flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-white/60 hover:bg-white/5 hover:text-white"><Camera size={18} strokeWidth={1.5} />Reveal</button>}
             <button onClick={() => router.push("/cost")} className="flex flex-col items-center gap-1 rounded-xl bg-accent px-4 py-2 text-[10.5px] font-semibold text-black"><Receipt size={18} strokeWidth={1.5} />Quote {usd(t.low)}</button>
