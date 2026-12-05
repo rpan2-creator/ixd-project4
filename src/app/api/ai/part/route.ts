@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     const hit = await cached<PartSheet>(key, "part", label || null, async () => {
       const r = await searchJSON<PartSheet>({ system: SYS, prompt: `Part: ${brand} ${name} (${category}).${label ? ` Car: ${label}.` : " No specific car — give the general specs."}`, maxUses: 4 });
       if (!r.ok) throw r;
-      const sheet = r.data as PartSheet;
+      const sheet = clean(r.data) as PartSheet;
       if (!sheet || !sheet.summary) return null;
       if (sheet.url) { const imgs = await pageImages(sheet.url, 4).catch(() => []); sheet.images = imgs; sheet.image = imgs[0] ?? null; }
       const db = serverSupabase();
@@ -36,9 +36,17 @@ export async function POST(req: Request) {
       return { payload: sheet, sources: r.sources };
     });
     if (!hit) return NextResponse.json({ error: "No published specs found for this part." }, { status: 404 });
-    return NextResponse.json({ sheet: hit.payload, sources: hit.sources ?? [], cached: hit.cached });
+    return NextResponse.json({ sheet: clean(hit.payload), sources: hit.sources ?? [], cached: hit.cached });
   } catch (e) {
     const err = e as { error?: string; needsKey?: boolean };
     return NextResponse.json({ error: err.error ?? "Search failed", needsKey: err.needsKey }, { status: 502 });
   }
+}
+
+// the search model wraps quoted facts in <cite> tags — keep the text, drop the markup
+function clean<T>(v: T): T {
+  if (typeof v === "string") return v.replace(/<\/?cite[^>]*>/g, "").replace(/\s+/g, " ").trim() as T;
+  if (Array.isArray(v)) return v.map(clean) as T;
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) as T;
+  return v;
 }

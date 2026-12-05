@@ -369,7 +369,7 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${p.source === "web" ? "bg-ok/10 text-ok" : "bg-white/5 text-muted"}`}>{p.source === "web" ? "found live" : "catalog"}</span>
             </div>
             <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `$${Math.round(p.price_from).toLocaleString()}${p.price_to && p.price_to !== p.price_from ? `–$${Math.round(p.price_to).toLocaleString()}` : ""}` : "See retailer"} <span className="text-dim">{p.price_note}</span></div>
-            {p.specs?.sheet && <div className="mt-1.5 flex flex-wrap gap-1">{(p.specs.sheet.performance ?? []).slice(0, 2).map((x) => <span key={x.k} className="rounded bg-accent/10 px-1.5 py-0.5 text-[9.5px] text-accent">{x.v}</span>)}{p.specs.sheet.install?.hours && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9.5px] text-muted">Install {p.specs.sheet.install.hours}</span>}</div>}
+            {p.specs?.sheet && <div className="mt-1.5 flex flex-wrap gap-1">{(p.specs.sheet.performance ?? []).slice(0, 2).map((x) => <span key={x.k} className="max-w-full truncate rounded bg-accent/10 px-1.5 py-0.5 text-[9.5px] text-accent">{x.v.replace(/<\/?cite[^>]*>/g, "").slice(0, 34)}</span>)}{p.specs.sheet.install?.hours && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9.5px] text-muted">Install {p.specs.sheet.install.hours}</span>}</div>}
             <div className="mt-auto flex gap-3 pt-2 text-[11px]">
               {(p.render?.design || p.render?.slot) && <button onClick={(e) => { e.stopPropagation(); try3d(p); }} className="text-accent">Try in 3D →</button>}
               <span className="text-muted">Specs &amp; install →</span>

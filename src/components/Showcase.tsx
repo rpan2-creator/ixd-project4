@@ -57,7 +57,7 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
   };
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }} className="fixed inset-0 z-[120] bg-black">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }} className="fixed inset-0 z-[120] bg-black text-white">
       <div
         className="absolute inset-0"
         onPointerDown={(e) => { if (progress.current < 0.05) { start.current = e.clientY; setDragging(true); } }}
