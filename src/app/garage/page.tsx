@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Showcase } from "@/components/Showcase";
+import { MyCarScene } from "@/components/MyCarScene";
+import { NeonTubes } from "@/components/three/Reveal";
 import type { MyCar, SavedPlan } from "@/lib/store";
 import { STOCK } from "@/lib/build";
 import { ArrowRight, Camera, Database, Eye, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -145,12 +147,30 @@ function GarageList() {
   const switchCar = useStore((s) => s.switchCar);
   const openSaved = useStore((s) => s.openSaved);
   const removeCar = useStore((s) => s.removeCar);
+  const cfg = useStore((s) => s.config);
   const router = useRouter();
   const [reveal, setReveal] = useState<{ car: MyCar; plan: SavedPlan } | null>(null);
   const buildsOf = (c: MyCar) => saved.filter((p) => p.car && (p.car.id === c.id || (p.car.make === c.make && p.car.model === c.model && p.car.year === c.year)));
   return (
-    <div className="min-h-screen bg-[#060608] pb-24 pt-28">
-      <div className="mx-auto max-w-[1400px] px-5 md:px-10">
+    <div className="min-h-screen bg-[#060608] pb-24">
+      {active && (
+        <section className="relative h-[78svh] min-h-[520px] overflow-hidden">
+          <MyCarScene forCar={active} config={cfg ?? STOCK} mode="reveal" initial="hero" autoRotate fov={30} scrollZoom={false} smallLoader className="absolute inset-0"><NeonTubes /></MyCarScene>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#060608] to-transparent" />
+          <div className="absolute inset-x-0 bottom-10 mx-auto flex max-w-[1400px] flex-wrap items-end justify-between gap-6 px-5 md:px-10">
+            <div>
+              <div className="hud-label">In the bay · {active.year}</div>
+              <div className="font-display mt-2 text-[clamp(40px,6vw,96px)] leading-[0.9]">{active.make} <span className="text-accent">{active.model}</span></div>
+              <div className="mt-2 text-[13px] text-white/60">{[active.trim, active.gen, active.color?.name].filter(Boolean).join(" · ")}</div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setReveal({ car: active, plan: buildsOf(active)[0] ?? ({ id: "current", name: "Current build", config: cfg ?? STOCK } as unknown as SavedPlan) })} className="rounded-full border border-white/25 px-5 py-3 text-[13px] backdrop-blur hover:border-white/60">Play reveal</button>
+              <button onClick={() => router.push("/preview?tab=configure")} className="flex items-center gap-2 rounded-full bg-white px-5 py-3 text-[13px] font-semibold text-black hover:bg-accent">Modify in Studio <ArrowRight size={13} /></button>
+            </div>
+          </div>
+        </section>
+      )}
+      <div className={`mx-auto max-w-[1400px] px-5 md:px-10 ${active ? "pt-10" : "pt-28"}`}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="hud-label">My garage</div>
