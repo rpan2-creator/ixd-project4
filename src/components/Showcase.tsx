@@ -6,7 +6,7 @@ import { BuildConfig, paintName, heightDrop, encodeConfig } from "@/lib/build";
 import { AERO_PRODUCTS, WHEELS } from "@/lib/catalog";
 import type { MyCar } from "@/lib/store";
 import { MyCarScene } from "@/components/MyCarScene";
-import { Cloth, HeadBeams, HeadlightsOn, NeonTubes } from "@/components/three/Reveal";
+import { Cloth, HeadBeams, HeadFlare, HeadlightsOn, NeonTubes, TaillightsOn } from "@/components/three/Reveal";
 import type { SceneHandle } from "@/components/three/CarScene";
 import { Sparkles as Dust } from "@react-three/drei";
 import { Wordmark } from "@/components/Shell";
@@ -17,7 +17,8 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
   const lit = useRef<number[]>([0, 0, 0]);
   const scene = useRef<SceneHandle>(null);
   const [revealed, setRevealed] = useState(false);
-  const [phase, setPhase] = useState<"wait" | "lights" | "dolly" | "pull" | "orbit" | "end">("wait");
+  const [phase, setPhase] = useState<"wait" | "hero" | "pull" | "flare" | "end">("wait");
+  const flare = useRef(0);
   const [shown, setShown] = useState(0);
   const [recording, setRecording] = useState(false);
   const timers = useRef<number[]>([]);
@@ -32,21 +33,28 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
     const step = (t: number) => { const k = Math.min(1, (t - t0) / ms); fn(k); if (k < 1) anim.current = requestAnimationFrame(step); };
     anim.current = requestAnimationFrame(step);
   };
-  // the storyboard: lights on one by one → low dolly in → cloth pulled front-to-back → orbit with part callouts → end frame
+  // Storyboard (Ford reference, ~13 s): launch-page hero with the covered car → tubes ignite → low on the nose
+  // as the cloth starts to slide → follow it along the side → past the tail (lamps red) → high wide as it drops
+  // to the floor → head-on with a headlight flare → end layout (name left, outlined year right, tagline).
   const run = () => {
     clear();
     progress.current = 0;
+    flare.current = 0;
     lit.current = [0, 0, 0];
     setRevealed(false);
     setShown(0);
-    setPhase("lights");
+    setPhase("hero");
     scene.current?.jump("revealFar");
-    [0, 380, 760].forEach((ms, i) => at(ms, () => tween(260, (k) => { lit.current[i] = k; })));
-    at(1200, () => { setPhase("dolly"); scene.current?.cine("revealLow", 1.6); });
-    at(2500, () => { setPhase("pull"); tween(2100, (k) => { progress.current = 1 - Math.pow(1 - k, 3); if (progress.current > 0.72) setRevealed(true); }); });
-    at(4500, () => { setPhase("orbit"); scene.current?.cine("showcase", 1.6, -14); });
-    lines.forEach((_, i) => at(4700 + i * 260, () => setShown(i + 1)));
-    at(6200, () => setPhase("end"));
+    [300, 650, 1000].forEach((ms, i) => at(ms, () => tween(260, (k) => { lit.current[i] = k; })));
+    at(2600, () => { setPhase("pull"); scene.current?.cine("rvFront", 0.9); });
+    at(3300, () => tween(6400, (k) => { const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; progress.current = e; if (e > 0.6) setRevealed(true); }));
+    at(4000, () => scene.current?.cine("rvSide", 1.9));
+    at(6100, () => scene.current?.cine("rvRear", 1.7));
+    at(8000, () => scene.current?.cine("rvHigh", 1.5));
+    at(9800, () => { setPhase("flare"); scene.current?.cine("rvFlare", 1.0); tween(900, (k) => { flare.current = k; }); });
+    at(11300, () => { tween(700, (k) => { flare.current = 1 - k; }); scene.current?.cine("rvEnd", 1.4); });
+    at(11900, () => setPhase("end"));
+    lines.forEach((_, i) => at(12400 + i * 200, () => setShown(i + 1)));
   };
   const onClothReady = () => { if (ready.current) return; ready.current = true; setTimeout(run, 400); };
   useEffect(() => () => clear(), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -76,7 +84,7 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
     setRecording(true);
     r.start();
     run();
-    setTimeout(() => r.state === "recording" && r.stop(), 7600);
+    setTimeout(() => r.state === "recording" && r.stop(), 14500);
   };
 
   const wheel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : null;
@@ -105,7 +113,9 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
           <Cloth progress={progress} onReady={onClothReady} />
           <NeonTubes lit={lit} />
           <HeadlightsOn />
-          <HeadBeams on={phase !== "wait" && phase !== "lights"} />
+          <HeadBeams on={phase !== "wait"} />
+          <TaillightsOn />
+          <HeadFlare level={flare} />
           <Dust count={140} scale={[12, 4, 12]} position={[0, 1.6, 0]} size={2.2} speed={0.25} opacity={0.35} color="#dfe8ff" />
         </MyCarScene>
       </div>
@@ -130,45 +140,44 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
           <motion.div exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 flex items-center justify-center text-[10px] uppercase tracking-[0.35em] text-white/50">Setting the stage…</motion.div>
         )}
       </AnimatePresence>
-      {/* part callouts during the orbit — like a launch film */}
-      <div className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-3 md:right-12 md:flex">
-        {lines.slice(0, shown).map((l, i) => (
-          <motion.div key={l} initial={{ opacity: 0, x: 30 }} animate={{ opacity: phase === "end" ? 0 : 1, x: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="flex items-center gap-3">
-            <span className="text-right text-[13px] font-semibold tracking-wide">{l}</span>
-            <span className="h-px w-14 bg-white/60" />
-            <span className="text-[10px] tabular-nums text-accent">0{i + 1}</span>
+      {/* launch-page hero over the covered car (reference opening) */}
+      <AnimatePresence>
+        {phase === "hero" && (
+          <motion.div initial="h" animate="s" exit={{ opacity: 0, x: -40, transition: { duration: 0.5 } }} className="pointer-events-none absolute left-6 top-[26%] md:left-[7vw]">
+            {[["Unveil", false], ["your", true], ["build", false]].map(([w, it], i) => (
+              <div key={String(w)} className="overflow-hidden">
+                <motion.div variants={{ h: { y: "110%" }, s: { y: 0, transition: { delay: 0.2 + i * 0.12, duration: 1, ease: [0.16, 1, 0.3, 1] } } }} className={`leading-[0.95] ${it ? "font-serif text-[clamp(30px,4.2vw,64px)] italic text-white/80" : "font-display text-[clamp(36px,5.2vw,82px)] uppercase"}`}>{w as string}</motion.div>
+              </div>
+            ))}
+            <motion.p variants={{ h: { opacity: 0 }, s: { opacity: 1, transition: { delay: 0.8 } } }} className="mt-5 max-w-[260px] text-[11px] uppercase leading-relaxed tracking-[0.14em] text-white/55">{car.year} {car.make} {car.model} · {lines.length} changes · built in the OFFSET studio</motion.p>
           </motion.div>
-        ))}
-      </div>
+        )}
+      </AnimatePresence>
       {phase !== "end" && phase !== "wait" && !recording && (
-        <button onClick={() => { clear(); progress.current = 1; lit.current = [1, 1, 1]; setRevealed(true); setShown(lines.length); setPhase("end"); scene.current?.goto("showcase"); }} className="absolute bottom-8 left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.3em] text-white/45 hover:text-white">Skip</button>
+        <button onClick={() => { clear(); progress.current = 1; flare.current = 0; lit.current = [1, 1, 1]; setRevealed(true); setShown(lines.length); setPhase("end"); scene.current?.goto("rvEnd"); }} className="absolute bottom-8 left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.3em] text-white/45 hover:text-white">Skip</button>
       )}
       {recording && <div className="absolute left-6 top-24 flex items-center gap-2 text-[11px] text-white/80 md:left-12"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> Recording</div>}
 
-      {/* after reveal */}
+      {/* end frame (reference: MUSTANG / FASTBACK left, outlined 1968 right, tagline bottom-right) */}
       <AnimatePresence>
         {phase === "end" && (
-          <motion.div initial="h" animate="s" className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-6 p-6 md:p-12">
-            <div>
-              <motion.div variants={{ h: { opacity: 0 }, s: { opacity: 1, transition: { delay: 0.5 } } }} className="mb-2 text-[10px] uppercase tracking-[0.3em] text-accent">{title}</motion.div>
-              {[car.make, car.model].map((w, i) => (
-                <div key={w} className="overflow-hidden">
-                  <motion.div variants={{ h: { y: "110%" }, s: { y: 0, transition: { delay: 0.2 + i * 0.12, duration: 1, ease: [0.16, 1, 0.3, 1] } } }} className="font-display text-[clamp(40px,6.2vw,104px)] leading-[0.9]">{w}</motion.div>
-                </div>
-              ))}
+          <motion.div initial="h" animate="s" className="pointer-events-none absolute inset-0">
+            <div className="absolute left-6 top-[24%] md:left-[7vw]">
+              <div className="overflow-hidden"><motion.div variants={{ h: { y: "110%" }, s: { y: 0, transition: { delay: 0.1, duration: 0.9, ease: [0.16, 1, 0.3, 1] } } }} className="text-[clamp(18px,2.2vw,34px)] font-light uppercase tracking-[0.04em] text-white/90">{car.make}</motion.div></div>
+              <div className="overflow-hidden"><motion.div variants={{ h: { y: "110%" }, s: { y: 0, transition: { delay: 0.22, duration: 1, ease: [0.16, 1, 0.3, 1] } } }} className="font-display text-[clamp(40px,6vw,96px)] uppercase leading-[0.9]">{car.model}</motion.div></div>
+              <motion.div variants={{ h: { opacity: 0 }, s: { opacity: 1, transition: { delay: 0.6 } } }} className="mt-3 text-[10px] uppercase tracking-[0.3em] text-accent">{title}</motion.div>
             </div>
-            <motion.div variants={{ h: { opacity: 0, y: 20 }, s: { opacity: 1, y: 0, transition: { delay: 0.9, duration: 0.8 } } }} className="max-w-sm">
-              <div className="space-y-1.5 border-l border-white/20 pl-4">
-                {lines.map((l, i) => (
-                  <div key={l} className="flex items-baseline gap-3 text-[13px] text-white/85"><span className="text-[10px] tabular-nums text-white/40">0{i + 1}</span> {l}</div>
-                ))}
-              </div>
-              <div className="pointer-events-auto mt-5 flex gap-2">
-                <button onClick={share} className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black hover:bg-accent"><Share2 size={13} /> Share this build</button>
-                <button onClick={record} disabled={recording} className="flex items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-[13px] backdrop-blur hover:bg-white/20 disabled:opacity-40"><Video size={13} /> Save video</button>
-                <button onClick={run} className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-[13px] backdrop-blur hover:bg-white/20" aria-label="Replay"><RotateCcw size={13} /></button>
-                {onStudio && <button onClick={onStudio} className="flex items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-[13px] backdrop-blur hover:bg-white/20"><Wrench size={13} /> Keep building</button>}
-              </div>
+            <motion.div variants={{ h: { opacity: 0, x: 60 }, s: { opacity: 1, x: 0, transition: { delay: 0.3, duration: 1.2, ease: [0.16, 1, 0.3, 1] } } }} className="absolute right-4 top-[22%] select-none font-display text-[clamp(90px,15vw,240px)] leading-none text-transparent md:right-[5vw]" style={{ WebkitTextStroke: "1px rgba(255,255,255,.35)" }}>{car.year}</motion.div>
+            <motion.div variants={{ h: { opacity: 0, y: 20 }, s: { opacity: 1, y: 0, transition: { delay: 0.7, duration: 0.8 } } }} className="absolute bottom-[22%] right-6 text-right md:right-[7vw]">
+              <div className="text-[clamp(18px,2vw,30px)] uppercase leading-[1.05]">Built, <span className="font-serif italic">not</span></div>
+              <div className="text-[clamp(18px,2vw,30px)] uppercase leading-[1.05]">bought</div>
+              <div className="mt-3 space-y-1 text-[11px] text-white/60">{lines.slice(0, shown || lines.length).map((l) => <div key={l}>{l}</div>)}</div>
+            </motion.div>
+            <motion.div variants={{ h: { opacity: 0, y: 16 }, s: { opacity: 1, y: 0, transition: { delay: 1.0 } } }} className="pointer-events-auto absolute inset-x-0 bottom-6 flex flex-wrap justify-center gap-2 px-4 md:bottom-10">
+              <button onClick={share} className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black hover:bg-accent"><Share2 size={13} /> Share this build</button>
+              <button onClick={record} disabled={recording} className="flex items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-[13px] backdrop-blur hover:bg-white/20 disabled:opacity-40"><Video size={13} /> Save video</button>
+              <button onClick={run} className="flex items-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-[13px] backdrop-blur hover:bg-white/20" aria-label="Replay"><RotateCcw size={13} /></button>
+              {onStudio && <button onClick={onStudio} className="flex items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-[13px] backdrop-blur hover:bg-white/20"><Wrench size={13} /> Keep building</button>}
             </motion.div>
           </motion.div>
         )}

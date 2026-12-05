@@ -22,6 +22,7 @@ export function Cloth({ progress, onReady }: { progress: MutableRefObject<number
   const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null);
   const base = useRef<Float32Array | null>(null);
   const meta = useRef({ zmin: 0, len: 1 });
+  const grid = useRef<{ H: Float32Array; x0: number; x1: number; z0: number; z1: number } | null>(null);
   const mat = useMemo(
     () => new THREE.MeshPhysicalMaterial({ color: "#3a3b40", roughness: 0.62, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color("#c9ccd6"), side: THREE.DoubleSide, transparent: true }),
     [],
@@ -91,31 +92,52 @@ export function Cloth({ progress, onReady }: { progress: MutableRefObject<number
       g.computeVertexNormals();
       base.current = new Float32Array(pos.array as Float32Array);
       meta.current = { zmin: z0, len: z1 - z0 };
+      grid.current = { H: filled, x0, x1, z0, z1 };
       setGeo(g);
       onReady?.();
       return;
     }
+    // Pulled from the back: the sheet slides rearward over the body, following its contour,
+    // spills off the tail and piles up in folds on the floor behind the car (it stays there).
     const p = progress.current;
     const t = state.clock.elapsedTime;
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const b = base.current!;
-    const { zmin, len } = meta.current;
+    const G = grid.current!;
+    const len = G.z1 - G.z0;
+    const slide = p * (len + 0.6);
+    const hAt = (x: number, z: number) => {
+      const fi = ((z - G.z0) / len) * NX, fj = ((x - G.x0) / (G.x1 - G.x0)) * NZ;
+      const i = Math.max(0, Math.min(NX - 1, Math.floor(fi))), j = Math.max(0, Math.min(NZ - 1, Math.floor(fj)));
+      const u = Math.min(1, Math.max(0, fi - i)), v = Math.min(1, Math.max(0, fj - j));
+      const k = i * (NZ + 1) + j;
+      const a0 = G.H[k] * (1 - v) + G.H[k + 1] * v, a1 = G.H[k + NZ + 1] * (1 - v) + G.H[k + NZ + 2] * v;
+      return a0 * (1 - u) + a1 * u;
+    };
     for (let k = 0; k < pos.count; k++) {
-      const x = b[k * 3], y = b[k * 3 + 1], z = b[k * 3 + 2];
-      const d = ((z - zmin) / len) * 0.4;
-      const l = Math.min(1, Math.max(0, (p - d) / 0.6));
-      const e = l * l * (3 - 2 * l);
-      const flutter = Math.sin(t * 7 + x * 4 + z * 2.5) * 0.06 * e;
-      const breathe = p === 0 ? Math.sin(t * 1.3 + x * 2 + z) * 0.003 : 0;
-      pos.setXYZ(k, x + (Math.sin(z * 2 + t) * 0.3 + 0.9) * e, y + e * (3.4 + Math.sin(x * 3 + t * 2) * 0.5) * (1 - e * 0.25) + flutter + breathe, z + e * e * 4.6 + flutter);
+      const x = b[k * 3], y0 = b[k * 3 + 1], z = b[k * 3 + 2];
+      if (p <= 0) { pos.setXYZ(k, x, y0 + Math.sin(t * 1.3 + x * 2 + z) * 0.003, z); continue; }
+      // material nearer the back starts moving a touch earlier, so the sheet stretches then gathers
+      const zs = z + slide * (0.9 + 0.1 * ((z - G.z0) / len));
+      const front = Math.max(0, 1 - (zs - (G.z0 + slide)) / 0.9); // leading (front) edge lifts as it is dragged
+      if (zs <= G.z1) {
+        const y = hAt(x, zs) + 0.04 + front * 0.12 * Math.min(1, p * 4) + Math.sin(t * 6 + x * 5 + zs * 3) * 0.012 * p;
+        pos.setXYZ(k, x * (1 + front * 0.03), y, zs);
+      } else {
+        // off the tail: it drops, then gathers on the floor in folds
+        const over = zs - G.z1;
+        const zf = G.z1 + over * 0.42;
+        const fold = Math.abs(Math.sin(over * 5.5 + x * 1.7)) * 0.16 * Math.min(1, over) + 0.02;
+        const fall = Math.max(0, hAt(x, G.z1) - over * 1.8);
+        pos.setXYZ(k, x * (1 + Math.min(0.12, over * 0.05)), Math.max(fold, fall), zf);
+      }
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
-    mat.opacity = 1 - Math.min(1, Math.max(0, (p - 0.78) / 0.22));
   });
 
   if (!geo) return null;
-  return <mesh geometry={geo} material={mat} castShadow receiveShadow visible={progress.current < 0.999} />;
+  return <mesh geometry={geo} material={mat} castShadow receiveShadow />;
 }
 
 /** Crossed neon tubes, haze and headlight beams — the dark-garage look of the reference.
@@ -208,4 +230,67 @@ export function HeadlightsOn({ on = true }: { on?: boolean }) {
   });
   useEffect(() => () => { for (const d of done.current) { d.m.emissive = d.e; d.m.emissiveIntensity = d.i; } }, []);
   return null;
+}
+
+/** Tail lamps glowing red (reference: the rear pass during the pull). */
+export function TaillightsOn({ on = true }: { on?: boolean }) {
+  const { scene } = useThree();
+  const done = useRef<{ m: THREE.MeshStandardMaterial; e: THREE.Color; i: number }[]>([]);
+  const tries = useRef(0);
+  useFrame(() => {
+    if (!on || done.current.length || tries.current++ % 20 !== 0) return;
+    const car = findCar(scene);
+    if (!car) return;
+    const seen = new Set<THREE.Material>();
+    car.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const sm = m as THREE.MeshStandardMaterial;
+        if (sm?.userData?.isTail && !seen.has(sm)) {
+          seen.add(sm);
+          done.current.push({ m: sm, e: sm.emissive.clone(), i: sm.emissiveIntensity });
+          sm.emissive = new THREE.Color("#ff1a22");
+          sm.emissiveIntensity = 3;
+        }
+      }
+    });
+  });
+  useEffect(() => () => { for (const d of done.current) { d.m.emissive = d.e; d.m.emissiveIntensity = d.i; } }, []);
+  return (
+    <group>
+      <pointLight position={[0, 0.8, 2.6]} intensity={on ? 3 : 0} distance={4} color="#ff2a2a" />
+    </group>
+  );
+}
+
+/** Headlight flare: bright soft sprites at the lamps, for the head-on shot. */
+export function HeadFlare({ level }: { level: MutableRefObject<number> }) {
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d")!;
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, "rgba(255,255,255,1)");
+    gr.addColorStop(0.12, "rgba(235,242,255,0.85)");
+    gr.addColorStop(0.4, "rgba(200,215,255,0.18)");
+    gr.addColorStop(1, "rgba(200,215,255,0)");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
+  }, []);
+  const mats = useRef<THREE.SpriteMaterial[]>([]);
+  useFrame(() => { for (const m of mats.current) if (m) m.opacity = level.current; });
+  return (
+    <group>
+      {[-0.68, 0.68].map((x, i) => (
+        <sprite key={x} position={[x, 0.68, -2.3]} scale={[2.2, 2.2, 1]}>
+          <spriteMaterial ref={(m) => { if (m) mats.current[i] = m; }} map={tex} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </sprite>
+      ))}
+      <sprite position={[0, 0.7, -2.6]} scale={[9, 1.4, 1]}>
+        <spriteMaterial ref={(m) => { if (m) mats.current[2] = m; }} map={tex} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </sprite>
+    </group>
+  );
 }

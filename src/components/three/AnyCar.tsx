@@ -78,6 +78,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
     const tails = a.mats.tails.map((m) => {
       const t = toPhysical(m);
       swap.set(m, t);
+      t.userData.isTail = true;
       return { mat: t, color: t.color.clone(), emissive: t.emissiveIntensity };
     });
     const heads = a.mats.heads.map((m) => {
