@@ -79,6 +79,8 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
   const [visible, setVisible] = useState(true);
   const [dpr, setDpr] = useState(1.5);
   const [fxOk, setFxOk] = useState(true);
+  // portrait phones look up into the overhead strips; they read as stray white lines there
+  const [narrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 700);
   // stop rendering when the canvas is off-screen or the tab is hidden — the biggest win for pages with several scenes
   useEffect(() => {
     const el = wrap.current;
@@ -150,7 +152,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
             <Car config={config} autoRotate={autoRotate} car={car} noDemo={noDemo} />
           </Suspense>
           {mode === "paper" ? <PaperFloor shadowKey={shadowKey} /> : <Floor color={s.floor} mix={s.mix} wet={mode === "reveal" || mode === "hero"} shadowKey={shadowKey} />}
-          {!bare && !light && mode !== "reveal" && <Strips color={s.strips} mode={mode} />}
+          {!bare && !light && !narrow && mode !== "reveal" && <Strips color={s.strips} mode={mode} />}
           {!bare && mode !== "paper" && mode !== "reveal" && <Backdrop mode={mode} />}
           {children}
           {hotspots && onHotspot && <Hotspots onHit={onHotspot} />}
