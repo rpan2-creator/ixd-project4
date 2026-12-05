@@ -189,7 +189,7 @@ export function HomeStage() {
       </div>
 
       {/* top-right: price + all prices + start with your car */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.8 }} className="absolute right-5 top-[96px] z-10 text-right md:right-12 md:top-[116px]">
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.8 }} className="absolute left-5 top-[160px] z-10 text-left md:left-auto md:right-12 md:top-[116px] md:text-right">
         <div className="text-[clamp(18px,1.8vw,26px)] font-extrabold tabular-nums" style={{ fontStretch: "110%" }}>
           <Ticker value={t.low} format={usd} />{t.high > t.low && <span className="text-black/35"> – <Ticker value={t.high} format={usd} /></span>}
         </div>

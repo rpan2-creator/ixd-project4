@@ -95,6 +95,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     <div className={className} ref={wrap}>
       <div className="relative h-full w-full">
       <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
+        <AspectFov base={fov} />
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
         <fog attach="fog" args={[s.bg, mode === "paper" ? 18 : 12, mode === "paper" ? 40 : 26]} />
         <ambientLight intensity={s.ambient} />
@@ -295,4 +296,18 @@ function Backdrop({ mode }: { mode: SceneMode }) {
       <meshBasicMaterial map={tex.current ?? undefined} transparent depthWrite={false} toneMapped={false} />
     </mesh>
   );
+}
+
+/** Keep the car's width in frame on narrow (portrait) screens: widen the vertical FOV so the
+ *  horizontal view matches a 16:10 screen, instead of cropping the car. */
+function AspectFov({ base }: { base: number }) {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const aspect = size.width / Math.max(1, size.height);
+    const ref = 1.6;
+    const f = aspect >= ref ? base : Math.min(75, (2 * Math.atan((Math.tan((base * Math.PI) / 360) * ref) / aspect) * 180) / Math.PI);
+    if (Math.abs(cam.fov - f) > 0.1) { cam.fov = f; cam.updateProjectionMatrix(); }
+  }, [camera, size.width, size.height, base]);
+  return null;
 }
