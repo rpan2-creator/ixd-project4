@@ -19,7 +19,7 @@ import { proxied } from "@/lib/img";
    horizontal "previous builds" → line-up marquee → "Are you ready to refuse". */
 
 // The demo car: a 2022 Corvette Stingray in Torch Red on its C8 fitment wheels, lowered, with a fitted carbon aero kit.
-const HERO: MyCar = { year: 2022, make: "Chevrolet", model: "Corvette", trim: "Stingray 2LT", specSource: "curated", location: "", mods: [], specId: "chevy-corvette-c8", modelId: "60ee2f5a-e60c-4881-ad6e-dc9ea457952a", color: { name: "Torch Red", hex: "#b5121b", finish: "gloss" } };
+const HERO: MyCar = { year: 2022, make: "Chevrolet", model: "Corvette", trim: "Stingray 2LT", specSource: "curated", location: "", mods: [], specId: "chevy-corvette-c8", modelId: "60ee2f5a-e60c-4881-ad6e-dc9ea457952a", color: { name: "Torch Red", hex: "#9c0c15", finish: "gloss" } };
 const CDN = "https://gduhdsoenywxlcmefueb.supabase.co/storage/v1/object/public/car-models/sketchfab/";
 const SIDE = {
   left: { url: `${CDN}7d3b9ae0f8014d58a9e8547b5c29aef9.glb`, hex: "#a9adb3", hints: undefined },
@@ -156,8 +156,8 @@ function Hero({ start }: { start: { href: string; label: string } }) {
         <motion.div className="absolute inset-0">
           <MyCarScene sceneRef={cam} forCar={HERO} config={HERO_CFG} className="h-full w-full" mode="hero" initial="heroLine" fov={30} scrollZoom={false} interactive={false}>
             <HeadlightsOn />
-            <SideCar {...SIDE.left} x={-3.3} z={-0.5} ry={0.22} />
-            <SideCar {...SIDE.right} x={3.3} z={-0.5} ry={-0.22} />
+            <SideCar {...SIDE.left} x={-3.05} z={-1.7} ry={0.42} />
+            <SideCar {...SIDE.right} x={3.05} z={-1.7} ry={-0.42} />
           </MyCarScene>
         </motion.div>
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_60%,transparent_30%,rgba(7,7,8,.85)_100%)]" />
