@@ -210,6 +210,18 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     const o = INTERIOR[0];
     L.push({ cat: "interior", name: o.name, detail: LEATHERS.find((x) => x.id === c.interior.leather)?.name ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: v ? "fits" : "nodata", reason: "Upholstery shop work", source: "Shop average" });
   }
+  // the exact product the user picked from the parts library replaces the generic line for that category,
+  // and library parts with no 3D effect (intake, tune, seats, film…) are added as their own lines
+  for (const [key, m] of Object.entries(c.partMeta ?? {})) {
+    if (key.startsWith("pick:")) {
+      const cat = key.slice(5) as Category;
+      const i = L.findIndex((l) => l.cat === cat);
+      if (i >= 0) L[i] = { ...L[i], name: `${m.brand} ${m.name}`, low: m.low ?? L[i].low, high: m.high ?? m.low ?? L[i].high, source: m.low ? "Retailer price" : L[i].source, buy: `${m.brand} ${m.name}` };
+    } else if (key.startsWith("extra:")) {
+      const [, cat] = key.split(":");
+      L.push({ cat: cat as Category, name: `${m.brand} ${m.name}`, detail: "From the OFFSET parts library", qty: 1, low: m.low ?? 0, high: m.high ?? m.low ?? 0, install: [100, 400], fit: genericConfirm, reason: v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: m.low ? "Retailer price" : "See retailer", buy: `${m.brand} ${m.name}` });
+    }
+  }
   return L;
 }
 

@@ -366,7 +366,98 @@ function IconBtn({ children, label, onClick, disabled, boxed }: { children: Reac
 }
 
 /* ───────── option panels ───────── */
-function Panel({ cat, config, set, canSwap = true }: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void; canSwap?: boolean }) {
+const LIB_CATS: Category[] = ["height", "brakes", "exhaust", "lighting", "interior", "engine", "tint"];
+function Panel(props: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void; canSwap?: boolean }) {
+  if (!LIB_CATS.includes(props.cat)) return <PanelInner {...props} />;
+  return (
+    <div className="space-y-6">
+      <LibraryGrid cat={props.cat} config={props.config} set={props.set} />
+      {props.cat === "exhaust" && <SoundCheck system={props.config.exhaust.system} />}
+      <details className="group rounded-2xl border border-line">
+        <summary className="cursor-pointer list-none px-4 py-3 text-[12px] text-muted hover:text-ink">Fine-tune on the car <span className="float-right transition group-open:rotate-180">⌄</span></summary>
+        <div className="border-t border-line p-4"><PanelInner {...props} /></div>
+      </details>
+    </div>
+  );
+}
+
+/** What a library part does on the 3D car (when it has a visible effect). */
+function effectOf(cat: Category, name: string): ((c: BuildConfig) => BuildConfig) | null {
+  const n = name.toLowerCase();
+  if (cat === "height") return (c) => ({ ...c, height: /air|bag/.test(n) ? "slammed" : /coilover|damper|ddc|has\b|clubsport|road & track/.test(n) ? "coilovers" : /spring|lowering/.test(n) ? "springs" : c.height === "stock" ? "springs" : c.height });
+  if (cat === "exhaust") return (c) => ({ ...c, exhaust: { ...c.exhaust, system: /titan/.test(n) ? "titanium" : /axle|slip-on|slip on|muffler/.test(n) ? "axleback" : "catback" } });
+  if (cat === "brakes") return /kit|caliper|piston|bbk/.test(n) ? (c) => ({ ...c, brakes: { ...c.brakes, bbk: true } }) : null;
+  if (cat === "lighting") {
+    if (/tail/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: /smoke|dark|black/.test(n) ? "smoked" : "smoked" } });
+    if (/underglow|glow/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, glow: c.lighting.glow ?? "#2a7bff" } });
+    if (/yellow|selective/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, heads: "yellow", on: true } });
+    return null;
+  }
+  if (cat === "tint") return (c) => ({ ...c, tint: /ppf|wrap|coating/.test(n) ? c.tint : "20" });
+  return null;
+}
+
+function LibraryGrid({ cat, config, set }: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+  const car = useStore((s) => s.car);
+  const [lib, setLib] = useState<LibPart[] | null>(null);
+  const [brand, setBrand] = useState("All");
+  useEffect(() => {
+    let off = false;
+    setLib(null);
+    fetch(`/api/parts?cat=${cat}&limit=300${car ? `&vehicle=${encodeURIComponent(`${car.make} ${car.model}`)}` : ""}`).then((r) => r.json()).then((j) => !off && setLib(j.items ?? [])).catch(() => !off && setLib([]));
+    return () => { off = true; };
+  }, [cat, car?.make, car?.model]);
+  const pickKey = `pick:${cat}`;
+  const chosen = (p: LibPart) => config.partMeta?.[pickKey]?.name === p.name || !!config.partMeta?.[`extra:${cat}:${p.id}`];
+  const apply = (p: LibPart) => set((c) => {
+    const eff = effectOf(cat, p.name);
+    const meta = { brand: p.brand, name: p.name, low: p.price_from, high: p.price_to, url: p.url, image: p.image };
+    const pm = { ...(c.partMeta ?? {}) };
+    if (chosen(p)) {
+      if (eff) { delete pm[pickKey]; return { ...STOCK_FOR(cat, c), partMeta: pm }; }
+      delete pm[`extra:${cat}:${p.id}`];
+      return { ...c, partMeta: pm };
+    }
+    if (eff) { pm[pickKey] = meta; return { ...eff(c), partMeta: pm }; }
+    pm[`extra:${cat}:${p.id}`] = meta;
+    return { ...c, partMeta: pm };
+  });
+  const list = (lib ?? []).filter((p) => brand === "All" || p.brand === brand).sort((a, b) => Number(b.fit === "fits") - Number(a.fit === "fits") || Number(!!b.image) - Number(!!a.image));
+  const brands = [...new Set((lib ?? []).map((p) => p.brand))].slice(0, 14);
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between"><div className="hud-label">Products for your car <span className="text-white/35">· {lib?.length ?? "…"}</span></div></div>
+      <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto">
+        {["All", ...brands].map((b) => <button key={b} onClick={() => setBrand(b)} className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] ${brand === b ? "bg-white text-black" : "bg-white/5 text-muted hover:text-ink"}`}>{b}</button>)}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {list.slice(0, 24).map((p) => {
+          const on = chosen(p);
+          return (
+            <button key={p.id} onClick={() => apply(p)} className={`group overflow-hidden rounded-2xl border text-left transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+              <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-white">
+                {p.image ? <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain p-2 transition group-hover:scale-105" /> : <span className="px-3 text-center text-[11px] font-semibold uppercase tracking-wider text-black/35">{p.brand}</span>}
+                {p.fit === "fits" && <span className="absolute left-1.5 top-1.5 rounded-full bg-ok/90 px-1.5 py-0.5 text-[9px] font-semibold text-black">Fits your car</span>}
+                {on && <span className="absolute right-1.5 top-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-black">In build</span>}
+              </div>
+              <div className="p-2.5">
+                <div className="truncate text-[9.5px] uppercase tracking-wider text-muted">{p.brand}</div>
+                <div className="line-clamp-2 min-h-[30px] text-[11.5px] leading-tight">{p.name}</div>
+                <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `${usd(p.price_from)}${p.price_to && p.price_to !== p.price_from ? `–${usd(p.price_to)}` : ""}` : "See retailer"}</div>
+              </div>
+            </button>
+          );
+        })}
+        {lib === null && <div className="col-span-2 text-xs text-muted">Loading the parts library…</div>}
+        {lib && !list.length && <div className="col-span-2 text-xs text-muted">No products for this category in the library yet — we&rsquo;ve noted it.</div>}
+      </div>
+    </div>
+  );
+}
+const STOCK_FOR = (cat: Category, c: BuildConfig): BuildConfig =>
+  cat === "height" ? { ...c, height: "stock" } : cat === "exhaust" ? { ...c, exhaust: { ...c.exhaust, system: "stock" } } : cat === "brakes" ? { ...c, brakes: { ...c.brakes, bbk: false } } : cat === "lighting" ? { ...c, lighting: { tails: "stock", heads: "stock" } } : cat === "tint" ? { ...c, tint: "none" } : c;
+
+function PanelInner({ cat, config, set, canSwap = true }: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void; canSwap?: boolean }) {
   const spec = useSpec();
   const car = useStore((s) => s.car);
   if (cat === "wheels") return <WheelsPanel config={config} set={set} canSwap={canSwap} />;
