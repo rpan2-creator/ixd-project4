@@ -137,7 +137,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
   return (
     <div className={className} ref={wrap}>
       <div className="relative h-full w-full">
-      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.AgXToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : mode === "hero" ? 1.0 : 1.25 }}>
+      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.NeutralToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : mode === "hero" ? 1.0 : 1.25 }}>
         <AspectFov base={fov} />
         <GrabScene into={sceneObj} />
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
@@ -187,7 +187,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           <EffectComposer multisampling={0} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.6} distanceFalloff={0.8} intensity={2.2} />
             <Bloom mipmapBlur luminanceThreshold={1} intensity={mode === "reveal" || mode === "night" ? 0.9 : 0.35} />
-            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
             <Vignette offset={0.25} darkness={mode === "showroom" || mode === "paper" ? 0.25 : 0.55} />
             <SMAA />
           </EffectComposer>
