@@ -151,7 +151,13 @@ function Thumb({ car, hex }: { car: MyCar; hex: string }) {
     try { had = car.id ? localStorage.getItem(`offset-thumb-${car.id}`) : null; } catch {}
     if (had) { setSrc(had); return; }
     let done = false;
-    thumbQueue = thumbQueue.then(() => new Promise<void>((res) => {
+    const inView = () => new Promise<void>((ok) => {
+      const el = box.current;
+      if (!el) return ok();
+      const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); ok(); } }, { threshold: 0.5 });
+      io.observe(el);
+    });
+    thumbQueue = thumbQueue.then(inView).then(() => new Promise<void>((res) => {
       if (done) return res();
       setRender(true);
       let tries = 0;
@@ -165,8 +171,10 @@ function Thumb({ car, hex }: { car: MyCar; hex: string }) {
             try {
               const o = document.createElement("canvas"); o.width = 720; o.height = Math.round((720 * c.height) / c.width);
               o.getContext("2d")?.drawImage(c, 0, 0, o.width, o.height);
-              const url = o.toDataURL("image/webp", 0.82);
-              localStorage.setItem(`offset-thumb-${car.id}`, url); setSrc(url);
+              const x = o.getContext("2d")!;
+              const px = x.getImageData(o.width * 0.3, o.height * 0.4, o.width * 0.4, o.height * 0.3).data;
+              let lum = 0; for (let i = 0; i < px.length; i += 16) lum += px[i] + px[i + 1] + px[i + 2];
+              if (lum / (px.length / 16) > 30) { const url = o.toDataURL("image/webp", 0.82); localStorage.setItem(`offset-thumb-${car.id}`, url); setSrc(url); }
             } catch {}
             setRender(false); res();
           }, 1800);
