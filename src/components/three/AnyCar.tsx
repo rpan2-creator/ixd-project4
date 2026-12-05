@@ -297,8 +297,25 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
         out.push({ m: mt, c: mt.color.clone() });
       }
     });
+    // unnamed calipers: the strongly coloured (red / yellow / blue…) part inside each wheel
+    const hsl = { h: 0, s: 0, l: 0 };
+    for (const w of a.wheels) {
+      const wheelSize = Math.max(...w.meshes.map((x) => Math.max(...new THREE.Box3().setFromObject(x).getSize(new THREE.Vector3()).toArray())));
+      for (const o of w.meshes) {
+      const me = o as THREE.Mesh;
+      if (!me.isMesh) continue;
+      // a caliper is much smaller than the wheel (a coloured rim is not)
+      const sz = new THREE.Box3().setFromObject(me).getSize(new THREE.Vector3());
+      if (Math.max(sz.x, sz.y, sz.z) > wheelSize * 0.6) continue;
+      for (const mt of (Array.isArray(me.material) ? me.material : [me.material]) as THREE.MeshStandardMaterial[]) {
+        if (!mt?.color || seen.has(mt)) continue;
+        mt.color.getHSL(hsl);
+        if (hsl.s > 0.45 && hsl.l > 0.12 && hsl.l < 0.75) { seen.add(mt); out.push({ m: mt, c: mt.color.clone() }); }
+      }
+      }
+    }
     return out;
-  }, [root]);
+  }, [root, a]);
   useEffect(() => {
     for (const { m, c } of factoryCal) {
       if (config.brakes.caliper === "stock") m.color.copy(c);
