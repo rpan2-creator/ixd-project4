@@ -397,6 +397,27 @@ function effectOf(cat: Category, name: string): ((c: BuildConfig) => BuildConfig
   return null;
 }
 
+/** Rough, labelled estimate of what a product does — shown on every card. */
+function aeroEffect(slot: string, wing?: string) {
+  if (slot === "lip") return "≈ +15–30 kg front downforce @ 120 mph";
+  if (slot === "diffuser") return "≈ +10–25 kg rear downforce";
+  if (slot === "skirts") return "Visual · lower side profile";
+  if (wing === "swan" || wing === "gtwing") return "≈ +60–120 kg rear downforce @ 120 mph";
+  if (wing === "ducktail") return "≈ +15–35 kg rear downforce";
+  return "≈ +5–15 kg rear downforce";
+}
+function libEffect(cat: Category, name: string) {
+  const n = name.toLowerCase();
+  if (cat === "height") return /air|bag/.test(n) ? "−60–100 mm parked · adjustable" : /coilover|damper|has\b|clubsport/.test(n) ? "−20–40 mm · adjustable height" : "−25–35 mm · fixed drop";
+  if (cat === "exhaust") return /titan/.test(n) ? "+6–10 dB · −8–14 kg" : /axle|slip|muffler/.test(n) ? "+3–5 dB · louder cold start" : "+4–8 dB · +1–3% power";
+  if (cat === "brakes") return /pad/.test(n) ? "More bite · less fade" : /line/.test(n) ? "Firmer pedal" : /rotor|disc/.test(n) ? "Better cooling" : "−2–4 m 60–0 mph · less fade";
+  if (cat === "engine") return /tune|stage|ecu|flash/.test(n) ? "+15–30% power (turbo)" : /intake/.test(n) ? "+1–3% power · more induction sound" : /intercooler/.test(n) ? "Stable power when hot" : /downpipe/.test(n) ? "+5–10% power with tune" : null;
+  if (cat === "lighting") return /tail/.test(n) ? "Visual · check state rules" : /head/.test(n) ? "Visual · DOT-compliant only" : null;
+  if (cat === "tint") return /ppf|film|protect/.test(n) ? "Chip & scratch protection" : "Less heat & glare";
+  if (cat === "interior") return /seat/.test(n) ? "More support · −5–15 kg" : /wheel/.test(n) ? "Smaller, grippier wheel" : null;
+  return null;
+}
+
 function LibraryGrid({ cat, config, set }: { cat: Category; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
   const car = useStore((s) => s.car);
   const [lib, setLib] = useState<LibPart[] | null>(null);
@@ -444,6 +465,8 @@ function LibraryGrid({ cat, config, set }: { cat: Category; config: BuildConfig;
                 <div className="truncate text-[9.5px] uppercase tracking-wider text-muted">{p.brand}</div>
                 <div className="line-clamp-2 min-h-[30px] text-[11.5px] leading-tight">{p.name}</div>
                 <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `${usd(p.price_from)}${p.price_to && p.price_to !== p.price_from ? `–${usd(p.price_to)}` : ""}` : "See retailer"}</div>
+                {libEffect(cat, p.name) && <div className="mt-1 text-[10px] leading-tight text-ok/90">{libEffect(cat, p.name)} <span className="text-white/30">est.</span></div>}
+                {cat === "exhaust" && <span role="link" onClick={(e) => { e.stopPropagation(); window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${p.brand} ${p.name} ${car ? `${car.make} ${car.model}` : ""} sound`)}`, "_blank"); }} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] hover:bg-white/15">▶ Hear real clips</span>}
               </div>
             </button>
           );
@@ -997,6 +1020,7 @@ function AeroPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildCo
                       <div className="truncate text-[9.5px] uppercase tracking-wider text-muted">{p.brand}</div>
                       <div className="line-clamp-2 min-h-[30px] text-[11.5px] leading-tight">{p.name}</div>
                       <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.low ? `${usd(p.low)}${p.high && p.high !== p.low ? `–${usd(p.high)}` : ""}` : "See retailer"}</div>
+                      <div className="mt-1 text-[10px] leading-tight text-ok/90">{aeroEffect(slot, p.wing)} <span className="text-white/30">est.</span></div>
                     </div>
                   </button>
                 );
