@@ -7,6 +7,7 @@ import "@fontsource/instrument-serif/400-italic.css";
 export const metadata: Metadata = {
   title: "OFFSET — See it on your car. Know it fits. Know what it costs.",
   description: "Pick your car, build modifications in real-time 3D, check fitment and get an all-in price with a shop to install it.",
+  icons: { icon: "/icon.svg" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

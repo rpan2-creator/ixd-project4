@@ -277,23 +277,21 @@ function BuildBar() {
   );
 }
 
-/** Mark: a tyre with its hub pushed off the centre line — "offset". */
+/** Mark: two slanted bars, the second dropped — a stance "offset". */
 export function Logo({ size = 22, tone = "dark" }: { size?: number; tone?: "dark" | "light" }) {
   const ink = tone === "light" ? "#17171c" : "var(--text)";
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden>
-      <circle cx="14" cy="14" r="12" fill="none" stroke={ink} strokeWidth="2.4" />
-      <line x1="14" y1="4.5" x2="14" y2="23.5" stroke={ink} strokeWidth="1.1" strokeDasharray="1.6 1.6" opacity="0.55" />
-      <circle cx="17.6" cy="14" r="5.4" fill="var(--accent)" />
-      <circle cx="17.6" cy="14" r="1.6" fill={tone === "light" ? "#ffffff" : "#060608"} />
+    <svg width={size * 1.25} height={size} viewBox="0 0 35 28" aria-hidden>
+      <polygon points="10,0 19,0 12,22 3,22" fill={ink} />
+      <polygon points="23,6 32,6 25,28 16,28" fill="var(--accent)" />
     </svg>
   );
 }
 export function Wordmark({ tone = "dark", size = 22 }: { tone?: "dark" | "light"; size?: number }) {
   return (
-    <span className="flex items-center gap-2">
-      <Logo size={size} tone={tone} />
-      <span className={`text-[15px] font-extrabold tracking-[0.06em] ${tone === "light" ? "text-[#17171c]" : "text-ink"}`} style={{ fontStretch: "125%" }}>OFFSET</span>
+    <span className="flex items-center gap-2.5">
+      <Logo size={size * 0.8} tone={tone} />
+      <span className={`text-[15px] font-black italic tracking-[0.22em] ${tone === "light" ? "text-[#17171c]" : "text-ink"}`} style={{ fontStretch: "125%" }}>OFFSET</span>
     </span>
   );
 }

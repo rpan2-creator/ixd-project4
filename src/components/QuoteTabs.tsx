@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 export function QuoteTabs() {
   const path = usePathname();
   const tabs = [
+    { href: "/goals", label: "Budget & limits", sub: "Cap, style, who installs" },
     { href: "/cost", label: "1 · Quote", sub: "Parts, labour, total" },
     { href: "/shops", label: "2 · Shops & ordering", sub: "Who installs, where to buy" },
     { href: "/plan", label: "3 · Saved builds", sub: "Versions, share, status" },
