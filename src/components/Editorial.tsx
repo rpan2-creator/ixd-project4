@@ -57,7 +57,15 @@ function Words({ text, className = "", delay = 0, now = false }: { text: string;
   );
 }
 
-export const BAD_IMG = /logo|transparent|white_on|black-01|icon|badge|banner|favicon|placeholder|svg/i;
+export const BAD_IMG = /logo|transparent|white_on|black-01|icon|badge|banner|favicon|placeholder|svg|og[-_]image|open-graph|bpfb/i;
+/** Hand-picked build photos from the cases library for the manifesto collage. */
+const FLYERS = [
+  "https://news.csfrace.com/wp-content/uploads/2021/03/DSC01437.jpg",
+  "https://vossenwheels.com/wp-content/uploads/2021/02/BMW-M8-Hybrid-Forged-Series-HF-3-%C2%A9-Vossen-Wheels-2021-825.jpg",
+  "https://www.vividracing.com/blog/wp-content/uploads/VR_Forged_C8_Corvette-9.jpg",
+  "https://mvforged.com/wp-content/uploads/2024/04/bmw-m8-005.jpg",
+  "http://europeanautosource.com/cdn/shop/articles/bmw-m4-g82-carbon-aero-20-vff-103-carbon-graphite_51912010866_o.jpg?crop=center&height=1200&v=1681765612&width=1200",
+];
 
 export function EditorialHome() {
   const h = useHydrated();
@@ -112,7 +120,7 @@ function Hero({ start }: { start: { href: string; label: string } }) {
 
 function Manifesto() {
   const [cases, setCases] = useState<{ image?: string | null; title: string }[]>([]);
-  useEffect(() => { fetch("/api/cases?limit=40").then((r) => r.json()).then((j) => setCases((j.items ?? []).filter((c: { image?: string }) => c.image && !BAD_IMG.test(c.image)).slice(0, 5))).catch(() => {}); }, []);
+  useEffect(() => { setCases(FLYERS.map((image) => ({ image, title: "" }))); }, []);
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const spread = useTransform(scrollYProgress, [0.15, 0.55], [0, 1]);
