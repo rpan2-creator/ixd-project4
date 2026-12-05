@@ -8,7 +8,7 @@ import { CATEGORIES, Category, ebayUrl, searchUrl } from "@/lib/catalog";
 import { encodeConfig, lineItems, usd } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import dynamic from "next/dynamic";
-import { ErrorBox, Searching } from "@/components/LiveBits";
+import { ErrorBox } from "@/components/LiveBits";
 import { findShops, type NearShop } from "@/lib/osmShops";
 const ShopMap = dynamic(() => import("@/components/ShopMap").then((m) => m.ShopMap), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-white/[0.03]" /> });
 import { Chip, PageHero, SectionHead, useHydrated } from "@/components/ui";
@@ -91,7 +91,10 @@ export default function Shops() {
             {!location ? (
               <div className="rounded-3xl border border-line p-8 text-center text-sm text-muted">Add your city or ZIP above (or tap “Use my location”) to find shops that do this work near you.</div>
             ) : res.loading ? (
-              <Searching label={`Finding shops near ${location}…`} />
+              <div className="space-y-2.5">
+                <div className="px-1 text-xs text-muted">Finding auto shops around {location} on OpenStreetMap…</div>
+                {[0, 1, 2, 3].map((i) => <div key={i} className="h-[104px] animate-pulse rounded-2xl border border-line bg-white/[0.02]" style={{ animationDelay: `${i * 120}ms` }} />)}
+              </div>
             ) : res.error ? (
               <ErrorBox error={res.error} onRetry={() => setNonce((n) => n + 1)} />
             ) : (

@@ -20,7 +20,7 @@ export function ShopMap({ center, pins, active, onPick }: { center: [number, num
       L.current = mod;
       const m = mod.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false }).setView(center, 11);
       mod.control.zoom({ position: "bottomright" }).addTo(m);
-      mod.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/">CARTO</a>' }).addTo(m);
+      mod.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(m);
       map.current = m;
       draw();
     })();

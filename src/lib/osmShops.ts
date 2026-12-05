@@ -41,7 +41,7 @@ async function geocode(q: string): Promise<[number, number, string] | null> {
 }
 
 async function overpass(lat: number, lon: number, radius: number) {
-  const q = `[out:json][timeout:25];(nwr["shop"~"^(car_repair|tyres|car_parts|auto_body|car_tuning)$"](around:${radius},${lat},${lon});nwr["craft"~"^(car_repair|upholsterer|car_painter)$"](around:${radius},${lat},${lon}););out center tags 400;`;
+  const q = `[out:json][timeout:25];(nwr["shop"~"^(car_repair|tyres|car_parts|auto_body|car_tuning)$"](around:${radius},${lat},${lon});nwr["craft"~"^(car_repair|upholsterer|car_painter)$"](around:${radius},${lat},${lon}););out center tags 220;`;
   for (const host of ["https://overpass.kumi.systems/api/interpreter", "https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]) {
     try {
       const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "content-type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(20000) });
@@ -59,13 +59,17 @@ export async function findShops(near: string, cats: string[], make: string): Pro
   make = make.toLowerCase();
   const key = near.toLowerCase().trim();
   let hit = memo.get(key);
+  if (!hit && typeof localStorage !== "undefined") {
+    try { const c = JSON.parse(localStorage.getItem("osm-shops|" + key) ?? "null"); if (c && Date.now() - c.at < 7 * 864e5) hit = c.v; } catch { /* ignore */ }
+  }
   if (!hit) {
     const g = await geocode(near);
     if (!g) throw new Error(`Couldn't find “${near}” — try “City, State” or a ZIP code.`);
-    let els = await overpass(g[0], g[1], 25000);
-    if (els.length < 6) els = await overpass(g[0], g[1], 60000);
+    let els = await overpass(g[0], g[1], 16000);
+    if (els.length < 8) els = await overpass(g[0], g[1], 50000);
     hit = { center: [g[0], g[1]], place: g[2], els };
     memo.set(key, hit);
+    try { localStorage.setItem("osm-shops|" + key, JSON.stringify({ at: Date.now(), v: hit })); } catch { /* quota */ }
   }
   const { center, place, els } = hit;
   const seen = new Set<string>();
