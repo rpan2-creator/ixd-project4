@@ -305,7 +305,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
         <group rotation={a.rotation} scale={a.scale} position={a.offset}>
           <primitive object={root} />
         </group>
-        <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} />
+        <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} keys={{ lip: ae.picks?.lip, skirts: ae.picks?.skirts, diffuser: ae.picks?.diffuser, wing: ae.picks?.wing }} />
       </group>
       <group ref={wheelsRef} />
       {swap &&

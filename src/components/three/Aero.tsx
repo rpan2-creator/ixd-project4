@@ -1,5 +1,6 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { AeroFit } from "./analyze";
 import { carbonMaterial, gloss } from "./materials";
@@ -32,7 +33,7 @@ const along = (s: THREE.Shape, depth: number, center = true) => {
   return g;
 };
 
-export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint }: { lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material }) {
+export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint, keys = {} }: { lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material; keys?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", string>> }) {
   const mats = useMemo(() => {
     const carbon = carbonMaterial(14);
     const matte = carbonMaterial(14);
@@ -130,21 +131,22 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
   const strutX = Math.min(0.48, geo.span * 0.27);
   return (
     <group>
-      {lip && <mesh geometry={geo.lipG} material={mat} position={[0, f.lipY + 0.004, 0]} castShadow />}
+      {lip && <Flash key={`lip${keys.lip ?? ""}`}><mesh geometry={geo.lipG} material={mat} position={[0, f.lipY + 0.004, 0]} castShadow /></Flash>}
       {skirts && (
-        <>
+        <Flash key={`sk${keys.skirts ?? ""}`}>
           <mesh geometry={geo.skG} material={mat} position={[f.sillX - 0.005, f.sillY + 0.01, f.sillZ0]} castShadow />
           <mesh geometry={geo.skG} material={mat} position={[-f.sillX + 0.005, f.sillY + 0.01, f.sillZ0]} scale={[-1, 1, 1]} castShadow />
-        </>
+        </Flash>
       )}
       {diffuser && (
-        <group position={[0, f.diffY - 0.01, f.rear - 0.17]}>
+        <Flash key={`df${keys.diffuser ?? ""}`}><group position={[0, f.diffY - 0.01, f.rear - 0.17]}>
           <mesh geometry={geo.dif} material={mats.matte} />
           {[-0.6, -0.3, 0, 0.3, 0.6].map((t) => (
             <mesh key={t} geometry={geo.fin} material={mats.matte} position={[t * f.diffHalf, -0.05, 0.01]} />
           ))}
-        </group>
+        </group></Flash>
       )}
+      <Flash key={`w${wing}${keys.wing ?? ""}`}>
       {wing === "trunklip" && <mesh geometry={geo.tlG} material={mat} position={[0, f.deckY - 0.005, f.deckZ + 0.12]} castShadow />}
       {wing === "ducktail" && <mesh geometry={geo.dtG} material={mat} position={[0, f.deckY - 0.01, f.deckZ + 0.06]} castShadow />}
       {wing === "gtwing" && (
@@ -165,6 +167,38 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
           <mesh geometry={geo.plateG} material={mat} position={[-geo.span / 2 - 0.002, 0.28, 0.12]} />
         </group>
       )}
+      </Flash>
     </group>
   );
+}
+
+/** A freshly fitted part glows orange for a moment, so the change is impossible to miss. */
+function Flash({ children }: { children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  const t = useRef(0);
+  const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ff6a1f", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), []);
+  const overlays = useRef<THREE.Mesh[]>([]);
+  useEffect(() => {
+    const grp = g.current;
+    if (!grp) return;
+    const made: THREE.Mesh[] = [];
+    grp.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.userData.flash) return;
+      const ov = new THREE.Mesh(m.geometry, glow);
+      ov.userData.flash = true;
+      ov.scale.setScalar(1.015);
+      m.add(ov);
+      made.push(ov);
+    });
+    overlays.current = made;
+    return () => { for (const o of made) o.parent?.remove(o); };
+  }, [glow]);
+  useFrame((_, dt) => {
+    if (t.current > 1.6) return;
+    t.current += Math.min(dt, 1 / 30);
+    const k = t.current < 0.25 ? t.current / 0.25 : Math.max(0, 1 - (t.current - 0.25) / 1.35);
+    glow.opacity = 0.85 * k * (0.75 + 0.25 * Math.sin(t.current * 18));
+  });
+  return <group ref={g}>{children}</group>;
 }

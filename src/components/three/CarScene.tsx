@@ -73,9 +73,27 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     return () => { io.disconnect(); document.removeEventListener("visibilitychange", upd); };
   }, []);
   const shadowKey = useMemo(() => JSON.stringify([config?.height, config?.wheel, config?.aero, car?.url]) + (autoRotate ? "|spin" : ""), [config?.height, config?.wheel, config?.aero, car?.url, autoRotate]);
+  // close-ups aimed from the measured car (wheel position differs per model), the rest from the presets
+  const sceneObj = useRef<THREE.Scene | null>(null);
+  const adapt = (p: CamPreset): { pos: [number, number, number]; target: [number, number, number] } => {
+    const base = CAMS[p];
+    if (p !== "wheel" && p !== "exhaust") return base;
+    let car: THREE.Object3D | null = null;
+    sceneObj.current?.traverse((o) => { if (!car && o.userData?.isCar) car = o; });
+    if (!car) return base;
+    const box = new THREE.Box3().setFromObject(car as THREE.Object3D);
+    if (box.isEmpty()) return base;
+    const len = box.max.z - box.min.z, wid = box.max.x - box.min.x, hgt = box.max.y - box.min.y;
+    if (p === "wheel") {
+      const wx = box.min.x + wid * 0.06, wz = box.min.z + len * 0.19, wy = Math.max(0.3, hgt * 0.27);
+      return { pos: [wx - 1.75, wy + 0.25, wz - 1.15], target: [wx + 0.05, wy, wz] };
+    }
+    const ez = box.max.z, ey = Math.max(0.25, hgt * 0.22);
+    return { pos: [box.min.x + wid * 0.2 - 0.6, ey + 0.12, ez + 2.6], target: [box.min.x + wid * 0.32, ey, ez - 0.2] };
+  };
   useImperativeHandle(ref, () => ({
     goto: (p) => {
-      const c = CAMS[p];
+      const c = adapt(p);
       cc.current?.setLookAt(...c.pos, ...c.target, true);
     },
     rotate: (deg) => cc.current?.rotate((deg * Math.PI) / 180, 0, true),
@@ -96,6 +114,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
       <div className="relative h-full w-full">
       <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
         <AspectFov base={fov} />
+        <GrabScene into={sceneObj} />
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
         <fog attach="fog" args={[s.bg, mode === "paper" ? 18 : 12, mode === "paper" ? 40 : 26]} />
         <ambientLight intensity={s.ambient} />
@@ -314,5 +333,11 @@ function AspectFov({ base }: { base: number }) {
     const f = aspect >= ref ? base : Math.min(75, (2 * Math.atan((Math.tan((base * Math.PI) / 360) * ref) / aspect) * 180) / Math.PI);
     if (Math.abs(cam.fov - f) > 0.1) { cam.fov = f; cam.updateProjectionMatrix(); }
   }, [camera, size.width, size.height, base]);
+  return null;
+}
+
+function GrabScene({ into }: { into: React.MutableRefObject<THREE.Scene | null> }) {
+  const { scene } = useThree();
+  useEffect(() => { into.current = scene; }, [scene, into]);
   return null;
 }

@@ -107,6 +107,27 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
     if (camFor[c]) goto(camFor[c]!);
   };
 
+  // every part change flies the camera to that part (it also flashes on the car)
+  const prevAero = useRef(config.aero);
+  const prevParts = useRef({ wheel: config.wheel?.id, height: config.height, exhaust: config.exhaust.system, tint: config.tint, lights: JSON.stringify(config.lighting), carbon: (config.carbon ?? []).join() });
+  useEffect(() => {
+    const a = prevAero.current, b = config.aero;
+    const changed = (k: "lip" | "skirts" | "diffuser") => a[k] !== b[k] || a.picks?.[k] !== b.picks?.[k];
+    if (changed("lip")) goto("front");
+    else if (changed("skirts")) goto("side");
+    else if (changed("diffuser") || a.wing !== b.wing || a.picks?.wing !== b.picks?.wing) goto("rear");
+    prevAero.current = b;
+    const p = prevParts.current, n = { wheel: config.wheel?.id, height: config.height, exhaust: config.exhaust.system, tint: config.tint, lights: JSON.stringify(config.lighting), carbon: (config.carbon ?? []).join() };
+    if (p.wheel !== n.wheel) goto("wheel");
+    else if (p.height !== n.height) goto("side");
+    else if (p.exhaust !== n.exhaust) goto("exhaust");
+    else if (p.tint !== n.tint) goto("front");
+    else if (p.lights !== n.lights) goto("rear");
+    else if (p.carbon !== n.carbon) goto("gt");
+    prevParts.current = n;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config]);
+
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input,textarea,select")) return;
@@ -835,41 +856,61 @@ const SLOTS: { slot: "lip" | "skirts" | "diffuser" | "wing"; label: string }[] =
   { slot: "diffuser", label: "Rear diffuser" },
   { slot: "wing", label: "Spoiler / wing" },
 ];
+type LibPart = { id: string; brand: string; name: string; price_from: number | null; price_to: number | null; image: string | null; url: string | null; vehicle: string | null; fit?: "fits" | "check" | "no"; render?: { slot?: string; wing?: string; carbon?: string } | null };
 function AeroPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
   const car = useStore((s) => s.car);
-  const products = useMemo(() => aeroFor(car?.make, car?.model), [car?.make, car?.model]);
+  const builtIn = useMemo(() => aeroFor(car?.make, car?.model), [car?.make, car?.model]);
+  const [lib, setLib] = useState<LibPart[] | null>(null);
+  useEffect(() => {
+    let off = false;
+    fetch(`/api/parts?cat=aero&limit=300${car ? `&vehicle=${encodeURIComponent(`${car.make} ${car.model}`)}` : ""}`).then((r) => r.json()).then((j) => !off && setLib(j.items ?? [])).catch(() => !off && setLib([]));
+    return () => { off = true; };
+  }, [car?.make, car?.model]);
   const isOn = (slot: string) => (slot === "wing" ? config.aero.wing !== "none" : config.aero[slot as "lip" | "skirts" | "diffuser"]);
-  const choose = (slot: "lip" | "skirts" | "diffuser" | "wing", id: string | null) =>
+  const choose = (slot: "lip" | "skirts" | "diffuser" | "wing", id: string | null, wing?: string, meta?: LibPart) =>
     set((c) => {
       const p = id ? AERO_PRODUCTS.find((x) => x.id === id) : undefined;
       const picks = { ...(c.aero.picks ?? {}), [slot]: id ?? undefined };
-      if (slot === "wing") return { ...c, aero: { ...c.aero, picks, wing: id ? p?.wing ?? "gtwing" : "none" } };
-      return { ...c, aero: { ...c.aero, picks, [slot]: !!id } };
+      const partMeta = meta && id ? { ...(c.partMeta ?? {}), [id]: { brand: meta.brand, name: meta.name, low: meta.price_from, high: meta.price_to, url: meta.url, image: meta.image } } : c.partMeta;
+      if (slot === "wing") return { ...c, partMeta, aero: { ...c.aero, picks, wing: id ? ((wing ?? p?.wing ?? "gtwing") as BuildConfig["aero"]["wing"]) : "none" } };
+      return { ...c, partMeta, aero: { ...c.aero, picks, [slot]: !!id } };
     });
+  type Item = { id: string; brand: string; name: string; low?: number | null; high?: number | null; image?: string | null; fits: boolean; wing?: string; meta?: LibPart };
+  const itemsFor = (slot: string): Item[] => {
+    const fromLib = (lib ?? []).filter((p) => p.render?.slot === slot).map((p) => ({ id: p.id, brand: p.brand, name: p.name, low: p.price_from, high: p.price_to, image: p.image, fits: p.fit === "fits", wing: p.render?.wing, meta: p }));
+    const fromBuiltIn = builtIn.filter((p) => p.slot === slot).map((p) => ({ id: p.id, brand: p.brand, name: p.name, low: p.price[0], high: p.price[1], image: null, fits: !!p.listed, wing: p.wing }));
+    return [...fromLib, ...fromBuiltIn].sort((x, y) => Number(y.fits) - Number(x.fits) || Number(!!y.image) - Number(!!x.image));
+  };
   return (
     <div className="space-y-5">
       {SLOTS.map(({ slot, label }) => {
-        const list = products.filter((p) => p.slot === slot).sort((a, b) => Number(b.listed) - Number(a.listed));
+        const list = itemsFor(slot);
         const pick = config.aero.picks?.[slot];
         return (
           <div key={slot}>
             <div className="mb-2 flex items-center justify-between">
-              <div className="hud-label">{label}</div>
+              <div className="hud-label">{label} <span className="text-white/35">· {list.length}</span></div>
               {isOn(slot) && <button onClick={() => choose(slot, null)} className="text-[11px] text-muted hover:text-ink">Remove</button>}
             </div>
-            <div className="space-y-1.5">
-              {list.map((p) => {
+            <div className="grid grid-cols-2 gap-2">
+              {list.slice(0, 12).map((p) => {
                 const on = pick === p.id && isOn(slot);
                 return (
-                  <button key={p.id} onClick={() => choose(slot, on ? null : p.id)} className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-left transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
-                    <span className="min-w-0">
-                      <span className="block text-[10px] uppercase tracking-wider text-muted">{p.brand}{p.listed && p.makes ? <span className="ml-1.5 text-ok">· lists your car</span> : null}</span>
-                      <span className="block truncate text-xs">{p.name}</span>
-                    </span>
-                    <span className="shrink-0 text-right text-[11px] tabular-nums text-accent2">{usd(p.price[0])}–{usd(p.price[1])}</span>
+                  <button key={p.id} onClick={() => choose(slot, on ? null : p.id, p.wing, p.meta)} className={`group overflow-hidden rounded-2xl border text-left transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+                    <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-white">
+                      {p.image ? <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain p-2 transition group-hover:scale-105" /> : <AeroShape slot={slot} wing={p.wing} />}
+                      {p.fits && <span className="absolute left-1.5 top-1.5 rounded-full bg-ok/90 px-1.5 py-0.5 text-[9px] font-semibold text-black">Fits your car</span>}
+                      {on && <span className="absolute right-1.5 top-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-black">On car</span>}
+                    </div>
+                    <div className="p-2.5">
+                      <div className="truncate text-[9.5px] uppercase tracking-wider text-muted">{p.brand}</div>
+                      <div className="line-clamp-2 min-h-[30px] text-[11.5px] leading-tight">{p.name}</div>
+                      <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.low ? `${usd(p.low)}${p.high && p.high !== p.low ? `–${usd(p.high)}` : ""}` : "See retailer"}</div>
+                    </div>
                   </button>
                 );
               })}
+              {lib === null && <div className="col-span-2 text-xs text-muted">Loading the parts library…</div>}
             </div>
           </div>
         );
@@ -878,11 +919,16 @@ function AeroPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildCo
         <div className="hud-label mb-2">Trim pieces</div>
         <Seg value={config.aero.trim} options={[{ v: "stock", l: "Factory" }, { v: "carbon", l: "Carbon" }, { v: "black", l: "Gloss black" }]} onChange={(v) => set((c) => ({ ...c, aero: { ...c.aero, trim: v as BuildConfig["aero"]["trim"] } }))} />
       </div>
-      <Note>Shapes are fitted to your car&rsquo;s measured body. Brand parts are platform-specific — &ldquo;lists your car&rdquo; means the brand sells one for your model; confirm the part number for your year.</Note>
+      <Note>Picking a part fits it to your car&rsquo;s measured body and flies the camera there. The 3D shape is representative of the part type (splitter, ducktail, swan-neck…); the photo and specs are the real product — confirm the part number for your year before buying.</Note>
     </div>
   );
 }
 
+/** Product-type silhouette when a part has no photo yet. */
+function AeroShape({ slot, wing }: { slot: string; wing?: string }) {
+  const d = slot === "lip" ? "M8 34 L 92 34 L 86 40 L 14 40 Z M10 30 Q 50 22 90 30" : slot === "skirts" ? "M6 34 L 94 30 L 94 36 L 6 40 Z" : slot === "diffuser" ? "M10 26 L 90 26 L 84 40 L 16 40 Z M30 26 L 26 40 M50 26 L50 40 M70 26 L 74 40" : wing === "ducktail" ? "M10 36 Q 60 34 90 22 L 92 30 Q 60 40 10 40 Z" : wing === "swan" ? "M8 16 L 92 16 L 92 22 L 8 22 Z M30 22 Q 26 32 34 40 M70 22 Q 66 32 74 40" : wing === "trunklip" ? "M10 36 Q 50 34 90 30 L 90 34 Q 50 40 10 40 Z" : "M8 14 L 92 14 L 92 20 L 8 20 Z M32 20 L 32 40 M68 20 L 68 40";
+  return <svg viewBox="0 0 100 50" className="h-1/2 w-3/4" fill="#1b1b20" stroke="#1b1b20" strokeWidth="1.6" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+}
 
 /* ── exhaust: simulated note + what changes ── */
 function SoundCheck({ system }: { system: string }) {
@@ -968,16 +1014,43 @@ function PowerPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildC
 
 /* ── carbon body panels ── */
 function CarbonPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+  const car = useStore((s) => s.car);
   const on = config.carbon ?? [];
   const [avail, setAvail] = useState<string[] | null>(null);
+  const [lib, setLib] = useState<LibPart[]>([]);
   useEffect(() => { const t = setInterval(() => { const p = (window as unknown as { __panels?: string[] }).__panels; if (p) setAvail(p); }, 800); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    let off = false;
+    fetch(`/api/parts?cat=aero&limit=300${car ? `&vehicle=${encodeURIComponent(`${car.make} ${car.model}`)}` : ""}`).then((r) => r.json()).then((j) => !off && setLib((j.items ?? []).filter((p: LibPart) => p.render?.carbon))).catch(() => {});
+    return () => { off = true; };
+  }, [car?.make, car?.model]);
+  const toggle = (id: string, meta?: LibPart) => set((x) => {
+    const cur = x.carbon ?? [];
+    const partMeta = meta ? { ...(x.partMeta ?? {}), [`carbon:${id}`]: { brand: meta.brand, name: meta.name, low: meta.price_from, high: meta.price_to, url: meta.url, image: meta.image } } : x.partMeta;
+    return { ...x, partMeta, carbon: cur.includes(id) ? cur.filter((y) => y !== id) : [...cur, id] };
+  });
   return (
     <div>
       <div className="hud-label mb-2">Carbon body panels</div>
-      <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
         {CARBON_PARTS.map((c) => {
           const shown = !avail || avail.includes(c.id);
-          return <Toggle key={c.id} on={on.includes(c.id)} title={c.name} sub={`${usd(c.price[0])}–${usd(c.price[1])} · ${c.weight}${shown ? "" : " · priced, not drawn on this 3D model"}`} onClick={() => set((x) => ({ ...x, carbon: on.includes(c.id) ? on.filter((y) => y !== c.id) : [...on, c.id] }))} />;
+          const brandParts = lib.filter((p) => p.render?.carbon === c.id).sort((x, y) => Number(y.fit === "fits") - Number(x.fit === "fits") || Number(!!y.image) - Number(!!x.image));
+          const hero = brandParts.find((p) => p.image);
+          const isOn = on.includes(c.id);
+          return (
+            <button key={c.id} onClick={() => toggle(c.id, brandParts[0])} className={`overflow-hidden rounded-2xl border text-left transition ${isOn ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+              <div className="relative flex aspect-[4/3] items-center justify-center bg-[radial-gradient(circle_at_30%_30%,#3a3a40,#121215)]">
+                {hero?.image ? <img src={hero.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <span className="text-[11px] uppercase tracking-[0.2em] text-white/40">{c.id}</span>}
+                {isOn && <span className="absolute right-1.5 top-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-black">On car</span>}
+              </div>
+              <div className="p-2.5">
+                <div className="text-[11.5px] font-semibold">{c.name}</div>
+                <div className="text-[10.5px] text-muted">{brandParts.length ? `${brandParts.length} brand option${brandParts.length > 1 ? "s" : ""}` : c.weight}{shown ? "" : " · priced, not drawn here"}</div>
+                <div className="mt-1 text-[11px] tabular-nums text-accent2">{usd(c.price[0])}–{usd(c.price[1])}</div>
+              </div>
+            </button>
+          );
         })}
       </div>
     </div>

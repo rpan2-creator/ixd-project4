@@ -16,6 +16,7 @@ export type BuildConfig = {
   interior: { leather: string };
   power?: string[]; // engine / performance parts (POWER_MODS ids)
   carbon?: string[]; // carbon body panels (CARBON_PARTS ids)
+  partMeta?: Record<string, { brand: string; name: string; low?: number | null; high?: number | null; url?: string | null; image?: string | null }>; // library parts picked in the studio
 };
 
 export const STOCK: BuildConfig = {
@@ -151,6 +152,12 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
   for (const id of aeroOn) {
     const slot = slotOf(id);
     const pick = slot ? AERO_PRODUCTS.find((p) => p.id === a.picks?.[slot]) : undefined;
+    const meta = slot && a.picks?.[slot] ? c.partMeta?.[a.picks[slot]!] : undefined;
+    if (!pick && meta) {
+      const lo = meta.low ?? 600, hi = meta.high ?? meta.low ?? 1500;
+      L.push({ cat: "aero", name: `${meta.brand} ${meta.name}`, detail: "From the OFFSET parts library", qty: 1, low: lo, high: hi, install: [150, 400], fit: genericConfirm, reason: v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: "Retailer price", buy: `${meta.brand} ${meta.name}` });
+      continue;
+    }
     if (pick) {
       L.push({ cat: "aero", name: `${pick.brand} ${pick.name}`, detail: pick.note ?? `${pick.finish} finish`, qty: 1, low: pick.price[0], high: pick.price[1], install: pick.install, fit: genericConfirm, reason: v ? `Confirm ${pick.brand} lists your ${v.make} ${v.model}` : "Add your car", source: "Est. range", buy: `${pick.brand} ${v ? `${v.make} ${v.model} ` : ""}${pick.name}` });
       continue;
