@@ -26,7 +26,7 @@ const GENERIC_COLORS: CarColor[] = [
 ];
 
 /** OEM-configurator style car picker: the 3D car updates live as you pick model, year and colour. */
-export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
+export function CarConfigurator({ onSaved, startNew = false }: { onSaved?: (c: MyCar) => void; startNew?: boolean }) {
   const router = useRouter();
   const active = useStore((s) => s.car);
   const garage = useStore((s) => s.garage);
@@ -35,13 +35,14 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
   const removeCar = useStore((s) => s.removeCar);
   const notify = useStore((s) => s.notify);
 
-  const [editingId, setEditingId] = useState<string | undefined>(active?.id);
-  const [make, setMake] = useState(active?.make ?? "");
-  const [model, setModel] = useState(active?.model ?? "");
-  const [year, setYear] = useState(active?.year ?? 2024);
-  const [trim, setTrim] = useState(active?.trim ?? "");
-  const [color, setColor] = useState<CarColor | undefined>(active?.color);
-  const [step, setStep] = useState<Step>(active ? null : "make");
+  const seed = startNew ? undefined : active;
+  const [editingId, setEditingId] = useState<string | undefined>(seed?.id);
+  const [make, setMake] = useState(seed?.make ?? "");
+  const [model, setModel] = useState(seed?.model ?? "");
+  const [year, setYear] = useState(seed?.year ?? 2024);
+  const [trim, setTrim] = useState(seed?.trim ?? "");
+  const [color, setColor] = useState<CarColor | undefined>(seed?.color);
+  const [step, setStep] = useState<Step>(seed ? null : "make");
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setStep(null); };
     window.addEventListener("keydown", k);

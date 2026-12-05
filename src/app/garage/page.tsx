@@ -1,22 +1,34 @@
 "use client";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { AnimatePresence } from "framer-motion";
+import { Showcase } from "@/components/Showcase";
+import type { MyCar, SavedPlan } from "@/lib/store";
+import { STOCK } from "@/lib/build";
 import { ArrowRight, Camera, Database, Eye, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CarConfigurator } from "@/components/CarConfigurator";
 import { useHydrated } from "@/components/ui";
 
 export default function Garage() {
+  return <Suspense fallback={<div className="h-screen bg-[#060608]" />}><GarageInner /></Suspense>;
+}
+
+function GarageInner() {
   const h = useHydrated();
   const car = useStore((s) => s.car);
+  const garage = useStore((s) => s.garage);
   const setCar = useStore((s) => s.setCar);
   const router = useRouter();
+  const sp = useSearchParams();
+  const mode = sp.get("new") ? "new" : sp.get("edit") ? "edit" : "list";
   if (!h) return <div className="h-screen bg-[#060608]" />;
+  if (mode === "list" && garage.length) return <GarageList />;
   return (
     <>
-      <CarConfigurator onSaved={() => router.push("/")} />
+      <CarConfigurator key={mode} startNew={mode === "new" || !garage.length} onSaved={() => router.push("/garage")} />
       {car && (
         <section className="mx-auto grid max-w-[1500px] gap-6 px-5 py-20 md:px-10 lg:grid-cols-3">
           <div className="rounded-3xl border border-line p-6">
@@ -121,5 +133,86 @@ function PhotoBox() {
         />
       </label>
     </div>
+  );
+}
+
+
+/** My garage: every car the user built, and under each car its saved builds (open one → the reveal). */
+function GarageList() {
+  const garage = useStore((s) => s.garage);
+  const active = useStore((s) => s.car);
+  const saved = useStore((s) => s.saved);
+  const switchCar = useStore((s) => s.switchCar);
+  const openSaved = useStore((s) => s.openSaved);
+  const removeCar = useStore((s) => s.removeCar);
+  const router = useRouter();
+  const [reveal, setReveal] = useState<{ car: MyCar; plan: SavedPlan } | null>(null);
+  const buildsOf = (c: MyCar) => saved.filter((p) => p.car && (p.car.id === c.id || (p.car.make === c.make && p.car.model === c.model && p.car.year === c.year)));
+  return (
+    <div className="min-h-screen bg-[#060608] pb-24 pt-28">
+      <div className="mx-auto max-w-[1400px] px-5 md:px-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="hud-label">My garage</div>
+            <h1 className="font-display mt-2 text-[clamp(40px,6vw,88px)] leading-[0.95]">{garage.length} car{garage.length > 1 ? "s" : ""}, {saved.length} build{saved.length === 1 ? "" : "s"}</h1>
+          </div>
+          <Link href="/garage?new=1" className="flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-black"><Plus size={15} /> Add a car</Link>
+        </div>
+        <div className="mt-10 space-y-6">
+          {garage.map((c, i) => {
+            const builds = buildsOf(c);
+            const isActive = active?.id === c.id;
+            return (
+              <motion.div key={c.id} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className={`overflow-hidden rounded-[28px] border ${isActive ? "border-accent/50" : "border-line"} bg-[radial-gradient(ellipse_at_30%_0%,#1a1b20,#0b0b0e_70%)]`}>
+                <div className="grid gap-0 md:grid-cols-[1.25fr_1fr]">
+                  <div className="relative flex min-h-[240px] items-center justify-center overflow-hidden p-6">
+                    <div className="absolute inset-x-10 bottom-10 h-10 rounded-[50%] bg-black/60 blur-xl" />
+                    <CarProfile hex={c.color?.hex ?? "#666"} />
+                    <span className="absolute left-5 top-5 text-[11px] uppercase tracking-[0.25em] text-white/40">{String(i + 1).padStart(2, "0")}</span>
+                  </div>
+                  <div className="flex flex-col p-6 md:border-l md:border-line">
+                    <div className="text-[11px] uppercase tracking-[0.2em] text-white/50">{c.make}</div>
+                    <div className="font-display mt-1 text-3xl">{c.model} <span className="text-white/40">{c.trim}</span></div>
+                    <div className="mt-1 text-[12.5px] text-white/60">{[c.year, c.gen, c.color?.name].filter(Boolean).join(" · ")}</div>
+                    {c.trimSpec?.hp ? <div className="mt-4 grid grid-cols-3 gap-3 text-center">{[[c.trimSpec.hp, "hp"], [c.trimSpec.drive ?? "—", "drive"], [c.trimSpec.zero60_s ? `${c.trimSpec.zero60_s}s` : "—", "0–60"]].map(([v, l]) => <div key={String(l)} className="rounded-xl bg-white/[0.04] py-2"><div className="text-lg font-semibold">{v}</div><div className="text-[10px] text-white/45">{l}</div></div>)}</div> : null}
+                    <div className="mt-5 hud-label">Builds of this car</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {builds.length ? builds.map((b) => (
+                        <div key={b.id} className="flex items-center gap-1 rounded-full border border-line bg-white/[0.03] py-1 pl-3 pr-1 text-[12px]">
+                          {b.name}
+                          <button onClick={() => setReveal({ car: c, plan: b })} className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-black hover:bg-accent">Reveal</button>
+                          <button onClick={() => { openSaved(b.id); router.push("/preview?tab=configure"); }} className="rounded-full px-2.5 py-1 text-[11px] text-white/70 hover:bg-white/10">Edit</button>
+                        </div>
+                      )) : <span className="text-[12px] text-white/45">No saved builds yet.</span>}
+                    </div>
+                    <div className="mt-auto flex flex-wrap gap-2 pt-6">
+                      <button onClick={() => { if (!isActive) switchCar(c.id!); router.push("/preview?tab=configure"); }} className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-accent">Modify in Studio <ArrowRight size={13} /></button>
+                      <button onClick={() => { if (!isActive) switchCar(c.id!); router.push(`/garage?edit=${c.id}`); }} className="flex items-center gap-2 rounded-full border border-line px-4 py-2 text-[13px] hover:border-line2"><Pencil size={13} /> Edit spec</button>
+                      <Link href="/inspiration" onClick={() => { if (!isActive) switchCar(c.id!); }} className="flex items-center gap-2 rounded-full border border-line px-4 py-2 text-[13px] hover:border-line2"><Eye size={13} /> Builds of this car</Link>
+                      <button onClick={() => confirm(`Remove ${c.year} ${c.make} ${c.model}?`) && removeCar(c.id!)} className="ml-auto rounded-full p-2 text-white/40 hover:text-white" aria-label="Remove car"><Trash2 size={14} /></button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+      <AnimatePresence>{reveal && <Showcase car={reveal.car} config={reveal.plan.config ?? STOCK} name={reveal.plan.name} onClose={() => setReveal(null)} onStudio={() => { openSaved(reveal.plan.id); router.push("/preview?tab=configure"); }} />}</AnimatePresence>
+    </div>
+  );
+}
+
+/** Side profile drawn in the car's own colour (light, instant — the 3D car lives in the Studio). */
+function CarProfile({ hex }: { hex: string }) {
+  return (
+    <svg viewBox="0 0 420 140" className="relative w-full max-w-[520px]" aria-hidden>
+      <defs>
+        <linearGradient id={`b${hex.slice(1)}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".35" /><stop offset=".35" stopColor={hex} /><stop offset="1" stopColor="#000" stopOpacity=".55" /></linearGradient>
+      </defs>
+      <path d="M18 96 C 34 92 46 86 66 82 L 120 72 C 150 50 182 38 228 36 C 276 34 312 46 344 66 L 384 72 C 402 75 412 84 412 96 L 410 104 L 18 106 Z" fill={`url(#b${hex.slice(1)})`} stroke="#ffffff22" />
+      <path d="M140 70 C 164 52 190 44 226 43 C 262 42 290 52 312 66 Z" fill="#0b0c10" opacity=".85" />
+      {[98, 340].map((x) => <g key={x}><circle cx={x} cy={104} r={26} fill="#0c0c0f" /><circle cx={x} cy={104} r={17} fill="none" stroke="#9a9ca2" strokeWidth="5" strokeDasharray="6 4" /></g>)}
+    </svg>
   );
 }
