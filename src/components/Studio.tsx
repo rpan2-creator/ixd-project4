@@ -146,6 +146,20 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
     return () => window.removeEventListener("keydown", k);
   }, [undo, redo]);
 
+  // keep a still of this car for the garage list (captured once the model has settled)
+  useEffect(() => {
+    if (!analysis || !car?.id) return;
+    const t = setTimeout(() => {
+      const src = document.querySelector("canvas") as HTMLCanvasElement | null;
+      if (!src || !src.width) return;
+      const c = document.createElement("canvas");
+      c.width = 720; c.height = Math.round((720 * src.height) / src.width);
+      c.getContext("2d")?.drawImage(src, 0, 0, c.width, c.height);
+      try { localStorage.setItem(`offset-thumb-${car.id}`, c.toDataURL("image/webp", 0.82)); } catch {}
+    }, 3500);
+    return () => clearTimeout(t);
+  }, [analysis, car?.id, config.paint.color, config.wheel?.id]);
+
   const ts = useTrimSpec(car);
   if (!h) return <div className="h-[100svh] bg-[#060608]" />;
 

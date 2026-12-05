@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Showcase } from "@/components/Showcase";
 import { MyCarScene } from "@/components/MyCarScene";
@@ -140,6 +140,12 @@ function PhotoBox() {
 
 
 /** My garage: every car the user built, and under each car its saved builds (open one → the reveal). */
+function Thumb({ id, hex }: { id?: string; hex: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => { try { setSrc(id ? localStorage.getItem(`offset-thumb-${id}`) : null); } catch {} }, [id]);
+  return src ? <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <CarProfile hex={hex} />;
+}
+
 function GarageList() {
   const garage = useStore((s) => s.garage);
   const active = useStore((s) => s.car);
@@ -187,7 +193,7 @@ function GarageList() {
                 <div className="grid gap-0 md:grid-cols-[1.25fr_1fr]">
                   <div className="relative flex min-h-[240px] items-center justify-center overflow-hidden p-6">
                     <div className="absolute inset-x-10 bottom-10 h-10 rounded-[50%] bg-black/60 blur-xl" />
-                    <CarProfile hex={c.color?.hex ?? "#666"} />
+                    <Thumb id={c.id} hex={c.color?.hex ?? "#666"} />
                     <span className="absolute left-5 top-5 text-[11px] uppercase tracking-[0.25em] text-white/40">{String(i + 1).padStart(2, "0")}</span>
                   </div>
                   <div className="flex flex-col p-6 md:border-l md:border-line">
