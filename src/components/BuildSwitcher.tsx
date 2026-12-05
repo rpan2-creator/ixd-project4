@@ -78,3 +78,63 @@ export function BuildSwitcher({ className = "", tone = "dark" }: { className?: s
     </div>
   );
 }
+
+/** GT7 garage carousel: ‹ • • ◉ • › across every car in the garage and every saved build of each. */
+export function GarageCarousel({ onSwitch }: { onSwitch: (dir: number, apply: () => void) => void }) {
+  const garage = useStore((s) => s.garage);
+  const saved = useStore((s) => s.saved);
+  const car = useStore((s) => s.car);
+  const active = useStore((s) => s.activeBuild);
+  const config = useStore((s) => s.config);
+  const switchCar = useStore((s) => s.switchCar);
+  const openSaved = useStore((s) => s.openSaved);
+  const load = useStore((s) => s.load);
+  const save = useStore((s) => s.save);
+  const notify = useStore((s) => s.notify);
+  const [naming, setNaming] = useState(false);
+  const items = useMemo(() => garage.flatMap((g) => [{ car: g, build: null as SavedPlan | null }, ...buildsFor(saved, g).map((b) => ({ car: g, build: b }))]), [garage, saved]);
+  const idx = Math.max(0, items.findIndex((x) => x.car.id === car?.id && (x.build ? x.build.id === active : !active)));
+  const cur = items[idx];
+  const activeBuild = cur?.build ?? null;
+  const dirty = activeBuild ? JSON.stringify(activeBuild.config) !== JSON.stringify(config) : JSON.stringify(config) !== JSON.stringify(STOCK);
+  const go = (to: number) => {
+    const n = items[(to + items.length) % items.length];
+    if (!n || n === cur) return;
+    onSwitch(to > idx ? 1 : -1, () => {
+      if (n.car.id !== car?.id) switchCar(n.car.id!);
+      if (n.build) openSaved(n.build.id);
+      else { load(STOCK); useStore.setState({ activeBuild: undefined }); }
+    });
+  };
+  if (!car || !cur) return null;
+  return (
+    <div className="absolute inset-x-0 bottom-[112px] z-20 flex flex-col items-center gap-2 px-3 md:bottom-[124px]">
+      <div className="flex items-center gap-2 text-[11px] text-white/70">
+        <span className="font-semibold text-white">{cur.car.make} {cur.car.model}</span>
+        <span className="text-white/30">·</span>
+        <span>{cur.build ? cur.build.name : "Base"}</span>
+        {dirty && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Unsaved changes" />}
+      </div>
+      <div className="flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1.5 backdrop-blur">
+        <button onClick={() => go(idx - 1)} disabled={items.length < 2} aria-label="Previous" className="flex h-7 w-7 items-center justify-center rounded-full text-white/70 hover:bg-white/10 disabled:opacity-30">‹</button>
+        {items.map((x, k) => (
+          <button key={`${x.car.id}${x.build?.id ?? ""}`} onClick={() => go(k)} title={`${x.car.model} · ${x.build ? x.build.name : "Base"}`} aria-label={`${x.car.model} ${x.build ? x.build.name : "Base"}`} className="flex h-6 items-center justify-center px-0.5">
+            <motion.span layout className={`block rounded-full ${k === idx ? "h-2.5 w-6 bg-white" : x.build ? "h-1.5 w-1.5 bg-white/40" : "h-2 w-2 border border-white/60"}`} />
+          </button>
+        ))}
+        <button onClick={() => go(idx + 1)} disabled={items.length < 2} aria-label="Next" className="flex h-7 w-7 items-center justify-center rounded-full text-white/70 hover:bg-white/10 disabled:opacity-30">›</button>
+        <span className="mx-1 h-4 w-px bg-white/15" />
+        {naming ? (
+          <form onSubmit={(e) => { e.preventDefault(); const name = (new FormData(e.currentTarget).get("n") as string)?.trim() || `Build ${buildsFor(saved, car).length + 1}`; save(name); setNaming(false); notify(`Saved “${name}”`); }} className="flex items-center gap-1">
+            <input name="n" autoFocus placeholder={`Build ${buildsFor(saved, car).length + 1}`} className="w-28 rounded-full bg-white/10 px-3 py-1 text-xs outline-none" />
+            <button className="rounded-full bg-accent p-1 text-black" aria-label="Save"><Check size={12} /></button>
+          </form>
+        ) : (
+          <button onClick={() => (activeBuild && dirty ? (save(activeBuild.name, activeBuild.id), notify(`Updated “${activeBuild.name}”`)) : setNaming(true))} className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-accent hover:bg-white/10">
+            <Plus size={12} /> {activeBuild && dirty ? "Save changes" : "Save as build"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,10 +1,10 @@
 "use client";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, animate, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Gauge, Play, Square, Image as ImageIcon, Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
+import { MoreHorizontal, Target, Gauge, Play, Square, Image as ImageIcon, Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
 import { AERO, AERO_PRODUCTS, BRAKES, aeroFor, makePaints, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, paintName, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
@@ -16,6 +16,7 @@ import { Showcase } from "@/components/Showcase";
 import { useSceneFor } from "@/lib/useMyScene";
 import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
 import { CARBON_PARTS, EXHAUST_GAIN, POWER_MODS, engineFor, estimate, playExhaust, stopExhaust } from "@/lib/power";
+import { GarageCarousel } from "@/components/BuildSwitcher";
 import { WheelThumb } from "@/components/RimIcon";
 import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
 
@@ -54,6 +55,18 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const [mode, setMode] = useState<SceneMode>("garage");
   const [cam, setCam] = useState<CamPreset>("gt");
   const [compare, setCompare] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [hot, setHot] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // GT7-style slide: the car drives out, the next car / build drives in
+  const slide = async (dir: number, apply: () => void) => {
+    const el = stageRef.current;
+    if (!el) return apply();
+    await animate(el, { x: dir > 0 ? "-55vw" : "55vw", opacity: 0 }, { duration: 0.35, ease: [0.7, 0, 0.84, 0] });
+    apply();
+    animate(el, { x: [dir > 0 ? "55vw" : "-55vw", "0vw"], opacity: [0, 1] }, { duration: 0.75, ease: [0.16, 1, 0.3, 1] });
+  };
   const [saveOpen, setSaveOpen] = useState(false);
   const scene = useRef<SceneHandle>(null);
   const [wide, setWide] = useState(true);
@@ -105,137 +118,155 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
 
   const wheelM = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : null;
   const drop = HEIGHTS.find((x) => x.id === config.height)?.inches ?? 0;
-  const aeroN = (["lip", "skirts", "diffuser"] as const).filter((k) => config.aero[k]).length + (config.aero.wing !== "none" && config.aero.wing ? 1 : 0);
+  const aeroN = (["lip", "skirts", "diffuser"] as const).filter((k) => config.aero[k]).length + (config.aero.wing !== "none" && config.aero.wing ? 1 : 0) + (config.carbon?.length ?? 0);
   const eng = engineFor(car?.make, car?.model);
-  const pw = estimate(eng, config.power ?? [], config.exhaust.system);
+  const ts = car?.trimSpec;
+  const baseHp = ts?.hp ?? eng?.hp;
+  const pw = estimate(baseHp ? { ...(eng ?? { cyl: ts?.cyl ?? 6, turbo: /turbo/i.test(ts?.aspiration ?? "") }), hp: baseHp, tq: ts?.tq_lbft ?? eng?.tq ?? 0, cyl: ts?.cyl ?? eng?.cyl ?? 6, turbo: ts?.aspiration ? /turbo|super/i.test(ts.aspiration) : eng?.turbo ?? true } : eng, config.power ?? [], config.exhaust.system);
+  // GT7 sheet: factory performance first, then what has been changed
+  const perf: [string, string][] = [
+    ["Displacement", ts?.disp_cc ? `${ts.disp_cc.toLocaleString()} cc` : eng?.cyl ? `${eng.cyl}-cyl` : "—"],
+    ["Drivetrain", ts?.drive ?? "—"],
+    ["Max power", baseHp ? `${baseHp} hp${pw.pct[1] > 0 && pw.hp ? ` → ${pw.hp}` : ""}` : "—"],
+    ["Max torque", ts?.tq_lbft ?? eng?.tq ? `${ts?.tq_lbft ?? eng?.tq} lb-ft${pw.pct[1] > 0 && pw.tq ? ` → ${pw.tq}` : ""}` : "—"],
+    ["Weight", ts?.weight_kg ? `${ts.weight_kg.toLocaleString()} kg` : "—"],
+    ["Aspiration", ts?.aspiration ?? (eng ? (eng.ev ? "Electric" : eng.turbo ? "Turbo" : "Natural") : "—")],
+  ];
   const sheet: [string, string, boolean][] = [
-    ["Wheels", wheelM ? `${wheelM.brand} ${wheelM.model} ${config.wheel!.dia}″` : spec ? `Factory ${spec.oe.dia}×${spec.oe.width}` : "Factory", !!wheelM],
-    ["Tyres", config.tire ? TIRES.find((x) => x.id === config.tire)?.model ?? "—" : spec?.oe.tire ?? "Factory", !!config.tire],
-    ["Stance", drop ? `−${drop.toFixed(1)} in` : "Factory height", !!drop],
+    ["Wheels", wheelM ? `${wheelM.brand} ${wheelM.model} ${config.wheel!.dia}″` : spec ? `Factory ${spec.oe.dia}″` : "Factory", !!wheelM],
+    ["Stance", drop ? `−${drop.toFixed(1)} in` : "Factory", !!drop],
     ["Aero", aeroN ? `${aeroN} part${aeroN > 1 ? "s" : ""}` : "Factory", !!aeroN],
     ["Paint", config.paint.color === "stock" ? car?.color?.name ?? "Factory" : paintName(config), config.paint.color !== "stock"],
-    ["Power", pw.hp ? `${pw.hp} hp${pw.pct[1] > 0 ? ` (+${pw.addHp![0]}–${pw.addHp![1]})` : ""}` : pw.pct[1] > 0 ? `+${pw.pct[0]}–${pw.pct[1]}%` : eng?.ev ? "Electric" : "Factory", pw.pct[1] > 0],
-    ["Bolt pattern", spec?.bolt ?? "—", false],
   ];
-  const DOCK: { id: Category; label: string; icon: React.ReactNode }[] = [
-    { id: "paint", label: "Paint", icon: <Paintbrush size={20} strokeWidth={1.5} /> },
-    { id: "wheels", label: "Wheels", icon: <CircleDot size={20} strokeWidth={1.5} /> },
-    { id: "tires", label: "Tyres", icon: <Circle size={20} strokeWidth={1.5} /> },
-    { id: "height", label: "Stance", icon: <ArrowDownToLine size={20} strokeWidth={1.5} /> },
-    { id: "aero", label: "Aero", icon: <Wind size={20} strokeWidth={1.5} /> },
-    { id: "brakes", label: "Brakes", icon: <Disc size={20} strokeWidth={1.5} /> },
-    { id: "lighting", label: "Lights", icon: <Lightbulb size={20} strokeWidth={1.5} /> },
-    { id: "tint", label: "Tint", icon: <SunDim size={20} strokeWidth={1.5} /> },
-    { id: "exhaust", label: "Exhaust", icon: <Volume2 size={20} strokeWidth={1.5} /> },
-    { id: "engine", label: "Power", icon: <Gauge size={20} strokeWidth={1.5} /> },
-    { id: "interior", label: "Interior", icon: <Armchair size={20} strokeWidth={1.5} /> },
+  // six entry points, like the GT7 garage dock
+  const GROUPS: { id: string; label: string; icon: React.ReactNode; cats: Category[] }[] = [
+    { id: "parts", label: "Wheels & tyres", icon: <CircleDot size={22} strokeWidth={1.4} />, cats: ["wheels", "tires", "brakes"] },
+    { id: "body", label: "Body & aero", icon: <Wind size={22} strokeWidth={1.4} />, cats: ["aero", "height"] },
+    { id: "look", label: "Paint & lights", icon: <Paintbrush size={22} strokeWidth={1.4} />, cats: ["paint", "lighting", "tint", "interior"] },
+    { id: "perf", label: "Performance", icon: <Gauge size={22} strokeWidth={1.4} />, cats: ["engine", "exhaust"] },
   ];
-  const dockBtn = "group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-[10.5px] transition md:w-[78px]";
+  const group = GROUPS.find((g) => g.cats.includes(cat))!;
+  const dockBtn = "group relative flex w-[78px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 pb-2 pt-2.5 text-[10.5px] transition md:w-[96px]";
 
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#0b0b0d]">
-      {/* 3D viewport — car sits right of the spec sheet, like a garage screen */}
-      <CarScene ref={scene} config={config} mode={mode} hotspots={!panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide ? 0 : panel ? 0.3 : -0.85} car={sceneCar} noDemo={noDemo} />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(0,0,0,.55)_100%)]" />
+      {/* 3D viewport — slides out / in when switching car or build (GT7 carousel) */}
+      <div ref={stageRef} className="absolute inset-0">
+        <CarScene ref={scene} config={peek ? { ...STOCK } : config} mode={mode} hotspots={hot && !panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide ? 0 : panel ? 0.55 : -0.7} car={sceneCar} noDemo={noDemo} />
+      </div>
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(0,0,0,.6)_100%)]" />
       <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
 
-      {/* left: garage spec sheet */}
-      <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }} className={`absolute left-4 z-10 w-[min(300px,calc(100vw-32px))] md:left-8 ${panel ? "hidden 2xl:block" : ""}`} style={{ top: 76 + topOffset }}>
-        <div className="text-[22px] font-light tracking-tight text-white/90">Garage</div>
+      {/* top status strip */}
+      {car && (
+        <div className="absolute inset-x-0 top-[68px] z-10 flex justify-center px-3">
+          <div className="flex items-center gap-3 rounded-full bg-black/55 px-4 py-1.5 text-[11px] text-white/70 backdrop-blur">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: car.color?.hex ?? "#888" }} />
+            <span className="font-semibold text-white">{car.make} {car.model}</span>
+            <span className="text-white/30">|</span>
+            <span>{saved.find((b) => b.id === useStore.getState().activeBuild)?.name ?? "Base build"}</span>
+            <span className="text-white/30">|</span>
+            <span className="font-mono text-white">{usd(t.low)}{t.high > t.low ? `–${usd(t.high)}` : ""}</span>
+            <span className="text-white/30">|</span>
+            <span className={f.counts.nofit ? "text-bad" : f.counts.confirm ? "text-warn" : "text-ok"}>{f.counts.fits} fit{f.counts.confirm ? ` · ${f.counts.confirm} confirm` : ""}{f.counts.nofit ? ` · ${f.counts.nofit} no fit` : ""}</span>
+          </div>
+        </div>
+      )}
+
+      {/* left: GT7 garage sheet */}
+      <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }} className={`absolute left-4 z-10 w-[min(290px,calc(100vw-32px))] md:left-8 ${panel ? "hidden 2xl:block" : ""}`} style={{ top: 112 + topOffset }}>
+        <div className="text-[24px] font-light tracking-tight text-white/90">Garage</div>
         {car ? (
           <>
             <div className="mt-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-white/70"><span className="h-2.5 w-4 rounded-[2px]" style={{ background: `linear-gradient(180deg, ${car.color?.hex ?? "#888"} 0 50%, #fff 50% 100%)` }} />{car.make}</div>
-            <div className="mt-1 text-[17px] font-bold leading-tight">{car.model} {car.trim} ’{String(car.year).slice(2)}</div>
-            <div className="mt-0.5 text-[11px] text-white/50">Base colour: {car.color?.name ?? "not set"}</div>
-            <div className="mt-2.5 flex items-center gap-2">
-              <span className="rounded-md border border-white/25 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide">EST {usd(t.low)}</span>
-              <Link href="/garage" className="text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline">Change car</Link>
-            </div>
+            <div className="mt-1 text-[18px] font-bold leading-tight">{car.model} {car.trim} ’{String(car.year).slice(2)}</div>
+            <div className="mt-0.5 text-[11px] text-white/50">Base colour: {car.color?.name ?? "not set"}{car.gen ? ` · ${car.gen}` : ""}</div>
+            <div className="mt-2.5"><span className="rounded-md border border-white/25 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide">EST {usd(t.low)}</span></div>
           </>
         ) : (
-          <Link href="/garage" className="mt-3 flex items-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-black" data-cursor="hover">
-            <Car size={15} /> Add your car first <ArrowRight size={14} />
-          </Link>
+          <Link href="/garage" className="mt-3 flex items-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-black" data-cursor="hover"><Car size={15} /> Add your car first <ArrowRight size={14} /></Link>
         )}
-        <div className="mt-5 hidden space-y-[7px] md:block">
+        <div className="mt-5 hidden space-y-[6px] md:block">
+          {perf.map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[96px_1fr] items-baseline gap-3 text-[11.5px]"><span className="text-right text-white/45">{k}</span><span className="truncate font-semibold text-white/90">{v}</span></div>
+          ))}
+          <div className="!my-3 ml-[108px] h-px bg-white/10" />
           {sheet.map(([k, v, on]) => (
-            <div key={k} className="grid grid-cols-[92px_1fr] items-baseline gap-3 text-[11.5px]">
-              <span className="text-right text-white/45">{k}</span>
-              <span className={`truncate font-semibold ${on ? "text-white" : "text-white/70"}`}>{v}{on && <span className="ml-1.5 inline-block h-1 w-1 -translate-y-0.5 rounded-full bg-accent" />}</span>
-            </div>
+            <div key={k} className="grid grid-cols-[96px_1fr] items-baseline gap-3 text-[11.5px]"><span className="text-right text-white/45">{k}</span><span className={`truncate font-semibold ${on ? "text-accent" : "text-white/70"}`}>{v}</span></div>
           ))}
         </div>
-        <div className="mt-5 hidden gap-4 md:flex">
+        <div className="mt-5 hidden gap-5 md:flex">
           {([
-            [<ShieldCheck key="a" size={16} />, `${f.counts.fits} fit`, f.counts.fits > 0 ? "text-ok" : "text-white/35"],
-            [<TriangleAlert key="b" size={16} />, `${f.counts.confirm} confirm`, f.counts.confirm > 0 ? "text-warn" : "text-white/35"],
-            [<Ban key="c" size={16} />, `${f.counts.nofit} no fit`, f.counts.nofit > 0 ? "text-bad" : "text-white/35"],
-            [<Box key="d" size={16} />, analysis ? "3D ready" : "3D…", analysis ? "text-ok" : "text-white/35"],
+            [<ShieldCheck key="a" size={18} />, `${f.counts.fits} fit`, f.counts.fits > 0 ? "text-ok" : "text-white/35"],
+            [<TriangleAlert key="b" size={18} />, `${f.counts.confirm} check`, f.counts.confirm > 0 ? "text-warn" : "text-white/35"],
+            [<Ban key="c" size={18} />, `${f.counts.nofit} no fit`, f.counts.nofit > 0 ? "text-bad" : "text-white/35"],
+            [<Box key="d" size={18} />, analysis ? "3D ready" : "3D…", analysis ? "text-ok" : "text-white/35"],
           ] as [React.ReactNode, string, string][]).map(([icon, label, cls]) => (
-            <div key={label} className={`flex flex-col items-center gap-1 text-[9.5px] ${cls}`}>{icon}<span>{label}</span></div>
+            <div key={label} className={`flex flex-col items-center gap-1 text-[10px] ${cls}`}>{icon}<span>{label}</span></div>
           ))}
         </div>
         <div className="mt-3 hidden md:block"><ModelStatus state={ms} analysis={analysis} error={modelErr} hasCar={!!car} onOpen={() => setModelOpen(true)} /></div>
       </motion.div>
 
-      {/* top-right: price + tools */}
-      <div className="absolute right-4 z-10 flex flex-col items-end gap-2 md:right-8" style={{ top: 76 + topOffset }}>
-        <div className="text-right">
-          <div className="font-mono text-lg md:text-xl">
-            <Ticker value={t.low} format={usd} />
-            {t.high > t.low && <><span className="text-muted">–</span><Ticker value={t.high} format={usd} /></>}
-          </div>
-          <div className="text-[10px] text-muted">{lines.length ? `est. parts + install · ${lines.length} item${lines.length === 1 ? "" : "s"}` : "Factory spec — pick something in the dock"}</div>
-        </div>
+      {/* top-right: view presets + one menu for everything else */}
+      <div className="absolute right-4 z-20 flex items-start gap-2 md:right-8" style={{ top: 112 + topOffset }}>
         <div className="glass hidden rounded-full p-1 md:flex">
-          {(["gt", "side", "rear", "wheel", "top"] as CamPreset[]).map((p) => (
+          {(["gt", "side", "rear", "wheel"] as CamPreset[]).map((p) => (
             <button key={p} onClick={() => goto(p)} className="relative rounded-full px-2.5 py-1.5 text-[11px]" data-cursor="hover">
               {cam === p && <motion.span layoutId="cam" className="absolute inset-0 rounded-full bg-white" />}
               <span className={`relative ${cam === p ? "text-black" : "text-muted"}`}>{CAMS[p].label}</span>
             </button>
           ))}
         </div>
-        <div className="hidden gap-2 md:flex">
-          <div className="glass flex rounded-full p-1">
-            {([
-              ["garage", Warehouse, "Garage"],
-              ["showroom", Sun, "Daylight"],
-              ["night", Moon, "Night"],
-            ] as const).map(([m, Icon, l]) => (
-              <button key={m} onClick={() => setMode(m)} title={l} aria-label={l} className={`rounded-full p-2 transition ${mode === m ? "bg-white text-black" : "text-muted hover:text-ink"}`}>
-                <Icon size={14} />
-              </button>
-            ))}
-          </div>
-          <div className="glass flex rounded-full p-1">
-            <IconBtn label="Undo (⌘Z)" onClick={undo} disabled={!past}><Undo2 size={14} /></IconBtn>
-            <IconBtn label="Redo (⇧⌘Z)" onClick={redo} disabled={!future}><Redo2 size={14} /></IconBtn>
-            <IconBtn label="Reset to factory" onClick={() => { reset(); notify("Reset to factory"); }}><RotateCcw size={14} /></IconBtn>
-            <IconBtn label="Save image" onClick={() => { const c = document.querySelector("canvas"); if (!c) return; const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "offset-build.png"; a.click(); }}><Camera size={14} /></IconBtn>
-            <IconBtn label="Try it on a photo of my car" onClick={() => router.push("/preview?tab=photo")}><ImageIcon size={14} /></IconBtn>
-            <IconBtn label="Compare with a saved build" onClick={() => setCompare(true)} disabled={!saved.length}><Columns2 size={14} /></IconBtn>
-            <IconBtn label="Copy share link" onClick={async () => { await navigator.clipboard.writeText(`${location.origin}/share?c=${encodeConfig(config)}${car ? `&car=${encodeURIComponent(`${car.year}|${car.make}|${car.model}|${car.trim}`)}` : ""}`); notify("Share link copied"); }}><Share2 size={14} /></IconBtn>
-          </div>
+        <button onPointerDown={() => setPeek(true)} onPointerUp={() => setPeek(false)} onPointerLeave={() => setPeek(false)} className={`glass rounded-full px-3.5 py-2 text-[11px] ${peek ? "!bg-white text-black" : "text-white/80"}`} title="Hold to compare with factory">{peek ? "Factory" : "Hold: factory"}</button>
+        <div className="relative">
+          <button onClick={() => setMenu((m) => !m)} aria-label="More tools" className="glass flex h-9 w-9 items-center justify-center rounded-full text-white/80"><MoreHorizontal size={16} /></button>
+          <AnimatePresence>
+            {menu && (
+              <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="glass absolute right-0 top-11 w-60 rounded-2xl p-2 text-[12.5px]" onClick={() => setMenu(false)}>
+                {([
+                  [<Undo2 key="u" size={14} />, "Undo", undo, !past],
+                  [<Redo2 key="r" size={14} />, "Redo", redo, !future],
+                  [<RotateCcw key="x" size={14} />, "Reset to factory", () => { reset(); notify("Reset to factory"); }, false],
+                  [<Camera key="c" size={14} />, "Save image", () => { const c = document.querySelector("canvas"); if (!c) return; const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "offset-build.png"; a.click(); }, false],
+                  [<Columns2 key="v" size={14} />, "Compare with a saved build", () => setCompare(true), !saved.length],
+                  [<ImageIcon key="i" size={14} />, "Try it on a photo of my car", () => router.push("/preview?tab=photo"), false],
+                  [<Share2 key="s" size={14} />, "Copy share link", async () => { await navigator.clipboard.writeText(`${location.origin}/share?c=${encodeConfig(config)}${car ? `&car=${encodeURIComponent(`${car.year}|${car.make}|${car.model}|${car.trim}`)}` : ""}`); notify("Share link copied"); }, false],
+                  [<Target key="h" size={14} />, hot ? "Hide part hotspots" : "Show part hotspots", () => setHot((x) => !x), false],
+                  [<Sun key="m" size={14} />, mode === "garage" ? "Daylight scene" : mode === "showroom" ? "Night scene" : "Garage scene", () => setMode(mode === "garage" ? "showroom" : mode === "showroom" ? "night" : "garage"), false],
+                ] as [React.ReactNode, string, () => void, boolean][]).map(([icon, label, fn, dis]) => (
+                  <button key={label} disabled={dis} onClick={fn} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-white/85 hover:bg-white/10 disabled:opacity-35">{icon}{label}</button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
-      {/* option panel — opens from the dock, on the right */}
+      {/* option panel — opens from the dock; the car steps aside */}
       <AnimatePresence>
         {panel && (
           <motion.aside
-            key={cat}
-            initial={{ opacity: 0, x: 30, filter: "blur(6px)" }}
-            animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, x: 20 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="glass absolute bottom-[150px] right-3 z-20 flex max-h-[52svh] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl md:bottom-[160px] md:right-8 md:top-[196px] md:max-h-none md:w-[380px]"
+            key={group.id}
+            initial={{ opacity: 0, x: 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 30 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            className="glass absolute bottom-[132px] right-3 z-20 flex max-h-[52svh] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl md:bottom-[150px] md:right-8 md:top-[160px] md:max-h-none md:w-[400px]"
           >
-            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-              <div>
-                <div className="font-display text-base">{CATEGORIES.find((c) => c.id === cat)!.label}</div>
-                <div className="text-[11px] text-muted">{CATEGORIES.find((c) => c.id === cat)!.hint}</div>
+            <div className="border-b border-line px-4 pb-2.5 pt-3.5">
+              <div className="flex items-center justify-between">
+                <div className="text-[15px] font-bold" style={{ fontStretch: "112%" }}>{group.label}</div>
+                <button onClick={() => { setPanel(false); goto("gt"); }} className="rounded-full p-1.5 text-muted hover:text-ink" aria-label="Close panel"><X size={16} /></button>
               </div>
-              <button onClick={() => { setPanel(false); goto("gt"); }} className="rounded-full p-1.5 text-muted hover:text-ink" aria-label="Close panel"><X size={16} /></button>
+              <div className="no-scrollbar mt-2 flex gap-1 overflow-x-auto">
+                {group.cats.map((c) => (
+                  <button key={c} onClick={() => pickCat(c)} className={`relative shrink-0 rounded-full px-3 py-1.5 text-[11.5px] ${cat === c ? "text-black" : "text-white/60 hover:text-white"}`}>
+                    {cat === c && <motion.span layoutId="subcat" className="absolute inset-0 rounded-full bg-white" />}
+                    <span className="relative">{CATEGORIES.find((x) => x.id === c)!.label}{lines.some((l) => l.cat === c) && <span className="ml-1 inline-block h-1.5 w-1.5 -translate-y-0.5 rounded-full bg-accent" />}</span>
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               <Panel cat={cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} />
@@ -244,33 +275,25 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         )}
       </AnimatePresence>
 
-      {/* builds of this car — the carousel under the car */}
-      {car && (
-        <div className="absolute inset-x-0 bottom-[104px] z-20 flex justify-center px-3 md:bottom-[112px]">
-          <BuildSwitcher />
-        </div>
-      )}
+      {/* GT7 carousel: every car in the garage and every build of it */}
+      {car && <GarageCarousel onSwitch={slide} />}
 
-      {/* bottom dock */}
-      <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/80 to-transparent pb-2 pt-6 md:pb-3">
-        <div className="no-scrollbar mx-auto flex max-w-[1180px] items-end gap-0.5 overflow-x-auto px-3 md:justify-center">
-          <Link href="/garage" className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Car size={20} strokeWidth={1.5} /><span>Change car</span></Link>
-          <span className="mx-1 mb-3 h-8 w-px shrink-0 bg-white/10" />
-          {DOCK.map((d) => {
-            const on = cat === d.id && panel;
-            const count = lines.filter((l) => l.cat === d.id).length;
+      {/* bottom dock — six entries */}
+      <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent pb-2 pt-8 md:pb-3">
+        <div className="no-scrollbar mx-auto flex max-w-[860px] items-end justify-between gap-1 overflow-x-auto px-3">
+          <Link href="/garage" className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Car size={22} strokeWidth={1.4} /><span>Change car</span></Link>
+          {GROUPS.map((g) => {
+            const on = panel && group.id === g.id;
+            const n = lines.filter((l) => g.cats.includes(l.cat as Category)).length;
             return (
-              <button key={d.id} onClick={() => (on ? (setPanel(false), goto("gt")) : pickCat(d.id))} aria-pressed={on} className={`${dockBtn} relative ${on ? "bg-white text-black" : "text-white/60 hover:bg-white/5 hover:text-white"}`} data-cursor="hover">
-                {d.icon}
-                <span>{d.label}</span>
-                {count > 0 && <span className="absolute right-3 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />}
+              <button key={g.id} onClick={() => (on ? (setPanel(false), goto("gt")) : pickCat(g.cats[0]))} aria-pressed={on} className={`${dockBtn} ${on ? "bg-white text-black" : "text-white/60 hover:bg-white/5 hover:text-white"}`} data-cursor="hover">
+                {g.icon}<span>{g.label}</span>
+                {n > 0 && <span className={`absolute right-2 top-1.5 rounded-full px-1.5 text-[9px] font-bold ${on ? "bg-black text-white" : "bg-accent text-black"}`}>{n}</span>}
               </button>
             );
           })}
-          <span className="mx-1 mb-3 h-8 w-px shrink-0 bg-white/10" />
-          <button onClick={() => setSaveOpen(true)} className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Save size={20} strokeWidth={1.5} /><span>Save build</span></button>
-          {car && <button onClick={() => setShowcase(true)} className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Sparkles size={20} strokeWidth={1.5} /><span>Reveal</span></button>}
-          <button onClick={() => router.push("/cost")} className={`${dockBtn} bg-accent font-semibold text-black`} data-cursor="hover"><Receipt size={20} strokeWidth={1.5} /><span>Quote</span></button>
+          {car && <button onClick={() => setShowcase(true)} className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Sparkles size={22} strokeWidth={1.4} /><span>Reveal</span></button>}
+          <button onClick={() => router.push("/cost")} className={`${dockBtn} bg-accent font-semibold text-black`} data-cursor="hover"><Receipt size={22} strokeWidth={1.4} /><span>Quote</span></button>
         </div>
       </div>
 

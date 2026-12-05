@@ -13,7 +13,7 @@ export function hasKey() {
 
 type Block = { type: string; text?: string; content?: unknown };
 
-export async function searchJSON<T>(opts: { system: string; prompt: string; maxUses?: number; city?: string; region?: string; allowed?: string[] }): Promise<AiResult<T>> {
+export async function searchJSON<T>(opts: { system: string; prompt: string; maxUses?: number; city?: string; region?: string; allowed?: string[]; maxTokens?: number }): Promise<AiResult<T>> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { ok: false, error: "ANTHROPIC_API_KEY is not set", needsKey: true };
   const tool: Record<string, unknown> = { type: "web_search_20250305", name: "web_search", max_uses: opts.maxUses ?? 4 };
@@ -27,7 +27,7 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: MODEL(), max_tokens: 8000, system: opts.system, messages, tools: [tool] }),
+        body: JSON.stringify({ model: MODEL(), max_tokens: opts.maxTokens ?? 8000, system: opts.system, messages, tools: [tool] }),
       });
       const j = await r.json();
       if (!r.ok) return { ok: false, error: j?.error?.message ?? `Claude API error ${r.status}` };
@@ -54,6 +54,8 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
 }
 
 export function extractJSON<T>(text: string): T | null {
+  // web-search answers wrap quoted facts in <cite index="…"> tags, whose quotes break JSON strings
+  text = text.replace(/<cite\b[^>]*>/g, "").replace(/<\/cite>/g, "");
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)(?:```|$)/);
   const raw = fence ? fence[1] : text;
   const start = raw.search(/[\[{]/);
