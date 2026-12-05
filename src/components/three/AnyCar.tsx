@@ -356,11 +356,14 @@ if (typeof window !== "undefined") {
     const d = new DRACOLoader();
     d.setDecoderPath("/draco/");
     l.setDRACOLoader(d);
+    const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
+    l.setMeshoptDecoder(MeshoptDecoder);
     const g = await l.loadAsync(url);
     const a = analyzeCar(g.scene, hints, tireDiameterM(tire));
     const r = (v: THREE.Vector3) => v.toArray().map((x) => +x.toFixed(2));
     return {
       canSwap: a.canSwap, front: a.frontGuess, scale: +a.scale.toFixed(4), size: a.size, factory: a.factoryHex,
+      tailZ: a.mats.tails.length ? 'see tails' : null,
       wheels: a.wheels.map((w) => ({ c: r(w.center), r: +w.radius.toFixed(3), w: +w.width.toFixed(3), front: w.front, side: w.side, meshes: w.meshes.map((m) => m.name).slice(0, 8) })),
       paint: a.mats.paint.map((m) => m.name), glass: a.mats.glass.map((m) => m.name), tails: a.mats.tails.map((m) => m.name), heads: a.mats.heads.map((m) => m.name), interior: a.mats.interior.map((m) => m.name),
       fit: Object.fromEntries(Object.entries(a.fit).map(([k, v]) => [k, +(+v).toFixed(2)])),

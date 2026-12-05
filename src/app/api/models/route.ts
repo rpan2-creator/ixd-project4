@@ -5,6 +5,7 @@ import { cached, serverSupabase } from "@/lib/cache";
 import { LibRow, checkRow, vision } from "@/lib/modelCheck";
 import { extractJSON } from "@/lib/ai";
 import { matchSpec } from "@/lib/vehicles";
+import CURATED from "@/data/vehicleConfigs.json";
 import { lastSearchError, licenseSlug, rankModels, searchSketchfabModels, thumb } from "@/lib/models";
 
 export const maxDuration = 60;
@@ -35,8 +36,10 @@ export async function GET(req: Request) {
     const cm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
     // Same generation = same body, so within the generation prefer: right trim → clean licence → a file light enough to open fast → closest year.
     const heavy = (r: { size_mb?: number | string | null }) => Number(Number(r.size_mb ?? 0) > 18);
-    const sameGen = (r: { year_from: number | null; year_to: number | null }) => Number(yearDist(r, year) <= 3);
-    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => Number(trimHit(b)) - Number(trimHit(a)) || sameGen(b) - sameGen(a) || Number(!!a.license_risk) - Number(!!b.license_risk) || heavy(a) - heavy(b) || yearDist(a, year) - yearDist(b, year));
+    // the generation's real year span (C7 2014–19 vs C8 2020+) — a model from another generation is a different body
+    const g = year ? (CURATED as { make: string; model: string; year_from: number; year_to: number }[]).find((x) => cm(x.make) === cm(make) && cm(x.model) === cm(model) && year >= x.year_from && year <= x.year_to) : undefined;
+    const sameGen = (r: { year_from: number | null; year_to: number | null }) => g ? Number((r.year_from ?? 0) <= g.year_to && (r.year_to ?? r.year_from ?? 0) >= g.year_from) : Number(yearDist(r, year) <= 3);
+    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => sameGen(b) - sameGen(a) || Number(trimHit(b)) - Number(trimHit(a)) || Number(!!a.license_risk) - Number(!!b.license_risk) || heavy(a) - heavy(b) || yearDist(a, year) - yearDist(b, year));
   }
   // The public site only ever reads the library. Finding / importing new models is an internal (admin) job,
   // and nothing here spends the Claude API.

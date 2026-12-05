@@ -25,6 +25,7 @@ export type CarModelRow = {
 
 /** Manual / auto calibration saved with the model. */
 export type ModelAnalysis = {
+  flip?: boolean; // auto front/rear detection is wrong for this file
   rotY?: number; // extra yaw (radians) after auto-orientation, e.g. Math.PI to flip front/rear
   upFix?: "x" | "-x" | "z" | "-z" | null; // for models exported Z-up
   paint?: string[]; // material names that are body paint

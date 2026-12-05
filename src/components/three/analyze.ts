@@ -268,7 +268,8 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     }
     if (vote !== 0) frontGuess = "names";
   }
-  const frontAtPlusZ = hints.rotY !== undefined ? false : vote !== 0 ? vote > 0 : true; // glTF default: +Z forward
+  let frontAtPlusZ = hints.rotY !== undefined ? false : vote !== 0 ? vote > 0 : true; // glTF default: +Z forward
+  if (hints.flip) frontAtPlusZ = !frontAtPlusZ; // checked by hand: auto-detection picked the wrong end
   if (frontAtPlusZ) rot.y += Math.PI; // our convention: front = -Z
   if (hints.rotY) rot.y += hints.rotY;
   apply();
