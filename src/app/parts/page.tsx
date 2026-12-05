@@ -1,271 +1,183 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
-import { PartSheet } from "@/components/PartSheet";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, Box, Check, Columns2, ExternalLink, HelpCircle, Loader2, Plus, Sparkles, X } from "lucide-react";
-import { CATEGORIES, Category, WHEELS, ebayUrl, searchUrl } from "@/lib/catalog";
-import { BuildConfig, lineItems, usd } from "@/lib/build";
-import { PlanItem, useSpec, useStore } from "@/lib/store";
-import { useAi } from "@/lib/useAi";
+import { Suspense, useMemo, useState } from "react";
+import { ArrowRight, Box, Check, HelpCircle, Plus, Search, X } from "lucide-react";
+import { usd } from "@/lib/build";
+import { PlanItem, useStore } from "@/lib/store";
 import { GLOSSARY } from "@/lib/glossary";
-import { ErrorBox, KeyNotice, Searching, SourceLink } from "@/components/LiveBits";
-import { FitBadge, PageHero, useHydrated } from "@/components/ui";
+import { PartSheet, TABS, useTabItems, type Item, type Tab } from "@/components/StudioBar";
+import { useHydrated } from "@/components/ui";
 
-type Product = { brand: string; name: string; subcategory: string; price_usd: number | null; price_text: string | null; retailer: string; url: string; fitment: "listed" | "universal" | "unclear"; fitment_note: string; specs: Record<string, string>; highlight: string; image?: string | null };
+/* Parts: the same fitted library the Studio uses — only parts made for your exact car, with photos,
+   prices, what they do, and one tap to see them on your car. */
 
-const FITMENT_UI = {
-  listed: { label: "Listed for your car", c: "var(--ok)" },
-  universal: { label: "Universal — confirm", c: "var(--warn)" },
-  unclear: { label: "Fitment unclear", c: "var(--warn)" },
-} as const;
-
-const ASK: Partial<Record<Category, string[]>> = {
-  wheels: ["Exact bolt pattern, offset and center bore for my car?", "Will it clear my brake calipers?", "Do I need hub rings or new lug nuts?"],
-  tires: ["Is this size within ±3% of factory overall diameter?", "Load and speed rating vs factory?"],
-  aero: ["Is this part made for my exact year and bumper?", "Bolt-on, or drilling/adhesive?", "Real carbon (pre-preg/wet) or carbon-look?"],
-  exhaust: ["Is it legal for my state (noise / emissions)?", "Does it drone at highway speed?", "Does it need a tune?"],
-  height: ["How much drop, and will I need an alignment / camber kit?", "Is ride quality OK daily?"],
-  paint: ["Wrap brand and warranty years?", "Door jambs included?"],
+const ASK: Record<string, string[]> = {
+  wheels: ["Which front and rear sizes and offsets are you selling for my car?", "Do I need hub-centric rings or new lug bolts?", "Will it clear my brakes (Z51 / big brake kit)?"],
+  height: ["How much drop, and do I need an alignment or camber kit?", "Is the ride OK for daily driving?"],
+  brakes: ["Minimum wheel size for this kit?", "Street or track pad compound?"],
+  aero: ["Is this made for my exact year and bumper?", "Bolt-on, or drilling / adhesive?", "Pre-preg carbon, wet carbon or ABS?"],
+  exhaust: ["Is it legal where I live (noise / emissions)?", "Does it drone at highway speed?", "Does it need a tune?"],
+  engine: ["Does it need a tune to run properly?", "Is it emissions legal in my state?"],
   lighting: ["DOT / state legal?", "Plug-and-play or splicing?"],
-  interior: ["Airbag compatibility?", "Lead time?"],
-  brakes: ["Minimum wheel size for this kit?", "Pad compound for street vs track?"],
-  tint: ["Legal VLT in my state?", "Ceramic or dyed film?"],
+  tint: ["Legal VLT for front side windows where I live?", "Ceramic or dyed film?"],
+  interior: ["Airbag and sensor compatible?", "Lead time?"],
+  paint: ["Wrap brand and warranty years?", "Door jambs included?"],
 };
-
-function conflicts(cat: Category, mods: string[]) {
-  const m = mods.map((x) => x.toLowerCase());
-  const out: string[] = [];
-  if (cat === "height" && m.some((x) => /spring|coilover|air|lower/.test(x))) out.push(`You already have ${mods.find((x) => /spring|coilover|air|lower/i.test(x))} — this would replace it.`);
-  if (cat === "wheels" && m.some((x) => /spring|coilover|air|lower/.test(x))) out.push("Your car is lowered — confirm fender clearance with any new wheel/tire size.");
-  if (cat === "exhaust" && m.some((x) => /exhaust/.test(x))) out.push("You already have an aftermarket exhaust — check the new system isn't incompatible with it (e.g. mid-pipe).");
-  if (cat === "brakes" && m.some((x) => /wheel/.test(x))) out.push("You have aftermarket wheels — check big-brake kit spoke clearance.");
-  return out;
-}
+const TERMS: Record<string, string[]> = { wheels: ["diameter", "width", "offset", "bolt", "centerbore", "tiresize"], height: ["coilovers", "lowering", "alignment"], aero: ["splitter", "diffuser", "wing"], exhaust: ["catback"], engine: ["tune"], brakes: ["bbk"], tint: ["vlt"] };
 
 function Inner() {
   const h = useHydrated();
   const sp = useSearchParams();
   const router = useRouter();
   const car = useStore((s) => s.car);
-  const goals = useStore((s) => s.goals);
   const config = useStore((s) => s.config);
+  const set = useStore((s) => s.set);
   const items = useStore((s) => s.items);
   const addItem = useStore((s) => s.addItem);
   const removeItem = useStore((s) => s.removeItem);
   const notify = useStore((s) => s.notify);
-  const spec = useSpec();
-  const cats = goals.categories.length ? goals.categories : (["wheels", "exhaust", "aero"] as Category[]);
-  const [cat, setCat] = useState<Category>((sp.get("cat") as Category) ?? cats[0]);
-  const [cmp, setCmp] = useState<Product[]>([]);
-  const carBody = car ? { year: car.year, make: car.make, model: car.model, trim: car.trim } : null;
-  const live = useAi<Product>("/api/ai/parts", carBody ? { car: carBody, category: cat } : null, [cat]);
-  const mine = useMemo(() => lineItems(config, spec, car?.trim).filter((l) => l.cat === cat || (cat === "wheels" && l.cat === "tires")), [config, spec, car, cat]);
-  const label = CATEGORIES.find((c) => c.id === cat)?.label ?? cat;
-  const conf = conflicts(cat, car?.mods ?? []);
+  const tabs = TABS.filter((t) => t.kind !== "fine");
+  const [tabId, setTabId] = useState<string>(sp.get("tab") ?? (sp.get("cat") === "aero" ? "lip" : sp.get("cat")) ?? "wheels");
+  const tab: Tab = tabs.find((t) => t.id === tabId) ?? tabs[0];
+  const { items: all, hidden } = useTabItems(tab);
+  const [brand, setBrand] = useState("All");
+  const [q, setQ] = useState(sp.get("q") ?? "");
+  const [sort, setSort] = useState<"rec" | "low" | "high">("rec");
+  const [open, setOpen] = useState<Item | null>(null);
+
+  const base = useMemo(() => (all ?? []).filter((i) => i.fit === "fits"), [all]);
+  const notFor = (all ?? []).filter((i) => i.fit !== "fits").length + hidden;
+  const brands = useMemo(() => [...new Set(base.map((i) => i.brand))], [base]);
+  const list = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    const l = base.filter((i) => (brand === "All" || i.brand === brand) && (!ql || `${i.brand} ${i.name}`.toLowerCase().includes(ql)));
+    if (sort === "low") return [...l].sort((a, b) => (a.low ?? 1e9) - (b.low ?? 1e9));
+    if (sort === "high") return [...l].sort((a, b) => (b.low ?? 0) - (a.low ?? 0));
+    return [...l].sort((a, b) => Number(!!(b.image || b.visual)) - Number(!!(a.image || a.visual)) || Number(!!b.low) - Number(!!a.low));
+  }, [base, brand, q, sort]);
+  const inPlan = (i: Item) => items.find((x) => x.name === `${i.brand} ${i.name}` || (i.url && x.url === i.url));
+  const togglePlan = (i: Item) => {
+    const ex = inPlan(i);
+    if (ex) { removeItem(ex.id); notify("Removed from plan"); return; }
+    addItem({ category: tab.cat, brand: i.brand, name: i.name, price_usd: i.low ?? null, price_text: i.low ? `${usd(i.low)}${i.high && i.high !== i.low ? `–${usd(i.high)}` : ""}` : null, url: i.url ?? "", retailer: i.url ? new URL(i.url).hostname.replace(/^www\./, "") : "", image: i.image ?? null, fitment: "listed", fitment_note: i.fitNote ?? "Listed for your car", source: "catalog" } as Omit<PlanItem, "id" | "addedAt">);
+    notify(`${i.brand} ${i.name} added to your plan`);
+  };
+  const tryOn = (i: Item) => {
+    if (!i.on(config)) set((c) => i.apply(c));
+    router.push(`/preview?tab=configure&cat=${tab.cat}`);
+  };
 
   if (!h) return <div className="h-screen" />;
-  const inPlan = (p: Product) => items.find((i) => i.url === p.url);
-  const add = (p: Product) => {
-    const ex = inPlan(p);
-    if (ex) {
-      removeItem(ex.id);
-      notify("Removed from plan");
-      return;
-    }
-    addItem({ category: cat, brand: p.brand, name: p.name, price_usd: p.price_usd, price_text: p.price_text, url: p.url, retailer: p.retailer, image: p.image, fitment: p.fitment, fitment_note: p.fitment_note, source: "web" } as Omit<PlanItem, "id" | "addedAt">);
-    notify(`${p.brand} ${p.name} added to plan`);
-  };
-  const specKeys = Array.from(new Set(cmp.flatMap((p) => Object.keys(p.specs ?? {})))).slice(0, 8);
-
   return (
     <>
-      <PageHero kicker="Parts & fitment" title="Parts for your car" desc="Real products for your exact car, found live with prices and the retailer's fitment claim. Compare side by side, then add to your plan. Terms are explained in plain English.">
-        {!car && (
-          <Link href="/garage" className="mt-6 inline-flex items-center gap-2 rounded-full bg-warn/10 px-4 py-2 text-sm text-warn">
-            Add your car to get car-specific parts →
-          </Link>
-        )}
-      </PageHero>
-      <div className="mx-auto max-w-[1500px] space-y-10 px-5 md:px-10">
-        <div className="glass sticky top-[68px] z-30 flex flex-wrap items-center gap-1 rounded-2xl p-2">
-          {CATEGORIES.map((x) => x.id).map((c) => (
-            <button key={c} onClick={() => { setCat(c); setCmp([]); }} className="relative rounded-full px-4 py-2 text-sm">
-              {cat === c && <motion.span layoutId="parts-tab" className="absolute inset-0 rounded-full bg-white" />}
-              <span className={`relative ${cat === c ? "text-black" : "text-muted"}`}>
-                {CATEGORIES.find((x) => x.id === c)?.label}
-                {items.filter((i) => i.category === c).length > 0 && <span className="ml-1 font-mono text-[10px] text-accent">{items.filter((i) => i.category === c).length}</span>}
-              </span>
-            </button>
-          ))}
-          <Link href="/goals" className="ml-auto px-3 text-xs text-muted hover:text-ink">
-            Edit goals
-          </Link>
+      <section className="relative overflow-hidden px-5 pb-6 pt-32 md:px-10 md:pt-40">
+        <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,90,31,0.14),transparent)]" />
+        <div className="relative mx-auto max-w-[1500px]">
+          <div className="hud-label">Parts & fitment</div>
+          <h1 className="mt-3 text-[32px] font-extrabold leading-[1.05] md:text-[46px]" style={{ fontStretch: "112%" }}>{car ? `Parts made for your ${car.model}` : "Parts for your car"}</h1>
+          <p className="mt-5 max-w-2xl text-[15px] text-muted">
+            {car ? <>Only parts listed for a <span className="text-ink">{car.year} {car.make} {car.model}{car.trim ? ` ${car.trim}` : ""}</span> — with photos, prices and what each one does. Tap one for specs and sound clips, or see it on your car in 3D.</> : <>Add your car and we&apos;ll show only the parts made for it. <Link href="/garage?new=1" className="text-accent">Add my car →</Link></>}
+          </p>
         </div>
+      </section>
 
-        {conf.length > 0 && (
-          <div className="rounded-2xl border border-warn/30 bg-warn/5 p-4 text-sm text-warn">
-            {conf.map((c) => (
-              <div key={c} className="flex items-start gap-2">
-                <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {c}
-              </div>
-            ))}
-          </div>
-        )}
-
-        <DbParts cat={cat} vehicle={car ? `${car.make} ${car.model}` : ""} bolt={spec?.bolt} dia={spec ? `${spec.diaRange[0]}-${spec.diaRange[1]}` : undefined} />
-
-        {mine.length > 0 && (
-          <section>
-            <div className="hud-label mb-3">From your 3D preview</div>
-            <div className="grid gap-3 md:grid-cols-2">
-              {mine.map((l) => (
-                <div key={l.name} className="flex items-center justify-between gap-3 rounded-2xl border border-line p-4">
-                  <div className="min-w-0">
-                    <div className="text-sm">{l.name}</div>
-                    <div className="truncate font-mono text-[11px] text-muted">{l.detail}</div>
-                    <div className="mt-1 flex gap-2">
-                      {l.buy && <a href={searchUrl(l.buy)} target="_blank" rel="noopener noreferrer sponsored" className="text-[11px] text-accent">Shop →</a>}
-                      {l.buy && <a href={ebayUrl(l.buy)} target="_blank" rel="noopener noreferrer" className="text-[11px] text-muted">Used →</a>}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-mono text-xs">{usd(l.low)}–{usd(l.high)}</div>
-                    <FitBadge status={l.fit} size="sm" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section>
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <div className="hud-label">Live · {label}</div>
-              <h2 className="font-display text-2xl">{car ? `FOR YOUR ${car.model.toUpperCase()}` : "PARTS"}</h2>
-            </div>
-            {live.items.length > 0 && (
-              <button onClick={live.reload} className="text-xs text-muted hover:text-ink">
-                Refresh prices
+      <div className="sticky top-[78px] z-30 px-3 md:px-10">
+        <div className="mx-auto max-w-[1500px] space-y-2 rounded-[22px] border border-line bg-[#0e0f12] p-2 shadow-[0_12px_40px_rgba(0,0,0,.5)]">
+          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+            {tabs.map((t) => (
+              <button key={t.id} onClick={() => { setTabId(t.id); setBrand("All"); }} className="relative shrink-0 rounded-full px-3 py-1.5 text-xs">
+                {tab.id === t.id && <motion.span layoutId="parts-tab" className="absolute inset-0 rounded-full bg-accent" />}
+                <span className={`relative ${tab.id === t.id ? "font-semibold text-black" : "text-muted hover:text-ink"}`}>{t.label}</span>
               </button>
-            )}
-          </div>
-          {!car ? null : live.needsKey ? (
-            <KeyNotice what="parts" links={[{ label: "Google Shopping", href: searchUrl(`${car.year} ${car.make} ${car.model} ${label}`) }, { label: "eBay Motors", href: ebayUrl(`${car.year} ${car.make} ${car.model} ${label}`) }]} />
-          ) : live.loading ? (
-            <Searching label={`Searching retailers for ${car.model} ${label.toLowerCase()}…`} />
-          ) : live.error ? (
-            <ErrorBox error={live.error} onRetry={live.reload} />
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {live.items.map((p, i) => {
-                const f = FITMENT_UI[p.fitment] ?? FITMENT_UI.unclear;
-                const added = !!inPlan(p);
-                const inCmp = cmp.some((x) => x.url === p.url);
-                return (
-                  <motion.article key={p.url} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }} className={`flex flex-col overflow-hidden rounded-3xl border bg-bg2 transition ${added ? "border-ok/50" : "border-line hover:border-line2"}`}>
-                    <div className="flex gap-4 p-4">
-                      <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-white">
-                        {p.image ? <img src={p.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /> : <div className="flex h-full items-center justify-center bg-white/5 text-[10px] text-dim">{p.retailer}</div>}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] text-muted">{p.brand} · {p.subcategory}</div>
-                        <div className="line-clamp-2 text-sm font-medium">{p.name}</div>
-                        <div className="mt-1 font-mono text-lg">{p.price_usd ? usd(p.price_usd) : <span className="text-sm text-muted">{p.price_text ?? "See retailer"}</span>}</div>
-                        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px]" style={{ color: f.c, borderColor: `color-mix(in srgb, ${f.c} 40%, transparent)` }}>
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: f.c }} /> {f.label}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex-1 space-y-2 px-4 text-xs">
-                      {p.highlight && <p className="text-muted">{p.highlight}</p>}
-                      {p.fitment_note && <p className="text-dim">Fit: {p.fitment_note}</p>}
-                      <div className="flex flex-wrap gap-1">
-                        {Object.entries(p.specs ?? {}).slice(0, 5).map(([k, v]) => (
-                          <span key={k} className="rounded-full bg-white/5 px-2 py-0.5 text-[10px]">
-                            <ExplainKey k={k} context={`${p.brand} ${p.name} for ${car.year} ${car.make} ${car.model}`} />: {v}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-line p-3">
-                      <SourceLink url={p.url} label={`${p.retailer} ↗`} />
-                      <div className="flex gap-1.5">
-                        <button onClick={() => setCmp((l) => (inCmp ? l.filter((x) => x.url !== p.url) : [...l, p].slice(-4)))} className={`rounded-full px-3 py-1.5 text-[11px] ${inCmp ? "bg-white text-black" : "hairline"}`}>
-                          <Columns2 size={11} className="mr-1 inline" /> Compare
-                        </button>
-                        <motion.button whileTap={{ scale: 0.9 }} onClick={() => add(p)} className={`rounded-full px-3 py-1.5 text-[11px] font-medium ${added ? "bg-ok text-black" : "bg-accent text-black"}`}>
-                          {added ? <><Check size={11} className="mr-1 inline" />In plan</> : <><Plus size={11} className="mr-1 inline" />Add</>}
-                        </motion.button>
-                      </div>
-                    </div>
-                  </motion.article>
-                );
-              })}
-              {!live.items.length && <div className="col-span-full rounded-3xl border border-line p-10 text-center text-sm text-muted">No products found — try Refresh, or another category.</div>}
-            </div>
-          )}
-          <p className="mt-3 text-[11px] text-dim">&ldquo;Listed for your car&rdquo; means the retailer lists fitment for your model — confirm with them before ordering. Prices as shown on the source page at search time.</p>
-        </section>
-
-        <section className="rounded-3xl border border-line p-6">
-          <div className="hud-label mb-3">Ask before you buy · {label}</div>
-          <ul className="grid gap-2 text-sm md:grid-cols-3">
-            {(ASK[cat] ?? []).map((q) => (
-              <li key={q} className="flex gap-2">
-                <HelpCircle size={14} className="mt-0.5 shrink-0 text-accent2" /> {q}
-              </li>
             ))}
-          </ul>
-        </section>
-
-        <div className="flex flex-wrap justify-between gap-3">
-          <button onClick={() => router.push("/preview?tab=configure&cat=" + cat)} className="flex items-center gap-2 rounded-full px-5 py-3 text-sm hairline">
-            <Box size={14} /> See it in 3D
-          </button>
-          <button onClick={() => router.push("/cost")} className="group flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-medium text-black">
-            See total cost <ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
-          </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-full bg-white/5 px-3 py-2">
+              <Search size={13} className="text-muted" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab.label.toLowerCase()} — brand or name`} className="w-full bg-transparent text-xs outline-none placeholder:text-dim" />
+              {q && <button onClick={() => setQ("")} aria-label="Clear search"><X size={12} /></button>}
+            </label>
+            <select value={brand} onChange={(e) => setBrand(e.target.value)} className="rounded-full bg-white/5 px-3 py-2 text-xs outline-none" aria-label="Brand">
+              {["All", ...brands].map((b) => <option key={b} value={b} className="bg-bg">{b === "All" ? `All brands (${brands.length})` : b}</option>)}
+            </select>
+            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="rounded-full bg-white/5 px-3 py-2 text-xs outline-none" aria-label="Sort">
+              <option value="rec" className="bg-bg">Recommended</option>
+              <option value="low" className="bg-bg">Price: low to high</option>
+              <option value="high" className="bg-bg">Price: high to low</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      <AnimatePresence>
-        {cmp.length > 1 && (
-          <motion.div initial={{ y: 300 }} animate={{ y: 0 }} exit={{ y: 300 }} transition={{ type: "spring", stiffness: 240, damping: 28 }} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-h-[60vh] max-w-5xl overflow-auto rounded-3xl p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <div className="hud-label">Compare {cmp.length} {label.toLowerCase()}</div>
-              <button onClick={() => setCmp([])} className="rounded-full p-1 hairline" aria-label="Close">
-                <X size={12} />
-              </button>
+      <div className="mx-auto grid max-w-[1500px] gap-8 px-5 pt-8 md:px-10 xl:grid-cols-[1fr_300px]">
+        <section>
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div className="hud-label">{tab.label} · {all === null ? "…" : list.length} fit your car{notFor > 0 ? ` · ${notFor} not made for it, hidden` : ""}</div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {all === null && Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-[300px] animate-pulse rounded-2xl bg-white/[0.04]" />)}
+            {all !== null && !list.length && (
+              <div className="col-span-full rounded-3xl border border-dashed border-line2 p-10 text-center text-sm text-muted">
+                {car ? `No ${tab.label.toLowerCase()} in our library is listed for this exact car yet.` : "Add your car to see parts that fit it."}
+              </div>
+            )}
+            {list.map((i) => {
+              const on = i.on(config);
+              const planned = !!inPlan(i);
+              return (
+                <motion.div layout key={i.id} className={`group flex flex-col overflow-hidden rounded-2xl border transition ${on ? "border-accent" : "border-line hover:border-line2"} bg-bg2`}>
+                  <button onClick={() => setOpen(i)} className="relative flex h-[150px] items-center justify-center overflow-hidden bg-white text-left" aria-label={`Details: ${i.brand} ${i.name}`}>
+                    {i.image ? <img src={i.image} alt={`${i.brand} ${i.name}`} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain p-2 transition duration-500 group-hover:scale-105" /> : i.visual ?? <span className="px-3 text-center text-[11px] font-semibold uppercase tracking-wider text-black/35">{i.brand}</span>}
+                    <span className="absolute left-2 top-2 rounded-full bg-ok/90 px-1.5 py-0.5 text-[9px] font-semibold text-black">Fits your car</span>
+                    {on && <span className="absolute right-2 top-2 flex items-center gap-0.5 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-black"><Check size={9} /> On car</span>}
+                  </button>
+                  <div className="flex flex-1 flex-col p-3">
+                    <div className="truncate text-[10px] uppercase tracking-wider text-muted">{i.brand}</div>
+                    <button onClick={() => setOpen(i)} className="line-clamp-2 min-h-[34px] text-left text-[13px] leading-tight hover:text-accent">{i.name}</button>
+                    <div className="mt-1.5 font-mono text-[12.5px] tabular-nums text-accent2">{i.low ? `${usd(i.low)}${i.high && i.high !== i.low ? `–${usd(i.high)}` : ""}` : "Price at retailer"}</div>
+                    {i.effect && <div className="mt-0.5 truncate text-[11px] text-ok/90">{i.effect}</div>}
+                    <div className="mt-auto flex gap-1.5 pt-3">
+                      <button onClick={() => tryOn(i)} className="flex flex-1 items-center justify-center gap-1 rounded-full bg-white px-2 py-1.5 text-[11.5px] font-semibold text-black hover:bg-accent"><Box size={12} /> {on ? "View on car" : "Try on car"}</button>
+                      <button onClick={() => togglePlan(i)} className={`flex items-center justify-center rounded-full px-2.5 py-1.5 text-[11.5px] ${planned ? "bg-ok text-black" : "hairline text-muted hover:text-ink"}`} aria-label={planned ? "Remove from plan" : "Add to plan"} title={planned ? "In your plan" : "Add to plan"}>{planned ? <Check size={12} /> : <Plus size={12} />}</button>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
+
+        <aside className="space-y-4 xl:sticky xl:top-[200px] xl:self-start">
+          <div className="rounded-3xl border border-line p-5">
+            <div className="hud-label mb-2">Before you buy · {tab.label}</div>
+            <ul className="space-y-2 text-[13px] text-muted">
+              {(ASK[tab.cat] ?? ASK.aero).map((x) => <li key={x} className="flex gap-2"><HelpCircle size={14} className="mt-0.5 shrink-0 text-accent" />{x}</li>)}
+            </ul>
+          </div>
+          {(TERMS[tab.cat] ?? []).filter((k) => GLOSSARY[k]).length > 0 && (
+            <div className="rounded-3xl border border-line p-5">
+              <div className="hud-label mb-2">Terms, in plain English</div>
+              <dl className="space-y-2.5 text-[12.5px]">
+                {(TERMS[tab.cat] ?? []).filter((k) => GLOSSARY[k]).map((k) => (
+                  <div key={k}><dt className="font-semibold text-ink">{GLOSSARY[k].term}</dt><dd className="mt-0.5 text-muted">{GLOSSARY[k].short}</dd></div>
+                ))}
+              </dl>
             </div>
-            <div className="grid gap-px overflow-hidden rounded-2xl bg-line text-xs" style={{ gridTemplateColumns: `120px repeat(${cmp.length}, minmax(140px, 1fr))` }}>
-              <div className="bg-bg2 p-2" />
-              {cmp.map((p) => (
-                <div key={p.url} className="bg-bg2 p-2 font-medium">
-                  {p.brand} {p.name}
-                </div>
-              ))}
-              {[
-                ["Price", (p: Product) => (p.price_usd ? usd(p.price_usd) : p.price_text ?? "—")],
-                ["Retailer", (p: Product) => p.retailer],
-                ["Fitment", (p: Product) => FITMENT_UI[p.fitment]?.label ?? "—"],
-                ...specKeys.map((k) => [k, (p: Product) => p.specs?.[k] ?? "—"] as const),
-              ].map(([k, f]) => (
-                <div key={k as string} className="contents">
-                  <div className="bg-bg2 p-2 text-muted">{k as string}</div>
-                  {cmp.map((p) => {
-                    const val = (f as (p: Product) => string)(p);
-                    const cheapest = k === "Price" && p.price_usd && p.price_usd === Math.min(...cmp.filter((x) => x.price_usd).map((x) => x.price_usd!));
-                    return (
-                      <div key={p.url} className={`bg-bg2 p-2 ${cheapest ? "text-ok" : ""}`}>
-                        {val}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+          )}
+          <Link href="/cost" className="group flex items-center justify-between rounded-3xl border border-line p-5 hover:border-line2">
+            <span><span className="hud-label block">Your plan</span><span className="mt-1 block text-sm">{items.length} saved part{items.length === 1 ? "" : "s"} · see the full quote</span></span>
+            <ArrowRight size={16} className="text-muted transition group-hover:translate-x-1 group-hover:text-accent" />
+          </Link>
+        </aside>
+      </div>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[90] flex items-start justify-end bg-black/50 p-3 pt-24 backdrop-blur-sm md:p-6 md:pt-24" onClick={() => setOpen(null)}>
+            <div className="flex max-h-full w-full justify-end md:w-auto" onClick={(e) => e.stopPropagation()}>
+              <PartSheet item={open} tab={tab} config={config} set={set} onClose={() => setOpen(null)} />
             </div>
           </motion.div>
         )}
@@ -274,115 +186,10 @@ function Inner() {
   );
 }
 
-function ExplainKey({ k, context }: { k: string; context: string }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const local = Object.values(GLOSSARY).find((g) => g.term.toLowerCase().includes(k.toLowerCase()) || k.toLowerCase().includes(g.term.split(" ")[0].toLowerCase()));
-  return (
-    <span className="relative">
-      <button
-        onClick={async () => {
-          setOpen((o) => !o);
-          if (text || local) return;
-          setLoading(true);
-          const r = await fetch("/api/ai/explain", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ term: k, context }) }).then((r) => r.json()).catch(() => ({}));
-          setText(r.text ?? (r.needsKey ? "Add ANTHROPIC_API_KEY to get AI explanations." : "No explanation available."));
-          setLoading(false);
-        }}
-        className="border-b border-dashed border-white/30 text-muted hover:text-ink"
-      >
-        {k}
-      </button>
-      {open && (
-        <span className="glass absolute bottom-full left-0 z-50 mb-2 block w-64 rounded-xl p-3 text-left text-[11px] leading-relaxed text-ink shadow-2xl">
-          <span className="mb-1 flex items-center gap-1 text-fuchsia-300">
-            <Sparkles size={10} /> {local ? "Glossary" : "AI explanation"}
-          </span>
-          {loading ? <Loader2 size={12} className="animate-spin" /> : local ? <>{local.short} {local.long} <span className="mt-1 block text-accent2">Ask: {local.ask}</span></> : text}
-        </span>
-      )}
-    </span>
-  );
-}
-
 export default function Page() {
   return (
     <Suspense>
       <Inner />
     </Suspense>
-  );
-}
-
-
-
-
-/* Everything in the OFFSET parts database for this category: brand catalog + parts found live for this car. */
-type DbPart = { fit?: "fits" | "check" | "no"; specs?: { sheet?: { performance?: { k: string; v: string }[]; install?: { hours: string; difficulty: string } } } | null; id: string; category: string; brand: string; name: string; line: string | null; price_from: number | null; price_to: number | null; price_note: string | null; url: string | null; image: string | null; vehicle: string | null; source: string; render: { design?: string; slot?: string; wing?: string } };
-function DbParts({ cat, vehicle, bolt, dia }: { cat: Category; vehicle: string; bolt?: string; dia?: string }) {
-  const [all, setAll] = useState(false);
-  const [d, setD] = useState<{ items: DbPart[]; total: number; hidden?: number } | null>(null);
-  const [brand, setBrand] = useState("All");
-  const [more, setMore] = useState(false);
-  const [open, setOpen] = useState<DbPart | null>(null);
-  const addPlan = useStore((s) => s.addItem);
-  const notify = useStore((s) => s.notify);
-  const set = useStore((s) => s.set);
-  const router = useRouter();
-  useEffect(() => {
-    setD(null);
-    setBrand("All");
-    fetch(`/api/parts?cat=${cat}${vehicle ? `&vehicle=${encodeURIComponent(vehicle)}` : ""}${bolt ? `&bolt=${encodeURIComponent(bolt)}` : ""}${dia ? `&dia=${dia}` : ""}${all ? "&all=1" : ""}&limit=400`).then((r) => r.json()).then(setD).catch(() => setD({ items: [], total: 0 }));
-  }, [cat, vehicle, bolt, dia, all]);
-  if (!d?.items.length) return null;
-  const brands = [...new Set(d.items.map((p) => p.brand))];
-  const list = d.items.filter((p) => brand === "All" || p.brand === brand);
-  const try3d = (p: DbPart) => {
-    const w = WHEELS.find((x) => x.id === p.id);
-    if (cat === "wheels" && w) set((c) => ({ ...c, wheel: { id: w.id, dia: w.sizes.includes(c.wheel?.dia ?? 0) ? c.wheel!.dia : w.sizes[Math.floor(w.sizes.length / 2)], finish: w.finishes[0].id }, tire: c.tire ?? "michelin-ps4s" }));
-    else if (cat === "aero" && p.render?.slot) {
-      const slot = p.render.slot as "lip" | "skirts" | "diffuser" | "wing";
-      set((c) => ({ ...c, aero: { ...c.aero, picks: { ...(c.aero.picks ?? {}), [slot]: p.id }, ...(slot === "wing" ? { wing: (p.render.wing ?? "gtwing") as BuildConfig["aero"]["wing"] } : { [slot]: true }) } }));
-    } else return;
-    router.push("/preview?tab=configure");
-  };
-  return (
-    <section>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <div className="hud-label">{vehicle ? `For your ${vehicle}` : "All parts"} · {list.length} shown · {d.total.toLocaleString()} in the database</div>
-          {vehicle && <button onClick={() => setAll((x) => !x)} className="mt-1 text-[11px] text-accent hover:underline">{all ? "Hide parts that don't fit" : d.hidden ? `Show ${d.hidden} parts that don't fit` : ""}</button>}
-          <div className="text-xs text-muted">Brand line-up plus every product found live for {vehicle || "cars"} — the database grows with each search.</div>
-        </div>
-      </div>
-      <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto">
-        {["All", ...brands].map((b) => (
-          <button key={b} onClick={() => setBrand(b)} className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] ${brand === b ? "bg-white text-black" : "bg-white/5 text-muted hover:text-ink"}`}>{b}</button>
-        ))}
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        {list.slice(0, more ? 400 : 48).map((p) => (
-          <div key={p.id} onClick={() => setOpen(p)} className="flex cursor-pointer flex-col rounded-2xl border border-line p-3 transition hover:border-accent/60 hover:bg-white/[0.03]">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase tracking-wider text-muted">{p.brand}</div>
-                <div className="truncate text-sm">{p.name}</div>
-              </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${p.fit === "fits" ? "bg-ok/10 text-ok" : p.fit === "no" ? "bg-bad/10 text-bad" : "bg-warn/10 text-warn"}`}>{p.fit === "fits" ? `Fits${bolt && cat === "wheels" ? ` ${bolt}` : ""}` : p.fit === "no" ? "Doesn't fit" : "Check fitment"}</span>
-            </div>
-            <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `$${Math.round(p.price_from).toLocaleString()}${p.price_to && p.price_to !== p.price_from ? `–$${Math.round(p.price_to).toLocaleString()}` : ""}` : "See retailer"} <span className="text-dim">{p.price_note}</span></div>
-            {p.specs?.sheet && <div className="mt-1.5 flex flex-wrap gap-1">{(p.specs.sheet.performance ?? []).slice(0, 2).map((x) => <span key={x.k} className="max-w-full truncate rounded bg-accent/10 px-1.5 py-0.5 text-[9.5px] text-accent" title={x.v.replace(/<\/?cite[^>]*>/g, "")}>{x.v.replace(/<\/?cite[^>]*>/g, "").slice(0, 44)}</span>)}{p.specs.sheet.install?.hours && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9.5px] text-muted">Install {p.specs.sheet.install.hours}</span>}</div>}
-            <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap pt-2 text-[11px]">
-              {(p.render?.design || p.render?.slot) && <button onClick={(e) => { e.stopPropagation(); try3d(p); }} className="text-accent">Try in 3D →</button>}
-              <span className="text-muted">Specs →</span>
-              <button onClick={(e) => { e.stopPropagation(); addPlan({ category: cat, brand: p.brand, name: p.name, price_usd: p.price_from, price_text: p.price_note, url: p.url ?? undefined, retailer: p.brand, image: p.image, fitment: p.vehicle ? "listed" : "unclear", fitment_note: p.vehicle ? `Made for ${p.vehicle}` : "Check the maker's fitment for your car", source: "web" } as Parameters<typeof addPlan>[0]); notify(`${p.brand} ${p.name} added to your plan`); }} className="text-ink hover:text-accent">+ Add to plan</button>
-              {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-ink">Maker ↗</a>}
-            </div>
-          </div>
-        ))}
-      </div>
-      <AnimatePresence>{open && <PartSheet part={open} cat={cat} onClose={() => setOpen(null)} onAdd={(price, url) => { addPlan({ category: cat, brand: open.brand, name: open.name, price_usd: price ?? open.price_from, price_text: open.price_note, url: url ?? open.url ?? undefined, retailer: open.brand, image: open.image, fitment: "unclear", fitment_note: "See the spec sheet", source: "web" } as Parameters<typeof addPlan>[0]); notify(`${open.brand} ${open.name} added to your plan`); setOpen(null); }} />}</AnimatePresence>
-      {list.length > 48 && !more && <button onClick={() => setMore(true)} className="mt-3 rounded-full px-4 py-2 text-xs hairline hover:bg-white/5">Show all {list.length}</button>}
-    </section>
   );
 }
