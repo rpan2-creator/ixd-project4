@@ -135,7 +135,7 @@ export function effectOf(cat: Category, name: string): ((c: BuildConfig) => Buil
     if (/yellow|selective/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, heads: "yellow", on: true } });
     return null;
   }
-  if (cat === "tint") return /ppf|film|protect|coating/.test(n) ? null : (c) => ({ ...c, tint: "20" });
+  if (cat === "tint") { if (/ppf|paint protection|protect|coating/.test(n)) return null; const vlt = Number(n.match(/(\d{1,2})\s*%/)?.[1] ?? 20); const id = [70, 35, 20, 5].reduce((a, b) => (Math.abs(b - vlt) < Math.abs(a - vlt) ? b : a)); return (c) => ({ ...c, tint: String(id) }); }
   return null;
 }
 const STOCK_FOR = (cat: Category, c: BuildConfig): BuildConfig =>
@@ -153,7 +153,7 @@ export function effectLine(tab: Tab, name: string, wing?: string): string | null
   if (c === "brakes") return /pad/.test(n) ? "More bite · less fade" : /line/.test(n) ? "Firmer pedal" : "−2–4 m stopping 60–0";
   if (c === "engine") return /tune|stage|ecu|flash/.test(n) ? "+15–30% power (turbo cars)" : /intake/.test(n) ? "+1–3% power · induction sound" : /intercooler/.test(n) ? "Holds power when hot" : /downpipe/.test(n) ? "+5–10% with tune" : null;
   if (c === "lighting") return /tail/.test(n) ? "New rear signature" : /head/.test(n) ? "Brighter, sharper beam" : null;
-  if (c === "tint") return /ppf|protect|film/.test(n) ? "Chip & scratch protection" : "Less heat & glare";
+  if (c === "tint") return /ppf|paint protection|coating/.test(n) ? "Chip & scratch protection" : "Less heat & glare";
   if (c === "interior") return /seat/.test(n) ? "More support · −5–15 kg" : /wheel/.test(n) ? "Smaller, grippier wheel" : null;
   return null;
 }
@@ -446,7 +446,7 @@ export function WheelSetPanel({ config, set }: { config: BuildConfig; set: (fn: 
   const car = useStore((s) => s.car);
   const spec = useSpec();
   const w = config.wheel ? WHEELS.find((x) => x.id === config.wheel!.id) : undefined;
-  if (!w || !config.wheel) return <p className="text-[11.5px] text-white/55">This wheel is sold as a set for your car in the sizes shown above. Size and offset are fixed by the brand's fitment.</p>;
+  if (!w || !config.wheel) return <p className="text-[11.5px] text-white/55">This wheel is sold as a set for your car in the sizes shown above. Size and offset are fixed by the brand&apos;s fitment.</p>;
   const fm = spec ? w.fitments?.[spec.id] : undefined;
   const sizes = fm ? [] : w.sizes.filter((d) => wheelFit(w, d, spec, car?.trim).status === "fits");
   const row = (k: string, a: { dia: number; width: number; offset: number; tire: string; pn?: string }) => (

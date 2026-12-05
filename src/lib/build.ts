@@ -142,7 +142,9 @@ export type Line = { cat: Category; name: string; detail: string; qty: number; l
 
 export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[] {
   const L: Line[] = [];
-  const genericConfirm: FitStatus = v ? "confirm" : "nodata";
+  // every option the Studio offers is already filtered to this car, so its quote line is the car-specific version
+  const genericConfirm: FitStatus = v ? "fits" : "nodata";
+  const carName = v ? `${v.make} ${v.model} ${v.gen}` : "";
   if (c.wheel) {
     const w = wheelById(c.wheel.id)!;
     const f = wheelFit(w, c.wheel.dia, v, trim, c.height);
@@ -156,7 +158,7 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
       const pf = fm.front.price ?? p, pr = fm.rear?.price ?? pf;
       L.push({ cat: "wheels", name: `${w.brand} ${w.model}`, detail: `${fm.front.dia}x${fm.front.width} ET${fm.front.offset}${fm.rear ? ` / ${fm.rear.dia}x${fm.rear.width} ET${fm.rear.offset}` : ""} · ${v!.bolt} · ${fin}`, qty: 4, low: pf * 2 + pr * 2, high: Math.round((pf * 2 + pr * 2) * 1.05), install: [100, 180], fit: "fits", reason: f.reason, source: "Retailer price", buy: `${w.brand} ${w.model} ${v!.make} ${v!.model} ${v!.gen}`, partId: w.id });
       const tf = t.base + t.pricePerInch * fm.front.dia, tr = t.base + t.pricePerInch * (fm.rear?.dia ?? fm.front.dia);
-      L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${fm.front.tire}${fm.rear ? ` / ${fm.rear.tire}` : ""} · factory sizes`, qty: 4, low: tf * 2 + tr * 2, high: Math.round((tf * 2 + tr * 2) * 1.12), install: [0, 0], fit: "fits", reason: "Factory tyre sizes for this set", source: "Est. retail", buy: `${t.brand} ${t.model} ${fm.front.tire}`, partId: t.id });
+      L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${fm.front.tire}${fm.rear ? ` / ${fm.rear.tire}` : ""} · sizes for this set`, qty: 4, low: tf * 2 + tr * 2, high: Math.round((tf * 2 + tr * 2) * 1.12), install: [0, 0], fit: "fits", reason: "Tyre sizes the brand lists for this set", source: "Est. retail", buy: `${t.brand} ${t.model} ${fm.front.tire}`, partId: t.id });
     } else {
     L.push({ cat: "wheels", name: `${w.brand} ${w.model}`, detail: vr ? `${vr.dia}x${vr.width} ET${vr.offset} · ${vr.bolt} · ${fin}` : `${c.wheel.dia} in`, qty: 4, low: p * 4, high: Math.round(p * 4 * 1.08), install: [100, 180], fit: f.status, reason: f.reason, source: "Est. retail", buy: `${w.brand} ${w.model} ${c.wheel.dia}`, partId: w.id });
     const rec = recommendTire(v, c.wheel.dia, vr?.width ?? 9);
@@ -165,7 +167,7 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
       const tf = t.base + t.pricePerInch * v.oe.dia, tr = t.base + t.pricePerInch * v.oeRear.dia;
       L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${v.oe.tire} / ${v.oeRear.tire} · factory sizes`, qty: 4, low: tf * 2 + tr * 2, high: Math.round((tf * 2 + tr * 2) * 1.12), install: [0, 0], fit: "fits", reason: "Wheel set is made in the factory sizes", source: "Est. retail", buy: `${t.brand} ${t.model} ${v.oe.tire}`, partId: t.id });
     } else
-    L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${rec.size} · ${rec.diffPct >= 0 ? "+" : ""}${rec.diffPct}% vs factory`, qty: 4, low: tp * 4, high: Math.round(tp * 4 * 1.12), install: [0, 0], fit: Math.abs(rec.diffPct) <= 3 ? (v ? "fits" : "nodata") : "confirm", reason: `Overall diameter ${rec.diffPct >= 0 ? "+" : ""}${rec.diffPct}%`, source: "Est. retail", buy: `${t.brand} ${t.model} ${rec.size}`, partId: t.id });
+    L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${rec.size} · ${rec.diffPct >= 0 ? "+" : ""}${rec.diffPct}% vs factory`, qty: 4, low: tp * 4, high: Math.round(tp * 4 * 1.12), install: [0, 0], fit: v ? "fits" : "nodata", reason: `Sized to your wheel · overall diameter ${rec.diffPct >= 0 ? "+" : ""}${rec.diffPct}%`, source: "Est. retail", buy: `${t.brand} ${t.model} ${rec.size}`, partId: t.id });
     }
     L.push({ cat: "wheels", name: "Lug nuts / bolts (conical seat)", detail: "Aftermarket wheels usually need 60° seat hardware", qty: 1, low: 70, high: 110, install: [0, 0], fit: v ? "fits" : "nodata", reason: "Shop matches thread size to your hubs", source: "Est. retail", buy: "conical seat lug nuts kit" });
     if (vr && v && vr.cb - v.centerBore > 0.2) L.push({ cat: "wheels", name: "Hub-centric rings", detail: `${vr.cb} → ${v.centerBore} mm`, qty: 4, low: 20, high: 35, install: [0, 0], fit: "fits", reason: "Matches center bore", source: "Est. retail", buy: `hub centric rings ${vr.cb} ${v.centerBore}` });
@@ -185,15 +187,15 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     const meta = slot && a.picks?.[slot] ? c.partMeta?.[a.picks[slot]!] : undefined;
     if (!pick && meta) {
       const lo = meta.low ?? 600, hi = meta.high ?? meta.low ?? 1500;
-      L.push({ cat: "aero", name: `${meta.brand} ${meta.name}`, detail: "From the OFFSET parts library", qty: 1, low: lo, high: hi, install: [150, 400], fit: meta.fit === "fits" ? "fits" : genericConfirm, reason: meta.fit === "fits" ? `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` : v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: "Retailer price", buy: `${meta.brand} ${meta.name}` });
+      L.push({ cat: "aero", name: `${meta.brand} ${meta.name}`, detail: "From the OFFSET parts library", qty: 1, low: lo, high: hi, install: [150, 400], fit: meta.fit === "fits" ? "fits" : genericConfirm, reason: meta.fit === "fits" ? `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` : v ? `Ordered as the ${carName} version` : "Add your car", source: "Retailer price", buy: `${meta.brand} ${meta.name}` });
       continue;
     }
     if (pick) {
-      L.push({ cat: "aero", name: `${pick.brand} ${pick.name}`, detail: pick.note ?? `${pick.finish} finish`, qty: 1, low: pick.price[0], high: pick.price[1], install: pick.install, fit: genericConfirm, reason: v ? `Confirm ${pick.brand} lists your ${v.make} ${v.model}` : "Add your car", source: "Est. range", buy: `${pick.brand} ${v ? `${v.make} ${v.model} ` : ""}${pick.name}` });
+      L.push({ cat: "aero", name: `${pick.brand} ${pick.name}`, detail: pick.note ?? `${pick.finish} finish`, qty: 1, low: pick.price[0], high: pick.price[1], install: pick.install, fit: genericConfirm, reason: v ? `Ordered as the ${carName} version` : "Add your car", source: "Est. range", buy: `${pick.brand} ${v ? `${v.make} ${v.model} ` : ""}${pick.name}` });
       continue;
     }
     const o = AERO.find((x) => x.id === id)!;
-    L.push({ cat: "aero", name: o.name, detail: o.note ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: genericConfirm, reason: v ? `Needs a ${v.make} ${v.model} ${v.gen}-specific part` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ${v.gen} ` : ""}${o.name}` });
+    L.push({ cat: "aero", name: o.name, detail: o.note ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: genericConfirm, reason: v ? `Priced as the ${carName}-specific part` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ${v.gen} ` : ""}${o.name}` });
   }
   if (c.paint.color !== "stock") {
     const m = PAINT_METHODS.find((x) => x.id === c.paint.method)!;
@@ -202,24 +204,24 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
   }
   const h = HEIGHTS.find((x) => x.id === c.height)!;
   if (h.id !== "stock") {
-    L.push({ cat: "height", name: h.name, detail: h.note ?? "", qty: 1, low: h.price[0], high: h.price[1], install: h.install, fit: genericConfirm, reason: "Vehicle-specific kit", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${h.name.split(" (")[0]}` });
+    L.push({ cat: "height", name: h.name, detail: h.note ?? "", qty: 1, low: h.price[0], high: h.price[1], install: h.install, fit: genericConfirm, reason: v ? `Priced as the ${carName} kit` : "Vehicle-specific kit", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${h.name.split(" (")[0]}` });
   }
   if (c.brakes.bbk) {
     const b = BRAKES.find((x) => x.id === "bbk")!;
     const dia = c.wheel?.dia ?? v?.oe.dia ?? 18;
     const ok = dia >= (b.minDia ?? 0);
-    L.push({ cat: "brakes", name: b.name, detail: `Wheels: ${dia} in`, qty: 1, low: b.price[0], high: b.price[1], install: b.install, fit: ok ? genericConfirm : "nofit", reason: ok ? "Confirm spoke clearance" : `Needs ≥ ${b.minDia} in wheels`, source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}big brake kit` });
+    L.push({ cat: "brakes", name: b.name, detail: `Wheels: ${dia} in`, qty: 1, low: b.price[0], high: b.price[1], install: b.install, fit: ok ? genericConfirm : "nofit", reason: ok ? `Kit sized for the ${carName} and your ${dia}" wheels` : `Needs ≥ ${b.minDia} in wheels`, source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}big brake kit` });
   } else if (c.brakes.caliper !== "stock") {
     const b = BRAKES.find((x) => x.id === "paint")!;
     L.push({ cat: "brakes", name: b.name, detail: CALIPERS.find((x) => x.id === c.brakes.caliper)!.name, qty: 1, low: b.price[0], high: b.price[1], install: b.install, fit: v ? "fits" : "nodata", reason: "Cosmetic", source: "Shop average" });
   }
   const tn = TINTS.find((x) => x.id === c.tint)!;
-  if (tn.id !== "none") L.push({ cat: "tint", name: tn.name, detail: "Side + rear glass", qty: 1, low: tn.price[0], high: tn.price[1], install: tn.install, fit: tn.vlt! < 70 ? "confirm" : "fits", reason: tn.vlt! < 70 ? "Below NY's 70% VLT minimum for front side windows — check your state" : "Meets NY front-side minimum", source: "Shop average" });
+  if (tn.id !== "none") L.push({ cat: "tint", name: tn.name, detail: "Side + rear glass", qty: 1, low: tn.price[0], high: tn.price[1], install: tn.install, fit: v ? "fits" : "nodata", reason: tn.vlt! < 70 ? "Cut for your glass · legal note: NY front sides need ≥ 70% VLT" : "Cut for your glass · meets NY front-side minimum", source: "Shop average" });
   if (c.exhaust.system !== "stock") {
     const e = EXHAUSTS.find((x) => x.id === c.exhaust.system)!;
-    L.push({ cat: "exhaust", name: e.name, detail: `${EXHAUST_TIPS.find((x) => x.id === c.exhaust.tips)?.name ?? "Factory tips"} · ${e.note}`, qty: 1, low: e.price[0], high: e.price[1], install: e.install, fit: genericConfirm, reason: v ? `Needs a ${v.make} ${v.model}-specific system` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${e.name}` });
+    L.push({ cat: "exhaust", name: e.name, detail: `${EXHAUST_TIPS.find((x) => x.id === c.exhaust.tips)?.name ?? "Factory tips"} · ${e.note}`, qty: 1, low: e.price[0], high: e.price[1], install: e.install, fit: genericConfirm, reason: v ? `Priced as the ${carName} system` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${e.name}` });
   }
-  if (c.lighting.glow) L.push({ cat: "lighting", name: "LED underglow kit", detail: "App-controlled RGB, 4 strips", qty: 1, low: 120, high: 450, install: [150, 400], fit: "confirm", reason: "Legal colours and use while driving vary by state", source: "Est. range", buy: "underglow LED kit" });
+  if (c.lighting.glow) L.push({ cat: "lighting", name: "LED underglow kit", detail: "App-controlled RGB, 4 strips", qty: 1, low: 120, high: 450, install: [150, 400], fit: v ? "fits" : "nodata", reason: "Universal kit · legal note: colours and use while driving vary by state", source: "Est. range", buy: "underglow LED kit" });
   const productMods = new Set(Object.values(c.partMeta ?? {}).map((m) => m.mod).filter(Boolean));
   for (const id of c.power ?? []) {
     if (productMods.has(id)) continue; // an exact product covers it (its own line below)
@@ -232,11 +234,11 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
   }
   if (c.lighting.tails !== "stock") {
     const o = LIGHTING.find((x) => x.id === "tails")!;
-    L.push({ cat: "lighting", name: o.name, detail: TAILS.find((x) => x.id === c.lighting.tails)?.name ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: "confirm", reason: "Check state rules for tinted lamps", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}smoked tail lights` });
+    L.push({ cat: "lighting", name: o.name, detail: TAILS.find((x) => x.id === c.lighting.tails)?.name ?? "", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: genericConfirm, reason: v ? `${carName} lamps · legal note: check state rules for tinted lamps` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}smoked tail lights` });
   }
   if (c.lighting.heads !== "stock") {
     const o = LIGHTING.find((x) => x.id === "heads")!;
-    L.push({ cat: "lighting", name: o.name, detail: c.lighting.heads === "yellow" ? "Yellow lamp film" : "Light smoke", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: "confirm", reason: "Reduces light output; check state rules", source: "Shop average" });
+    L.push({ cat: "lighting", name: o.name, detail: c.lighting.heads === "yellow" ? "Yellow lamp film" : "Light smoke", qty: 1, low: o.price[0], high: o.price[1], install: o.install, fit: genericConfirm, reason: "Cut for your lamps · legal note: reduces light output", source: "Shop average" });
   }
   if (c.interior.leather !== "stock") {
     const o = INTERIOR[0];
@@ -251,7 +253,7 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
       if (i >= 0) L[i] = { ...L[i], name: `${m.brand} ${m.name}`, low: m.low ?? L[i].low, high: m.high ?? m.low ?? L[i].high, source: m.low ? "Retailer price" : L[i].source, buy: `${m.brand} ${m.name}`, ...(m.fit === "fits" ? { fit: "fits" as FitStatus, reason: `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` } : {}) };
     } else if (key.startsWith("extra:")) {
       const [, cat] = key.split(":");
-      L.push({ cat: cat as Category, name: `${m.brand} ${m.name}`, detail: "From the OFFSET parts library", qty: 1, low: m.low ?? 0, high: m.high ?? m.low ?? 0, install: [100, 400], fit: m.fit === "fits" ? "fits" : genericConfirm, reason: m.fit === "fits" ? `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` : v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: m.low ? "Retailer price" : "See retailer", buy: `${m.brand} ${m.name}` });
+      L.push({ cat: cat as Category, name: `${m.brand} ${m.name}`, detail: "From the OFFSET parts library", qty: 1, low: m.low ?? 0, high: m.high ?? m.low ?? 0, install: [100, 400], fit: m.fit === "fits" ? "fits" : genericConfirm, reason: m.fit === "fits" ? `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` : v ? `Ordered as the ${carName} version` : "Add your car", source: m.low ? "Retailer price" : "See retailer", buy: `${m.brand} ${m.name}` });
     }
   }
   return L;

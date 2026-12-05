@@ -26,7 +26,9 @@ export async function GET(req: Request) {
     if (r.vehicle) {
       const v = String(r.vehicle).toLowerCase().replace(/^(19|20)\d\d\s+/, "").trim();
       if (!vk) return "check";
-      if (vk === v || vk.includes(v) || (make && v === make)) return "fits";
+      if (vk === v || (v.includes(" ") && vk.includes(v))) return "fits";
+      // a make-only listing ("BMW") isn't proof it fits this exact model
+      if (make && v === make) return "check";
       // a more specific variant of the user's model (e.g. "Civic Type R" for a "Civic"): show, but ask to check
       if (v.startsWith(vk + " ")) return "check";
       return "no";
