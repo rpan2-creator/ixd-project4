@@ -511,12 +511,14 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
         let cut = 0, minX = Infinity, maxX = -Infinity;
         const vi = (t: number, k: number) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
         for (let t = 0; t < nTri; t++) {
-          let cy = 0, cz = 0, cx = 0;
+          // any corner up in the wing zone removes the whole triangle — no leftover spikes from uprights
+          let hitZone = false, cx = 0;
           for (let k = 0; k < 3; k++) {
             v.fromBufferAttribute(pos, vi(t, k)).applyMatrix4(m.matrixWorld);
-            cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+            cx += v.x / 3;
+            if (v.y > yCut && v.z > zA - 0.05) hitZone = true;
           }
-          if (cy > yCut && cz > zA - 0.05) { cut++; minX = Math.min(minX, cx); maxX = Math.max(maxX, cx); }
+          if (hitZone) { cut++; minX = Math.min(minX, cx); maxX = Math.max(maxX, cx); }
           else keep.push(vi(t, 0), vi(t, 1), vi(t, 2));
         }
         if (cut < 12 || maxX - minX < S.x * 0.45) continue;
