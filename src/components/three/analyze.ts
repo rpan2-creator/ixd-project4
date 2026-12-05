@@ -146,11 +146,13 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   {
     const vis = visibleMeshes(raw);
     const cs = vis.map((m) => meshBox(m).getCenter(new THREE.Vector3()));
+    const big = vis.map((m) => { const z = meshBox(m).getSize(new THREE.Vector3()); return Math.max(z.x, z.y, z.z) > maxDim * 0.3; });
     const q = (arr: number[], p: number) => [...arr].sort((a, b) => a - b)[Math.floor((arr.length - 1) * p)];
     for (const ax of ["x", "y", "z"] as const) {
       const v = cs.map((c) => c[ax]);
       const lo = q(v, 0.08), hi = q(v, 0.92), E = Math.max(hi - lo, 1e-6);
       vis.forEach((m, i) => {
+        if (big[i]) return; // a body panel is never a stray: strays are logos, lights, cameras
         if (cs[i][ax] < lo - 0.7 * E || cs[i][ax] > hi + 0.7 * E) hide(m);
       });
     }
