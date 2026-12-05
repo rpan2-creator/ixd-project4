@@ -92,7 +92,7 @@ function Inner() {
       .sort((p, r) => Number(!!(r.image || r.video_id)) - Number(!!(p.image || p.video_id)));
   }, [live.items, lib.items, style, budget, b, car, textOnly, src]);
 
-  const curated = useMemo(() => BUILDS.filter((x) => (style === "all" || x.styles.includes(style as never)) && (budget === "any" || (x.reportedCost !== null && x.reportedCost <= b.max && x.reportedCost >= b.min))), [style, budget, b]);
+  const curated = useMemo(() => BUILDS.filter((x) => (!spec || x.vehicleId === spec.id) && (style === "all" || x.styles.includes(style as never)) && (budget === "any" || (x.reportedCost !== null && x.reportedCost <= b.max && x.reportedCost >= b.min))), [style, budget, b, spec]);
 
   if (!h) return <div className="h-screen" />;
   return (
@@ -108,7 +108,7 @@ function Inner() {
 
       {/* filter bar */}
       <div className="sticky top-[78px] z-30 px-3 md:px-10">
-        <div className="glass mx-auto max-w-[1500px] space-y-2 rounded-[22px] p-2">
+        <div className="mx-auto max-w-[1500px] space-y-2 rounded-[22px] border border-line bg-[#0e0f12] p-2 shadow-[0_12px_40px_rgba(0,0,0,.5)]">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-full bg-white/5 p-1">
               <button onClick={() => (car ? setScope("mine") : router.push("/garage"))} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${mine ? "bg-white text-black" : "text-muted"}`}>
@@ -208,7 +208,7 @@ function Inner() {
 
         {curated.length > 0 && (
           <section>
-            <SectionHead kicker="Ready-made looks" title="ONE-TAP STARTERS" desc="Complete looks you can load straight onto your car in the 3D Studio." />
+            <SectionHead kicker="Ready-made looks" title="One-tap starters for your car" desc="Complete looks you can load straight onto your car in the 3D Studio." />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {curated.slice(0, 8).map((x) => <BuildCard key={x.id} b={x} mine={!!spec && spec.id === x.vehicleId} />)}
             </div>

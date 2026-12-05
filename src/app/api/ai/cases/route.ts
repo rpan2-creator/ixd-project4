@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { cached, serverSupabase } from "@/lib/cache";
 import { enrichImages, grounded, searchJSON, vehicleLabel, youtubeId } from "@/lib/ai";
 import { CATEGORY_QUERY, SYS_CASES, caseSources } from "@/lib/ai-prompts";
+import { checkCaseImages } from "@/lib/caseCheck";
 
 export const maxDuration = 60;
 type Case = { images?: string[]; title: string; url: string; site: string; kind: string; summary: string; parts: string[]; cost_text: string | null; image?: string | null; video_id?: string | null; categories?: string[]; styles?: string[]; year?: number | null };
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
   if (!car?.make) return NextResponse.json({ error: "car required" }, { status: 400 });
   const label = `${car.make} ${car.model}${car.gen ? ` ${car.gen}` : ""}`;
   const cat = category && category !== "all" ? category : "";
-  const key = `cases3|${label}|${cat}`.toLowerCase();
+  const key = `cases4|${label}|${cat}`.toLowerCase();
   try {
     const out = await cached(key, "cases", vehicleLabel(car), async () => {
       const prompt = `Vehicle: ${car.year} ${label} (similar model years are fine). Find real modified examples${cat ? ` focused on ${CATEGORY_QUERY[cat] ?? cat}` : " (wheels, aero, exhaust, wraps, stance)"}.`;
@@ -25,7 +26,10 @@ export async function POST(req: Request) {
       }
       if (!r.ok) throw r;
       const items = grounded(Array.isArray(r.data) ? r.data : [], r.sources).map((c) => ({ ...c, video_id: youtubeId(c.url) }));
-      const payload = (await enrichImages(items, 10, 6)).sort((a, b) => Number(!!b.image) - Number(!!a.image));
+      const enriched = await enrichImages(items, 10, 6);
+      // the cover must actually be this car (no logos, part shots or other generations)
+      const covers = await checkCaseImages(enriched, `${label}${car.year ? ` (${car.year}-era)` : ""}`);
+      const payload = enriched.map((c, i) => ({ ...c, image: covers[i], images: covers[i] ? [covers[i]!, ...(c.images ?? []).filter((u) => u !== covers[i])] : [] })).sort((a, b) => Number(!!b.image) - Number(!!a.image));
       // grow the case library
       const db = serverSupabase();
       if (db && payload.length) {
