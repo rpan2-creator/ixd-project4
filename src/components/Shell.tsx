@@ -183,7 +183,7 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
   return (
     <>
       <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive || path === "/" ? "py-2" : "py-4"}`}>
-        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" && !scrolled ? "home-light py-2" : scrolled || immersive || path === "/" ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
+        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" && !scrolled ? "home-light !max-w-none py-2 !px-[4.5vw]" : scrolled || immersive || path === "/" ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
           <Link href="/" className="flex items-center gap-2 pl-1" data-cursor="hover" aria-label="OFFSET home">
             {path === "/" && !scrolled ? <Logo size={30} tone="light" /> : <Wordmark tone="dark" />}
           </Link>

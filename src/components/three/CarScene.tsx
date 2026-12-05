@@ -205,11 +205,11 @@ function PaperFloor({ shadowKey = "" }: { shadowKey?: string }) {
       <ContactShadows key={shadowKey} frames={shadowKey.endsWith("|spin") ? Infinity : 45} resolution={512} position={[0, 0.003, 0]} opacity={0.5} scale={12} blur={2.2} far={1.4} color="#3a3948" />
       {/* turntable: a thin ring just longer than the car, with a faint lighter disc (reference) */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.002, 0.15]}>
-        <circleGeometry args={[2.62, 128]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.22} toneMapped={false} depthWrite={false} />
+        <circleGeometry args={[2.5, 128]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.1} toneMapped={false} depthWrite={false} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.15]}>
-        <ringGeometry args={[2.62, 2.64, 160]} />
+        <ringGeometry args={[2.5, 2.515, 160]} />
         <meshBasicMaterial color="#a9a8b6" toneMapped={false} />
       </mesh>
     </>

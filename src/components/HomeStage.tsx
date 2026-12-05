@@ -143,7 +143,7 @@ export function HomeStage() {
     setView(v);
     scene.current?.goto(VIEWS[v]);
   };
-  const fov = aspect > 1.5 ? 17 : aspect > 1 ? 26 : 50;
+  const fov = aspect > 1.5 ? 14 : aspect > 1 ? 22 : 50;
 
   // lights card (the reference's third card)
   const LIGHTS: { id: string; label: string; l: BuildConfig["lighting"] }[] = [
