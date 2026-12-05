@@ -34,12 +34,15 @@ const along = (s: THREE.Shape, depth: number, center = true) => {
   return g;
 };
 
-export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint, keys = {}, specs = {} }: { lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material; keys?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", string>>; specs?: AeroSpecs }) {
+export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint, keys = {}, specs = {}, finishes = {} }: { finishes?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", AeroFinish>>; lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material; keys?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", string>>; specs?: AeroSpecs }) {
   const mats = useMemo(() => {
     const carbon = carbonMaterial(14);
     const matte = carbonMaterial(14);
-    matte.clearcoat = 0.15;
-    matte.roughness = 0.65;
+    matte.map = null;
+    matte.color.set("#0d0d0f");
+    matte.metalness = 0.05;
+    matte.clearcoat = 0;
+    matte.roughness = 0.78;
     const lamp = new THREE.MeshStandardMaterial({ color: "#ff1a1a", emissive: "#ff1a1a", emissiveIntensity: 2.2, toneMapped: false });
     const metal = new THREE.MeshStandardMaterial({ color: "#9a9ca3", metalness: 0.9, roughness: 0.3 });
     const gl = gloss("#070709");
@@ -47,7 +50,9 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
     return { carbon, matte, gloss: gl, lamp, metal };
   }, []);
   const paintDS = useMemo(() => { if (!paint) return undefined; const c = paint.clone(); c.side = THREE.DoubleSide; return c; }, [paint]);
-  const mat: THREE.Material = finish === "paint" && paintDS ? paintDS : finish === "gloss" ? mats.gloss : finish === "matte" ? mats.matte : mats.carbon;
+  const pick = (fk: AeroFinish): THREE.Material => (fk === "paint" && paintDS ? paintDS : fk === "gloss" ? mats.gloss : fk === "matte" ? mats.matte : mats.carbon);
+  const mat = pick(finish);
+  const matOf = (slot: "lip" | "skirts" | "diffuser" | "wing") => pick(finishes[slot] ?? finish);
   const f = fit;
   // legacy configs (no spec) still get a sensible shape
   const wSpec = wing === "none" ? undefined : specs.wing ?? specFor("wing", wing, "", wing);
@@ -56,10 +61,10 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
   const dSpec = diffuser ? specs.diffuser ?? specFor("diffuser", "rear diffuser") : undefined;
   return (
     <group>
-      {lSpec && <Flash key={`lip${keys.lip ?? ""}${JSON.stringify(lSpec)}`}><LipPart s={lSpec} f={f} mat={mat} metal={mats.metal} /></Flash>}
-      {sSpec && <Flash key={`sk${keys.skirts ?? ""}${JSON.stringify(sSpec)}`}><SkirtPart s={sSpec} f={f} mat={mat} /></Flash>}
-      {dSpec && <Flash key={`df${keys.diffuser ?? ""}${JSON.stringify(dSpec)}`}><DiffPart s={dSpec} f={f} mat={finish === "paint" ? mats.matte : mat} lamp={mats.lamp} /></Flash>}
-      {wSpec && <Flash key={`w${keys.wing ?? ""}${JSON.stringify(wSpec)}`}><WingPart s={wSpec} f={f} mat={mat} /></Flash>}
+      {lSpec && <Flash key={`lip${keys.lip ?? ""}${JSON.stringify(lSpec)}`}><LipPart s={lSpec} f={f} mat={matOf("lip")} metal={mats.metal} /></Flash>}
+      {sSpec && <Flash key={`sk${keys.skirts ?? ""}${JSON.stringify(sSpec)}`}><SkirtPart s={sSpec} f={f} mat={matOf("skirts")} /></Flash>}
+      {dSpec && <Flash key={`df${keys.diffuser ?? ""}${JSON.stringify(dSpec)}`}><DiffPart s={dSpec} f={f} mat={(finishes.diffuser ?? finish) === "paint" ? mats.matte : matOf("diffuser")} lamp={mats.lamp} /></Flash>}
+      {wSpec && <Flash key={`w${keys.wing ?? ""}${JSON.stringify(wSpec)}`}><WingPart s={wSpec} f={f} mat={matOf("wing")} /></Flash>}
     </group>
   );
 }
@@ -94,8 +99,20 @@ function sweep(section: [number, number][], path: PathPt[], closeEnds = true) {
     }
     if (vol < 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
   }
+  // UVs in metres (u along the part, v around the section) so the carbon weave has a real scale
+  const uv: number[] = [];
+  let along = 0;
+  path.forEach((pp, i) => {
+    if (i) along += pp.p.distanceTo(path[i - 1].p);
+    let around = 0;
+    section.forEach(([u, v], j) => {
+      if (j) around += Math.hypot(u - section[j - 1][0], v - section[j - 1][1]);
+      uv.push(along * 0.9, around * 0.9);
+    });
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;

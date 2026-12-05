@@ -120,7 +120,8 @@ type MetaLike = { brand?: string; name?: string; render?: { spec?: Record<string
 type BuiltIn = { id: string; brand: string; name: string; wing?: string; finish?: string };
 type AeroCfg = { lip: boolean; skirts: boolean; diffuser: boolean; wing: string; picks?: Partial<Record<Slot, string>> };
 /** specs for whatever is fitted, from the picked product's name / stored render spec */
-export function specsFromConfig(aero: AeroCfg, partMeta: Record<string, MetaLike> | undefined, builtIns: BuiltIn[]): { specs: AeroSpecs; finish?: AeroFinishKind } {
+export function specsFromConfig(aero: AeroCfg, partMeta: Record<string, MetaLike> | undefined, builtIns: BuiltIn[]): { specs: AeroSpecs; finish?: AeroFinishKind; finishes: Partial<Record<Slot, AeroFinishKind>> } {
+  const finishes: Partial<Record<Slot, AeroFinishKind>> = {};
   const specs: AeroSpecs = {};
   let finish: AeroFinishKind | undefined;
   for (const slot of ["wing", "lip", "skirts", "diffuser"] as Slot[]) {
@@ -133,7 +134,9 @@ export function specsFromConfig(aero: AeroCfg, partMeta: Record<string, MetaLike
     const brand = m?.brand ?? b?.brand ?? "";
     const hint = slot === "wing" ? (m?.render?.wing ?? b?.wing ?? aero.wing) : undefined;
     (specs as Record<string, unknown>)[slot] = specFor(slot, name, brand, hint, m?.render?.spec as never);
-    finish ??= finishOf(name, b?.finish as AeroFinishKind | undefined);
+    const fk = finishOf(name, b?.finish as AeroFinishKind | undefined);
+    if (fk) finishes[slot] = fk;
+    finish ??= fk;
   }
-  return { specs, finish };
+  return { specs, finish, finishes };
 }
