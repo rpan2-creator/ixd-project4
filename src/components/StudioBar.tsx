@@ -4,7 +4,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Play, Sparkles, X } from "lucide-react";
-import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, type Category } from "@/lib/catalog";
+import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, TINTS, type Category } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import { CARBON_PARTS } from "@/lib/power";
@@ -287,8 +287,17 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
     // library categories
     const all = parts ?? [];
     const hidden = all.filter((p) => p.fit === "no").length;
+    // window film is cut to your glass by the installer, so every shade fits every car
+    const shades: Item[] = tab.cat === "tint" ? TINTS.filter((t) => t.id !== "none").map((t) => ({
+      id: `tint-${t.id}`, brand: "Ceramic film", name: t.name, low: t.price[0], high: t.price[1], fit: "fits" as const, drawn: true,
+      fitNote: "Cut by the installer for your exact glass", effect: t.vlt! <= 20 ? "Privacy shade · blocks ≈ 99% UV and most heat" : "Light shade · blocks ≈ 99% UV and much of the heat",
+      visual: <span className="flex h-full w-full items-center justify-center" style={{ background: `linear-gradient(135deg, rgba(20,22,26,${1 - t.vlt! / 100}) 0%, rgba(20,22,26,${Math.max(0.05, 0.85 - t.vlt! / 100)}) 100%), #dfe6ee` }}><span className="rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-semibold text-black">{t.vlt}% VLT</span></span>,
+      on: (c) => c.tint === t.id && !c.partMeta?.["pick:tint"],
+      apply: (c) => { const pm = { ...(c.partMeta ?? {}) }; delete pm["pick:tint"]; return { ...c, tint: t.id, partMeta: pm }; },
+      remove: (c) => ({ ...c, tint: "none" }),
+    })) : [];
     return {
-      items: all.filter((p) => p.fit !== "no").map((p) => {
+      items: [...shades, ...all.filter((p) => p.fit !== "no").map((p) => {
         const eff = effectOf(tab.cat, p.name);
         const pick = `pick:${tab.cat}`, extra = `extra:${tab.cat}:${p.id}`;
         const mod = tab.cat === "engine" ? engineMod(p.name) : null;
@@ -306,7 +315,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
             return { ...c, power: mod && !still ? (c.power ?? []).filter((x) => x !== mod) : c.power, partMeta: pm };
           },
         } as Item;
-      }),
+      })],
       hidden,
     };
   }, [tab, parts, car, spec]);

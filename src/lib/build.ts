@@ -220,7 +220,7 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     L.push({ cat: "brakes", name: b.name, detail: CALIPERS.find((x) => x.id === c.brakes.caliper)!.name, qty: 1, low: b.price[0], high: b.price[1], install: b.install, fit: v ? "fits" : "nodata", reason: "Cosmetic", source: "Shop average" });
   }
   const tn = TINTS.find((x) => x.id === c.tint)!;
-  if (tn.id !== "none") L.push({ cat: "tint", name: tn.name, detail: "Side + rear glass", qty: 1, low: tn.price[0], high: tn.price[1], install: tn.install, fit: v ? "fits" : "nodata", reason: tn.vlt! < 70 ? "Cut for your glass · legal note: NY front sides need ≥ 70% VLT" : "Cut for your glass · meets NY front-side minimum", source: "Shop average" });
+  if (tn.id !== "none") L.push({ cat: "tint", name: tn.name, detail: "Side + rear glass", qty: 1, low: tn.price[0], high: tn.price[1], install: tn.install, fit: v ? "fits" : "nodata", reason: tn.vlt! < 70 ? "Cut for your glass · legal note: many states (incl. CA, NY) require ≥ 70% on the front side windows — check yours" : "Cut for your glass · meets the strictest front-side rules (70% VLT)", source: "Shop average" });
   if (c.exhaust.system !== "stock") {
     const e = EXHAUSTS.find((x) => x.id === c.exhaust.system)!;
     L.push({ cat: "exhaust", name: e.name, detail: `${EXHAUST_TIPS.find((x) => x.id === c.exhaust.tips)?.name ?? "Factory tips"} · ${e.note}`, qty: 1, low: e.price[0], high: e.price[1], install: e.install, fit: genericConfirm, reason: v ? `Priced as the ${carName} system` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${e.name}` });
