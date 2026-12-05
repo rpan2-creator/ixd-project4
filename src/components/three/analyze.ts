@@ -219,8 +219,20 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       // the tyre: biggest roughly-round item in the corner
       const big = list.filter((x) => x.b.getSize(new THREE.Vector3()).y > S.y * 0.15);
       if (!big.length) continue;
+      // anchor on the biggest round piece, then union only pieces concentric with it — a stray
+      // fender liner or arch trim in the same corner must not inflate the wheel
+      const sz = (x: { b: THREE.Box3 }) => x.b.getSize(new THREE.Vector3());
+      const roundish = big.filter((x) => { const s = sz(x); return s.z / s.y > 0.7 && s.z / s.y < 1.4; });
+      const anchor = [...(roundish.length ? roundish : big)].sort((p, q) => sz(q).y - sz(p).y)[0];
+      const ac = anchor.b.getCenter(new THREE.Vector3());
+      const ar = Math.max(sz(anchor).y, sz(anchor).z) / 2;
       const u = new THREE.Box3();
-      big.forEach((x) => u.union(x.b));
+      big.filter((x) => {
+        const c = x.b.getCenter(new THREE.Vector3());
+        const s = sz(x);
+        return Math.hypot(c.y - ac.y, c.z - ac.z) < ar * 0.35 && Math.max(s.y, s.z) / 2 < ar * 1.15;
+      }).forEach((x) => u.union(x.b));
+      u.union(anchor.b);
       const us = u.getSize(new THREE.Vector3());
       const center = u.getCenter(new THREE.Vector3());
       const radius = Math.max(us.y, us.z) / 2;
