@@ -183,7 +183,7 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
   return (
     <>
       <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive || path === "/" ? "py-2" : "py-4"}`}>
-        <div className={`mx-auto grid max-w-[1500px] grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${scrolled || immersive ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
+        <div className={`mx-auto grid max-w-[1500px] grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${scrolled || immersive ? "glass !bg-[#0b0b0e]/85 mx-3 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,.45)] md:mx-6" : "py-2"}`}>
           <div className="hidden min-w-0 md:block"><HubNav /></div>
           <div className="md:hidden"><CarChip /></div>
           <Link href="/" className="flex justify-center" data-cursor="hover" aria-label="OFFSET home">

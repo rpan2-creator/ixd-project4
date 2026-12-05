@@ -87,7 +87,7 @@ export default function Shops() {
       <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
         <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <SectionHead kicker={`Near ${location || "you"} · ${services.slice(0, 3).join(" · ") || "auto shops"}`} title="Shops near you" desc="Real shops from OpenStreetMap, ranked by how well they match the work in your plan. Call or check their site to confirm they do your car." />
+            <SectionHead kicker={`Near ${location || "you"}`} title="Shops near you" desc="Real shops from OpenStreetMap, ranked by how well they match the work in your plan. Call or check their site to confirm they do your car." />
             {!location ? (
               <div className="rounded-3xl border border-line p-8 text-center text-sm text-muted">Add your city or ZIP above (or tap “Use my location”) to find shops that do this work near you.</div>
             ) : res.loading ? (

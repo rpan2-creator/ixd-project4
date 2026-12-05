@@ -31,6 +31,8 @@ export type CarAnalysis = {
   fit: AeroFit;
   /** factory rear spoiler meshes: hidden when an aftermarket wing replaces them */
   spoiler: THREE.Mesh[];
+  /** factory wing triangles merged into larger meshes: swap index to `cut` to remove them */
+  wingCut: { m: THREE.Mesh; full: THREE.BufferAttribute | null; cut: THREE.BufferAttribute }[];
   size: { length: number; width: number; height: number; wheelbase: number };
 };
 
@@ -462,15 +464,68 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   const p0 = mats.paint[0] as THREE.MeshStandardMaterial | undefined;
   const factoryHex = p0?.color ? `#${p0.color.getHexString()}` : "#1e2a44";
 
-  // ── 5b. factory rear spoiler: a small, wide, flat piece sitting on top of the rear deck
+  // ── 5b. factory rear wing / spoiler. Find the paint deck height at the tail, then anything
+  // (not paint, not glass) that rises clear of it across most of the width is the factory wing.
+  // Whole meshes are hidden; wings merged into bigger meshes get those triangles cut (toggleable).
   const glassSet = new Set(mats.glass);
-  const spoiler = meshes.filter((m) => {
-    if (!m.visible || wheelSet.has(m) || matsOf(m).some((x) => glassSet.has(x) || mats.tails.includes(x))) return false;
+  const paintSet0 = new Set(mats.paint);
+  const reddish = (m: THREE.Mesh) => matsOf(m).some((x) => { const c = (x as THREE.MeshStandardMaterial).color; return !!c && c.r > 0.45 && c.g < 0.3 && c.b < 0.3 && !paintSet0.has(x); });
+  // a small, wide, flat separate piece on top of the rear deck (painted lip spoilers included)
+  const spoiler: THREE.Mesh[] = meshes.filter((m) => {
+    if (!m.visible || wheelSet.has(m) || reddish(m) || matsOf(m).some((x) => glassSet.has(x) || mats.tails.includes(x))) return false;
     const b = meshBox(m);
     const sz = b.getSize(new THREE.Vector3());
     return b.min.z > box.max.z - S.z * 0.17 && b.max.y > box.min.y + S.y * 0.68 && sz.x > S.x * 0.5 && sz.y < S.y * 0.16 && sz.z < S.z * 0.12 && triCount(m) < 4000;
   });
+  const paintMeshes = meshes.filter((m) => m.visible && !wheelSet.has(m) && !spoiler.includes(m) && matsOf(m).some((x) => paintSet0.has(x)));
+  const wingCut: { m: THREE.Mesh; full: THREE.BufferAttribute | null; cut: THREE.BufferAttribute }[] = [];
+  {
+    const r0 = new THREE.Raycaster();
+    const dn = new THREE.Vector3(0, -1, 0);
+    let deckTop = -Infinity;
+    const zA = box.max.z - S.z * 0.24;
+    for (const fx of [-0.55, -0.3, 0, 0.3, 0.55])
+      for (let k = 0; k <= 8; k++) {
+        r0.set(new THREE.Vector3(S.x * 0.5 * fx + (box.min.x + box.max.x) / 2, box.max.y + 2, zA + (box.max.z - zA) * (k / 8)), dn);
+        const y = r0.intersectObjects(paintMeshes, false)[0]?.point.y;
+        if (y !== undefined) deckTop = Math.max(deckTop, y);
+      }
+    if (paintMeshes.length && deckTop > box.min.y + S.y * 0.45) {
+      const yCut = deckTop + 0.035;
+      const v = new THREE.Vector3();
+      for (const m of meshes) {
+        if (!m.visible || wheelSet.has(m) || spoiler.includes(m) || paintMeshes.includes(m) || reddish(m) || matsOf(m).some((x) => glassSet.has(x) || mats.tails.includes(x))) continue;
+        const bb = meshBox(m);
+        if (bb.max.y < yCut || bb.max.z < zA) continue;
+        const pos = m.geometry.attributes.position;
+        const idx = m.geometry.index;
+        const nTri = idx ? idx.count / 3 : pos.count / 3;
+        const keep: number[] = [];
+        let cut = 0, minX = Infinity, maxX = -Infinity;
+        const vi = (t: number, k: number) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+        for (let t = 0; t < nTri; t++) {
+          let cy = 0, cz = 0, cx = 0;
+          for (let k = 0; k < 3; k++) {
+            v.fromBufferAttribute(pos, vi(t, k)).applyMatrix4(m.matrixWorld);
+            cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+          }
+          if (cy > yCut && cz > zA - 0.05) { cut++; minX = Math.min(minX, cx); maxX = Math.max(maxX, cx); }
+          else keep.push(vi(t, 0), vi(t, 1), vi(t, 2));
+        }
+        if (cut < 12 || maxX - minX < S.x * 0.45) continue;
+        if (keep.length / 3 < nTri * 0.15) spoiler.push(m);
+        else {
+          m.geometry = m.geometry.clone();
+          const full = m.geometry.index;
+          const arr = pos.count > 65535 ? new Uint32Array(keep) : new Uint16Array(keep);
+          wingCut.push({ m, full, cut: new THREE.BufferAttribute(arr, 1) });
+        }
+      }
+    }
+  }
   const spoilerSet = new Set(spoiler);
+  // raycast the deck under the factory wing, not the wing itself
+  for (const w of wingCut) w.m.geometry.setIndex(w.cut);
 
   // ── 6. anchors for bolt-on aero (raycast the body, without the factory spoiler)
   const body = meshes.filter((m) => m.visible && !wheelSet.has(m) && !spoilerSet.has(m) && !matsOf(m).some((x) => mats.glass.includes(x)));
@@ -559,6 +614,8 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     }
   }
 
+  for (const w of wingCut) w.m.geometry.setIndex(w.full);
+
   // detach from the temporary wrapper
   wrap.remove(raw);
   holder?.add(raw);
@@ -581,6 +638,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       lipProfile, sillProfile, rearProfile, deckProfile, canard,
     },
     spoiler,
+    wingCut,
     size: { length: S.z, width: S.x, height: S.y, wheelbase: Math.abs(rz - fz) },
   };
 }

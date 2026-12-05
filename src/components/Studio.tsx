@@ -185,10 +185,13 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
     ["Max power", baseHp ? `${baseHp} hp${pw.pct[1] > 0 && pw.hp ? ` → ${pw.hp}` : ""}` : "—"],
     ["Max torque", ts?.tq_lbft ?? eng?.tq ? `${ts?.tq_lbft ?? eng?.tq} lb-ft${pw.pct[1] > 0 && pw.tq ? ` → ${pw.tq}` : ""}` : "—"],
     ["Weight", ts?.weight_kg ? `${ts.weight_kg.toLocaleString()} kg` : "—"],
-    ["Aspiration", ts?.aspiration ?? (eng ? (eng.ev ? "Electric" : eng.turbo ? "Turbo" : "Natural") : "—")],
-  ];
+    ["Aspiration", ((x: string) => (/^na$|natural/i.test(x) ? "Naturally aspirated" : x.charAt(0).toUpperCase() + x.slice(1)))(ts?.aspiration ?? (eng ? (eng.ev ? "Electric" : eng.turbo ? "Turbo" : "Natural") : "—"))],
+  ].filter(([, v]) => v !== "—") as [string, string][];
+  const trimMin = spec?.trims.find((x) => x.name === car?.trim)?.minWheelDia ?? 0;
+  const oeF = spec ? Math.max(spec.oe.dia, trimMin) : 0;
+  const oeR = spec?.oeRear ? Math.max(spec.oeRear.dia, oeF + (spec.oeRear.dia - spec.oe.dia)) : oeF;
   const sheet: [string, string, boolean][] = [
-    ["Wheels", wheelM ? `${wheelM.brand} ${wheelM.model} ${config.wheel!.dia}″` : spec ? `Factory ${spec.oe.dia}″` : "Factory", !!wheelM],
+    ["Wheels", wheelM ? `${wheelM.brand} ${wheelM.model} ${config.wheel!.dia}″` : spec ? `Factory ${oeF === oeR ? `${oeF}″` : `${oeF}″ / ${oeR}″`}` : "Factory", !!wheelM],
     ["Stance", drop ? `−${drop.toFixed(1)} in` : "Factory", !!drop],
     ["Aero", aeroN ? `${aeroN} part${aeroN > 1 ? "s" : ""}` : "Factory", !!aeroN],
     ["Paint", config.paint.color === "stock" ? car?.color?.name ?? "Factory" : paintName(config), config.paint.color !== "stock"],

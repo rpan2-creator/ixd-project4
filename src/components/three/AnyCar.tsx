@@ -325,6 +325,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   // an aftermarket wing replaces the factory spoiler — never show both
   useEffect(() => {
     for (const m of a.spoiler ?? []) m.visible = ae.wing === "none";
+    for (const w of a.wingCut ?? []) w.m.geometry.setIndex(ae.wing === "none" ? w.full : w.cut);
   }, [a, ae.wing]);
   const aeroSpecs = useMemo(() => specsFromConfig(ae, config.partMeta as never, AERO_PRODUCTS), [ae, config.partMeta]);
   const aeroFinish = aeroSpecs.finish ?? (ae.trim === "black" ? "gloss" : "carbon");
