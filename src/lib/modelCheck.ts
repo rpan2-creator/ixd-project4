@@ -4,6 +4,10 @@ import { extractJSON } from "@/lib/ai";
 export type LibRow = { id: string; source_uid: string | null; title: string | null; year_from: number | null; year_to: number | null; faces: number | null };
 
 export async function vision(system: string, content: unknown[]): Promise<string> {
+  void system; void content;
+  return ""; // no paid vision checks at runtime — library rows are curated by the team
+}
+export async function visionUnused(system: string, content: unknown[]): Promise<string> {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },

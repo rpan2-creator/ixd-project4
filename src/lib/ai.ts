@@ -3,7 +3,10 @@
 // so the model can summarise sources but cannot invent links.
 
 export type SearchHit = { url: string; title: string; page_age?: string };
-export type AiResult<T> = { ok: true; data: T; sources: SearchHit[]; model: string } | { ok: false; error: string; needsKey?: boolean; paused?: boolean };
+export type AiResult<T> = { ok: true; data: T; sources: SearchHit[]; model: string } | { ok: false; error: string; needsKey?: boolean; paused?: boolean; missing?: boolean };
+
+import { serverSupabase } from "@/lib/cache";
+import { requestResource } from "@/lib/library";
 
 const MODEL = () => process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 
@@ -13,7 +16,29 @@ export function hasKey() {
 
 type Block = { type: string; text?: string; content?: unknown };
 
-export async function searchJSON<T>(opts: { system: string; prompt: string; maxUses?: number; city?: string; region?: string; allowed?: string[]; maxTokens?: number }): Promise<AiResult<T>> {
+/** Site-wide daily cap on paid Claude calls (agent features only). */
+export async function aiBudget(): Promise<boolean> {
+  const db = serverSupabase();
+  if (!db) return true;
+  const cap = Number(process.env.AI_DAILY_CAP) || 200;
+  const today = new Date().toISOString().slice(0, 10);
+  const key = "global|ai";
+  const { data } = await db.from("rate_limits").select("n,day").eq("key", key).maybeSingle();
+  const n = data && data.day === today ? data.n : 0;
+  if (n >= cap) return false;
+  await db.from("rate_limits").upsert({ key, n: n + 1, day: today });
+  return true;
+}
+export const BUDGET_MSG = "Our assistant has answered a lot of questions today — please try again tomorrow. Everything in the library is still available.";
+export const LIBRARY_MSG = "Not in our library yet — we've noted it and will add it.";
+
+export async function searchJSON<T>(opts: { system: string; prompt: string; maxUses?: number; city?: string; region?: string; allowed?: string[]; maxTokens?: number; agent?: boolean }): Promise<AiResult<T>> {
+  // Resources (cars, configs, parts, cases, shops) come from the library only; the API is for the agent.
+  if (!opts.agent) {
+    await requestResource("search", opts.prompt.slice(0, 160));
+    return { ok: false, error: LIBRARY_MSG, missing: true };
+  }
+  if (!(await aiBudget())) return { ok: false, error: BUDGET_MSG, paused: true };
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { ok: false, error: "ANTHROPIC_API_KEY is not set", needsKey: true };
   const tool: Record<string, unknown> = { type: "web_search_20250305", name: "web_search", max_uses: opts.maxUses ?? 4 };

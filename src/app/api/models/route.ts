@@ -1,3 +1,5 @@
+import { adminOnly } from "@/lib/guard";
+import { requestResource } from "@/lib/library";
 import { NextResponse } from "next/server";
 import { cached, serverSupabase } from "@/lib/cache";
 import { LibRow, checkRow, vision } from "@/lib/modelCheck";
@@ -36,44 +38,22 @@ export async function GET(req: Request) {
     const sameGen = (r: { year_from: number | null; year_to: number | null }) => Number(yearDist(r, year) <= 3);
     library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => Number(trimHit(b)) - Number(trimHit(a)) || sameGen(b) - sameGen(a) || Number(!!a.license_risk) - Number(!!b.license_risk) || heavy(a) - heavy(b) || yearDist(a, year) - yearDist(b, year));
   }
+  // The public site only ever reads the library. Finding / importing new models is an internal (admin) job,
+  // and nothing here spends the Claude API.
+  {
+    const best = (library[0] as { year_from: number | null; year_to: number | null } | undefined) ?? null;
+    const close = best && (!year || yearDist(best, year) <= 6) && (!distinct || trimHit(best as { trim?: string | null; title?: string | null }));
+    if (adminOnly(req)) {
+      if (!close) await requestResource("car-model", `${year ?? ""} ${make} ${model}${distinct ? ` ${trim}` : ""}`.trim());
+      return NextResponse.json({ model: close ? best : null, nearest: best, library, canImport: false, searched: 0, candidates: [] });
+    }
+  }
   const gen = year ? matchSpec(make, model, year)?.gen : undefined;
   const hits = await searchSketchfabModels(`${make} ${model}${distinct ? ` ${trim}` : ""}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
   const more = year ? await searchSketchfabModels(`${make} ${model}`, 24) : [];
   const seen = new Set<string>();
   let ranked = rankModels([...hits, ...more].filter((h) => (seen.has(h.uid) ? false : (seen.add(h.uid), true))), { make, model, year, gen }, { modded }).slice(0, 14);
-  // Vision check: look at each candidate's picture and keep only the right generation for this model year,
-  // stock, complete and detailed. Names alone let the wrong generation through.
-  let visionRan = false;
-  if (process.env.ANTHROPIC_API_KEY && ranked.length > 0) {
-    const pool = ranked.slice(0, 10);
-    const verdict = await cached(`models-vis2|${make}|${model}|${year ?? ""}|${modded ? 1 : 0}${distinct ? `|${tk}` : ""}`.toLowerCase(), "models", `${year ?? ""} ${make} ${model}`, async () => {
-      const content: unknown[] = [];
-      pool.forEach(({ hit }, i) => {
-        const url = thumb(hit, 640);
-        content.push({ type: "text", text: `#${i}: "${hit.name}" — ${hit.faceCount} faces` });
-        if (url) content.push({ type: "image", source: { type: "url", url } });
-      });
-      content.push({ type: "text", text: `Target: ${modded ? "a MODIFIED / kitted" : "a STOCK road-going"} ${year ?? ""} ${make} ${model}${distinct ? ` ${trim} (this trim has its own bodywork — reject other trims)` : ""}${gen ? ` (generation ${gen})` : ""}. Reply with JSON only.` });
-      const r = await vision(`You verify 3D car models for a configurator by LOOKING at their pictures. For each candidate decide whether the picture shows the target car in the generation that was on sale in the target model year (judge by headlights, grille, body shape — not by the title). Reject: a different generation or facelift era that looks clearly different, a different model, race / police / rally / drift / heavily modified cars${modded ? " (modified is wanted here)" : ""}, toys, low-poly or cartoon models, broken / partial / interior-only models, wireframes. Then rank the accepted ones best-first by realism and detail (complete exterior, real wheels, lights, interior). Return {"accept":[indices best-first],"notes":{"<index>":"generation or years shown, and why rejected if rejected"}}. If none is acceptable return {"accept":[]}.`, content);
-      const o = extractJSON<{ accept: number[]; notes?: Record<string, string> }>(r);
-      return o && Array.isArray(o.accept) ? { payload: o } : null;
-    }).catch(() => null);
-    if (verdict?.payload) {
-      visionRan = true;
-      ranked = verdict.payload.accept.filter((i) => pool[i]).map((i) => pool[i]);
-    }
-  }
-  // Library rows are checked the same way against this exact model year (fixes rows imported for the wrong generation).
-  if (process.env.ANTHROPIC_API_KEY && db && year && library.length) {
-    const rows = library as LibRow[];
-    const keep: LibRow[] = [];
-    for (const row of rows.slice(0, 3)) {
-      const v = await checkRow(row, make, model, year, gen);
-      if (!v || v.match) keep.push(row);
-      else if (v.years && v.years[0] > 1950 && (row.year_from !== v.years[0] || row.year_to !== v.years[1])) await db.from("car_models").update({ year_from: v.years[0], year_to: v.years[1] }).eq("id", row.id);
-    }
-    library = [...keep, ...rows.slice(3)];
-  }
+  const visionRan = false;
   ranked = ranked.slice(0, 8);
   // only reuse a library model if it's the same generation (±4 model years); otherwise import the right one
   const best = (library[0] as { year_from: number | null; year_to: number | null } | undefined) ?? null;

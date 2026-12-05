@@ -1,3 +1,4 @@
+import { aiBudget, BUDGET_MSG } from "@/lib/ai";
 import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 
@@ -5,6 +6,7 @@ import { NextResponse } from "next/server";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  if (!(await aiBudget())) return NextResponse.json({ error: BUDGET_MSG }, { status: 429 });
   { const g = await guard(req, "ai/explain", 60); if (g) return g; }
   const { term, context } = await req.json();
   const key = process.env.ANTHROPIC_API_KEY;

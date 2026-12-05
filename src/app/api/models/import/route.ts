@@ -10,7 +10,7 @@ export const maxDuration = 300;
 // POST { uid, make, model, year?, gen? } → downloads the GLB from Sketchfab into Supabase Storage
 // and registers it in car_models. Idempotent on source_uid.
 export async function POST(req: Request) {
-  { const g = await guard(req, "import", 25); if (g) return g; }
+  { const g = adminOnly(req); if (g) return g; }
   const { uid, make, model, year, gen, kind, wheel_id, trim } = await req.json();
   const isWheel = kind === "wheel";
   if (!uid || !/^[a-f0-9]{32}$/.test(uid) || (isWheel ? !wheel_id : !make || !model)) return NextResponse.json({ error: "uid + make/model (or wheel_id) required" }, { status: 400 });

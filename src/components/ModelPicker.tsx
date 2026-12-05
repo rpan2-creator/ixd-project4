@@ -16,7 +16,7 @@ export function ModelStatus({ state, analysis, error, hasCar, onOpen }: { state:
     dot = analysis?.canSwap === false ? "bg-warn" : "bg-ok";
     text = analysis ? (analysis.canSwap ? `Your ${state.model.model} · ${state.model.title}` : "Model loaded — its wheels are baked in, so wheel swaps preview on the demo body") : "Loading model…";
   } else if (error) text = "This model failed to load — pick another";
-  else if (state.status === "missing") text = state.reason === "needsToken" ? "3D library not connected yet — showing the demo body" : state.reason === "noMatch" ? "No free 3D model of this car yet — showing the demo body" : "Couldn't load the 3D library";
+  else if (state.status === "missing") text = state.reason === "needsToken" ? "3D library not connected yet — showing the demo body" : state.reason === "noMatch" ? "This car isn’t in our 3D library yet — we’ve noted it and will add it" : "Couldn't load the 3D library";
   const busy = state.status === "loading" || state.status === "importing" || (state.status === "ready" && !analysis && !error);
   return (
     <button onClick={onOpen} className="mt-1.5 flex max-w-[min(420px,80vw)] items-center gap-2 rounded-full bg-black/40 px-2.5 py-1 text-left text-[11px] text-white/70 backdrop-blur hairline transition hover:text-white" data-cursor="hover">

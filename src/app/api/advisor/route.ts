@@ -1,3 +1,4 @@
+import { aiBudget, BUDGET_MSG } from "@/lib/ai";
 import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { parseIntent, type Intent } from "@/lib/advisor";
@@ -8,6 +9,7 @@ import { STYLES } from "@/lib/inspiration";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  if (!(await aiBudget())) return NextResponse.json({ error: BUDGET_MSG }, { status: 429 });
   { const g = await guard(req, "advisor", 60); if (g) return g; }
   const { q = "" } = await req.json().catch(() => ({}));
   let intent: Intent = parseIntent(String(q));

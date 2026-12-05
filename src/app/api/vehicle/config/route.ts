@@ -44,7 +44,8 @@ export async function GET(req: Request) {
   if (u.searchParams.get("cacheOnly") === "1") return NextResponse.json({ config: null });
   const gate = await guard(req, "vehicle", 40);
   if (gate) return gate;
-  const r = await searchJSON<VehicleConfig>({ system: SYS, prompt: `Car: ${year} ${make} ${model}. Give the generation that includes the ${year} model year.`, maxUses: 5, maxTokens: 20000 });
+  const r = await searchJSON<VehicleConfig>({ system: SYS, prompt: `config: ${year} ${make} ${model}. Car: ${year} ${make} ${model}. Give the generation that includes the ${year} model year.`, maxUses: 5, maxTokens: 20000 });
+  if (!r.ok && r.missing) return NextResponse.json({ config: null, missing: true });
   if (!r.ok || !r.data || !Array.isArray((r.data as VehicleConfig).trims)) return NextResponse.json({ error: r.ok ? "No data" : r.error }, { status: 502 });
   const c = clean(r.data as VehicleConfig);
   const row = { make, model, gen: c.gen, chassis: c.chassis ?? null, year_from: Math.min(c.year_from || year, year), year_to: Math.max(c.year_to || year, year), body: c.body ?? null, trims: c.trims, colors: (c.colors ?? []).filter((x) => /^#[0-9a-f]{6}$/i.test(x.hex)), sources: r.sources ?? [] };
