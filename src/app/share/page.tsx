@@ -16,7 +16,7 @@ function Inner() {
   const config = decodeConfig(sp.get("c"));
   const [year, make, model, trim] = (sp.get("car") ?? "").split("|");
   const spec = useMemo(() => (make ? matchSpec(make, model, Number(year)) : undefined), [make, model, year]);
-  if (!config) return <PageHero kicker="Shared build" title="LINK NOT VALID" desc="This share link is incomplete or expired." />;
+  if (!config) return <PageHero kicker="Shared build" title="Link not valid" desc="This share link is incomplete or expired." />;
   const L = lineItems(config, spec, trim);
   const t = totals(L);
   return (

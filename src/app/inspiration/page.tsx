@@ -101,7 +101,7 @@ function Inner() {
         <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,90,31,0.16),transparent)]" />
         <div className="relative mx-auto max-w-[1500px]">
           <div className="hud-label">Discover</div>
-          <h1 className="font-display mt-3 text-[clamp(44px,8vw,120px)]">Real builds.<br /><span className="text-accent">Your car next.</span></h1>
+          <h1 className="mt-3 text-[32px] font-extrabold leading-[1.05] md:text-[46px]" style={{ fontStretch: "112%" }}>Real builds of your car</h1>
           <p className="mt-5 max-w-xl text-[15px] text-muted">Pulled live from wheel and aero makers&rsquo; own galleries, tuner shops and the owner forums for your model — photos, part lists and what it cost. Open any build and put it on your own car in 3D.</p>
         </div>
       </section>

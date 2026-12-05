@@ -48,7 +48,7 @@ export default function Shops() {
   if (!h) return <div className="h-screen" />;
   return (
     <>
-      <PageHero kicker="Shops · buy & install" title="BUY IT. GET IT DONE." desc="Shops near you that do exactly this work, found live with their own websites, plus one-tap buy links for every part. Send any shop your full build in one message.">
+      <PageHero kicker="Shops · buy & install" title="Shops & ordering" desc="Shops near you that do exactly this work, found live with their own websites, plus one-tap buy links for every part. Send any shop your full build in one message.">
         <form onSubmit={(e) => { e.preventDefault(); if (car) setCar({ ...car, location: loc }); }} className="mt-6 flex max-w-md items-center gap-2 rounded-full bg-white/5 p-1.5 pl-4 hairline">
           <MapPin size={14} className="text-accent" />
           <input value={loc} onChange={(e) => setLoc(e.target.value)} className="flex-1 bg-transparent text-sm outline-none" aria-label="Your location" />
@@ -58,7 +58,7 @@ export default function Shops() {
       <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
         <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <SectionHead kicker={`Live · ${services.slice(0, 3).join(" · ") || "auto shops"}`} title="SHOPS NEAR YOU" />
+            <SectionHead kicker={`Live · ${services.slice(0, 3).join(" · ") || "auto shops"}`} title="Shops near you" />
             {live.needsKey ? (
               <KeyNotice what="shop results" links={[{ label: "Google Maps", href: `https://www.google.com/maps/search/${encodeURIComponent(mapQ)}` }, { label: "Yelp", href: `https://www.yelp.com/search?find_desc=${encodeURIComponent(services[0] ?? "auto body")}&find_loc=${encodeURIComponent(location)}` }]} />
             ) : live.loading ? (
@@ -124,7 +124,7 @@ export default function Shops() {
         </section>
 
         <section>
-          <SectionHead kicker="Buy" title="ORDER THE PARTS" desc="Every part in your plan with a direct link. Retail links may be affiliate links." />
+          <SectionHead kicker="Buy" title="Order the parts" desc="Every part in your plan with a direct link. Retail links may be affiliate links." />
           <div className="grid gap-3 md:grid-cols-2">
             {items.map((i) => (
               <div key={i.id} className="flex items-center gap-4 rounded-2xl border border-line p-3">

@@ -58,7 +58,7 @@ export default function Cost() {
   if (!rows.length)
     return (
       <>
-        <PageHero kicker="Budget" title="NOTHING PRICED YET" desc="Add parts in Parts & fit, or change something in the 3D preview." />
+        <PageHero kicker="Budget" title="Nothing priced yet" desc="Add parts in Parts & fit, or change something in the 3D preview." />
         <div className="mx-auto flex max-w-[1500px] gap-3 px-5 md:px-10">
           <Link href="/parts" className="rounded-full bg-accent px-5 py-3 text-sm font-medium text-black">Choose parts</Link>
           <Link href="/preview?tab=configure" className="rounded-full px-5 py-3 text-sm hairline">Open 3D</Link>
@@ -68,7 +68,7 @@ export default function Cost() {
 
   return (
     <>
-      <PageHero kicker="Budget" title="WHAT IT COSTS" desc="Parts, labour, alignment and extras, with where every number came from. Swap a part or change who installs and watch the total move. Estimates only — the seller's quote is final." />
+      <PageHero kicker="Budget" title="Your quote" desc="Parts, labour, alignment and extras, with where every number came from. Swap a part or change who installs and watch the total move. Estimates only — the seller's quote is final." />
       <div className="mx-auto grid max-w-[1500px] gap-8 px-5 md:px-10 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-8">
           {cats.map((c) => (

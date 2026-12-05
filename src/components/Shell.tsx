@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Car as CarIcon, Check, Menu, Sparkles, X } from "lucide-react";
+import { ArrowRight, Car as CarIcon, Check, Cog, Gauge, Image as ImageIcon, Menu, Receipt, Sparkles, X } from "lucide-react";
 import { FIT_COLOR, STOCK, fitSummary, lineItems, totals, usd } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import { useHydrated } from "./ui";
@@ -40,8 +40,19 @@ export function nextFor(path: string, hasCar: boolean): { href: string; label: s
   return { href: "/preview?tab=configure", label: "Open 3D Studio" };
 }
 
-function HubNav() {
+const HUB_ICON: Record<string, React.ReactNode> = { "01": <Gauge size={15} strokeWidth={1.6} />, "02": <ImageIcon size={15} strokeWidth={1.6} />, "03": <Cog size={15} strokeWidth={1.6} />, "04": <Receipt size={15} strokeWidth={1.6} /> };
+function HubNav({ light = false }: { light?: boolean }) {
   const path = usePathname();
+  if (light)
+    return (
+      <nav aria-label="Main" className="flex items-center gap-1 rounded-full bg-white/70 p-1 shadow-[0_4px_18px_rgba(40,38,70,.08)] backdrop-blur">
+        {HUB.map((n) => (
+          <Link key={n.href} href={n.href} title={n.label} className="group relative flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-black/70 transition hover:bg-white hover:text-black">
+            {HUB_ICON[n.n]}<span className="hidden lg:inline">{n.label}</span>
+          </Link>
+        ))}
+      </nav>
+    );
   return (
     <nav aria-label="Main" className="flex items-center gap-0.5">
       {HUB.map((n) => {
@@ -168,13 +179,12 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
   return (
     <>
       <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive || path === "/" ? "py-2" : "py-4"}`}>
-        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" ? "mx-3 bg-[#17171c]/95 py-1.5 shadow-[0_10px_40px_rgba(40,38,70,.18)] md:mx-6" : scrolled || immersive ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
+        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" && !scrolled ? "home-light py-2" : scrolled || immersive || path === "/" ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
           <Link href="/" className="flex items-center gap-2 pl-1" data-cursor="hover" aria-label="OFFSET home">
-            <Logo />
-            <span className="font-display text-sm tracking-[0.3em]">OFFSET</span>
+            <Wordmark tone={path === "/" && !scrolled ? "light" : "dark"} />
           </Link>
           <div className="hidden md:block">
-            <HubNav />
+            <HubNav light={path === "/" && !scrolled} />
           </div>
           <div className="flex items-center gap-2">
             <CarChip />
@@ -263,15 +273,24 @@ function BuildBar() {
   );
 }
 
-export function Logo({ size = 22 }: { size?: number }) {
+/** Mark: a tyre with its hub pushed off the centre line — "offset". */
+export function Logo({ size = 22, tone = "dark" }: { size?: number; tone?: "dark" | "light" }) {
+  const ink = tone === "light" ? "#17171c" : "var(--text)";
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="ring-spin" style={{ animationDuration: "20s" }}>
-      <circle cx="12" cy="12" r="10.5" fill="none" stroke="var(--accent)" strokeWidth="1.5" />
-      {Array.from({ length: 6 }).map((_, i) => (
-        <path key={i} d="M11 4 L13 4 L12.6 9.5 L11.4 9.5 Z" fill="var(--text)" transform={`rotate(${i * 60} 12 12)`} />
-      ))}
-      <circle cx="12" cy="12" r="2.2" fill="var(--accent)" />
+    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden>
+      <circle cx="14" cy="14" r="12" fill="none" stroke={ink} strokeWidth="2.4" />
+      <line x1="14" y1="4.5" x2="14" y2="23.5" stroke={ink} strokeWidth="1.1" strokeDasharray="1.6 1.6" opacity="0.55" />
+      <circle cx="17.6" cy="14" r="5.4" fill="var(--accent)" />
+      <circle cx="17.6" cy="14" r="1.6" fill={tone === "light" ? "#ffffff" : "#060608"} />
     </svg>
+  );
+}
+export function Wordmark({ tone = "dark", size = 22 }: { tone?: "dark" | "light"; size?: number }) {
+  return (
+    <span className="flex items-center gap-2">
+      <Logo size={size} tone={tone} />
+      <span className={`text-[15px] font-extrabold tracking-[0.06em] ${tone === "light" ? "text-[#17171c]" : "text-ink"}`} style={{ fontStretch: "125%" }}>OFFSET</span>
+    </span>
   );
 }
 

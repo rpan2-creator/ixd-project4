@@ -1,5 +1,5 @@
 "use client";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { WheelThumb } from "@/components/RimIcon";
 import { useWheelModels } from "@/components/three/WheelRim";
 import type { SceneHandle } from "@/components/three/CarScene";
 import { MyCar, useSpec, useStore } from "@/lib/store";
+import { Ticker } from "@/components/ui";
 import { useHydrated } from "@/components/ui";
 
 /* Home = the configurator itself (reference: OEM configurator — make top-left, price top-right,
@@ -139,75 +140,85 @@ export function HomeStage() {
   };
   const fov = aspect > 1.5 ? 20 : aspect > 1 ? 30 : 50;
 
+  // lights card (the reference's third card)
+  const LIGHTS: { id: string; label: string; l: BuildConfig["lighting"] }[] = [
+    { id: "stock", label: "Factory", l: { tails: "stock", heads: "stock" } },
+    { id: "smoked", label: "Smoked", l: { tails: "smoked", heads: "tinted" } },
+    { id: "dark", label: "Blacked-out", l: { tails: "dark", heads: "tinted" } },
+    { id: "yellow", label: "Yellow", l: { tails: "stock", heads: "yellow", on: true } },
+    { id: "glow", label: "Underglow", l: { tails: "stock", heads: "stock", on: true, glow: "#2a7bff" } },
+  ];
+  const lIdx = Math.max(0, LIGHTS.findIndex((x) => x.l.tails === cfg.lighting.tails && x.l.heads === cfg.lighting.heads && !!x.l.glow === !!cfg.lighting.glow));
+  const pickLight = (i: number) => update((c) => ({ ...c, lighting: LIGHTS[(i + LIGHTS.length) % LIGHTS.length].l }));
+  const [dir, setDir] = useState(1);
+  const switchTo = (d: number) => { setDir(d); go(d); };
+
   if (!h) return <section className="h-[100svh] min-h-[720px] bg-[#dedde5]" />;
+  const letters = car.make.toUpperCase().split("");
   return (
     <section id="try" className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#dedde5] text-[#17171c]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,#ecebf2_0%,#dedde5_55%,#cfcdd9_100%)]" />
-      {/* the car */}
-      {/* giant model name behind the car */}
-      <div className="pointer-events-none absolute inset-x-0 top-[17%] flex justify-center overflow-hidden" aria-hidden>
-        <AnimatePresence mode="wait">
-          <motion.div key={fi} initial={{ opacity: 0, y: 80, letterSpacing: "0.2em" }} animate={{ opacity: 1, y: 0, letterSpacing: "-0.02em" }} exit={{ opacity: 0, y: -60 }} transition={{ duration: 1.3, ease: [0.16, 1, 0.3, 1] }} className="font-display whitespace-nowrap text-[clamp(120px,27vw,430px)] leading-none text-white/70 mix-blend-soft-light" style={{ WebkitTextStroke: "1px rgba(23,23,28,.10)" }}>{car.model.toUpperCase()}</motion.div>
-        </AnimatePresence>
-      </div>
-      <motion.div key={fi} initial={{ opacity: 0, x: 260 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-x-0 bottom-[150px] top-[70px] md:bottom-[170px]">
-        <MyCarScene key={`${fov}-${fi}`} sceneRef={scene} forCar={car} config={cfg} className="h-full w-full" mode="paper" initial="gt" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader />
-      </motion.div>
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,#efeef4_0%,#dedde5_52%,#cdcbd8_100%)]" />
 
-      {/* top-left: make / model */}
-      <div className="pointer-events-none absolute left-5 top-[92px] z-10 md:left-12 md:top-[112px]">
-        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.8 }}>
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#17171c] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"><span className="h-1.5 w-1.5 rounded-full bg-accent" /> The configurator · try it</div>
-          <h1 className="font-display text-[clamp(34px,4.4vw,64px)] leading-none">{car.make}</h1>
-          <div className="mt-1.5 text-[13px] text-black/55">{car.model}{car.trim ? ` ${car.trim}` : ""} · {car.year}</div>
+      {/* the car: drives in from the right, settles on the turntable, drives out left when switching */}
+      <AnimatePresence initial={true} custom={dir} mode="popLayout">
+        <motion.div
+          key={fi}
+          custom={dir}
+          variants={{ in: (d: number) => ({ x: d > 0 ? "70vw" : "-70vw", opacity: 0 }), at: { x: 0, opacity: 1 }, out: (d: number) => ({ x: d > 0 ? "-70vw" : "70vw", opacity: 0 }) }}
+          initial="in" animate="at" exit="out"
+          transition={{ x: { duration: 1.6, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.5 } }}
+          className="absolute inset-x-0 bottom-[150px] top-[84px] md:bottom-[178px]"
+        >
+          <MyCarScene key={`${fov}-${fi}`} sceneRef={scene} forCar={car} config={cfg} className="h-full w-full" mode="paper" initial="config" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader />
         </motion.div>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="pointer-events-auto mt-5 flex flex-wrap items-center gap-2">
-          {owner ? (
-            <Link href="/preview?tab=configure" className="group flex items-center gap-2 rounded-full bg-[#17171c] px-5 py-3 text-[13px] font-semibold text-white transition hover:bg-accent hover:text-black">Enter my garage · {myCar!.make} {myCar!.model} <ArrowRight size={14} className="transition group-hover:translate-x-0.5" /></Link>
-          ) : (
-            <Link href="/garage" className="group flex items-center gap-2 rounded-full bg-[#17171c] px-5 py-3 text-[13px] font-semibold text-white transition hover:bg-accent hover:text-black">Start with your car <ArrowRight size={14} className="transition group-hover:translate-x-0.5" /></Link>
-          )}
-          <button onClick={() => setShow(true)} className="flex items-center gap-1.5 rounded-full bg-white px-4 py-3 text-[13px] font-medium shadow-[0_4px_18px_rgba(40,38,70,.10)] transition hover:bg-black/5"><Sparkles size={13} /> Watch the reveal</button>
-        </motion.div>
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} className="mt-3 max-w-[280px] text-[12px] leading-relaxed text-black/50">See any colour, wheel or aero part on the car before you buy it — with fitment checked and the price worked out. Try it here, then do it on your own car.</motion.p>
+      </AnimatePresence>
+
+      {/* top-left: make (big) + model (small) — nothing else, like the reference */}
+      <div className="pointer-events-none absolute left-5 top-[96px] z-10 md:left-12 md:top-[112px]">
+        <h1 key={`m${fi}`} className="flex overflow-hidden text-[clamp(34px,4.2vw,60px)] font-extrabold leading-none tracking-[-0.01em]" style={{ fontStretch: "118%" }} aria-label={car.make}>
+          {letters.map((ch, i) => (
+            <motion.span key={i} initial={{ y: "110%" }} animate={{ y: 0 }} transition={{ delay: 0.15 + i * 0.045, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="inline-block">{ch === " " ? "\u00a0" : ch}</motion.span>
+          ))}
+        </h1>
+        <motion.div key={`s${fi}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-1.5 text-[13px] text-black/55">{car.model} {car.trim} · {car.year}</motion.div>
       </div>
 
-      {/* top-right: price */}
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.8 }} className="absolute right-5 top-[92px] z-10 text-right md:right-12 md:top-[116px]">
-        <div className="text-[clamp(18px,1.9vw,26px)] font-bold tabular-nums" style={{ fontStretch: "110%" }}>{t.low > 0 ? usd(t.low) : "$0"}{t.high > t.low && <span className="text-black/35"> – {usd(t.high)}</span>}</div>
-        <Link href={owner ? "/preview?tab=configure" : "/garage"} className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] text-black/50 hover:text-black">{t.low > 0 ? "Parts + install · all prices" : "Factory spec · nothing changed yet"} <ChevronRight size={11} /></Link>
+      {/* top-right: price + all prices + start with your car */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.8 }} className="absolute right-5 top-[96px] z-10 text-right md:right-12 md:top-[116px]">
+        <div className="text-[clamp(18px,1.8vw,26px)] font-extrabold tabular-nums" style={{ fontStretch: "110%" }}>
+          <Ticker value={t.low} format={usd} />{t.high > t.low && <span className="text-black/35"> – <Ticker value={t.high} format={usd} /></span>}
+        </div>
+        <a href="#how" className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] text-black/50 hover:text-black">{t.low > 0 ? "Parts + install · how we price it" : "Factory spec"} <ChevronRight size={11} /></a>
+        <div className="mt-4">
+          <Link href={owner ? "/preview?tab=configure" : "/garage"} className="group inline-flex items-center gap-2 rounded-full bg-[#17171c] px-4 py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-accent hover:text-black">
+            {owner ? `Open my garage · ${myCar!.model}` : "Do this on my car"} <ArrowRight size={13} className="transition group-hover:translate-x-0.5" />
+          </Link>
+        </div>
       </motion.div>
 
       {/* right rail */}
-      <div className="absolute right-5 top-1/2 z-10 hidden -translate-y-[90%] flex-col gap-2 md:right-12 md:flex">
+      <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.1 }} className="absolute right-5 top-1/2 z-10 hidden -translate-y-1/2 flex-col gap-2.5 md:right-12 md:flex">
         {[
-          { icon: <Rotate3d size={14} />, label: spin ? "Stop turntable" : "Spin turntable", on: spin, fn: () => setSpin((s) => !s) },
+          { icon: <Rotate3d size={14} />, label: spin ? "Stop turntable" : "Spin turntable", on: spin, fn: () => setSpin((x) => !x) },
           { icon: <Orbit size={14} />, label: "Next view", on: false, fn: nextView },
-          { icon: <Maximize2 size={13} />, label: owner ? "Open in studio" : "Start with your car", on: false, fn: () => router.push(owner ? "/preview?tab=configure" : "/garage") },
+          { icon: <Sparkles size={13} />, label: "Watch the reveal", on: false, fn: () => setShow(true) },
         ].map((b) => (
           <button key={b.label} onClick={b.fn} title={b.label} aria-label={b.label} className={`flex h-9 w-9 items-center justify-center rounded-full shadow-[0_4px_18px_rgba(40,38,70,.12)] transition hover:scale-110 ${b.on ? "bg-accent text-black" : "bg-white text-black/70"}`}>{b.icon}</button>
         ))}
-      </div>
+      </motion.div>
 
-      {/* turntable handle + builds */}
-      <div className="absolute inset-x-0 bottom-[150px] z-10 flex flex-col items-center gap-2 md:bottom-[172px]">
+      {/* one small pill under the car: switch the demo car */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.3 }} className="absolute inset-x-0 bottom-[150px] z-10 flex justify-center md:bottom-[176px]">
         <div className="flex items-center gap-1 rounded-full bg-white px-1 py-1 shadow-[0_4px_18px_rgba(40,38,70,.12)]">
-          <button onClick={() => scene.current?.rotate(-45)} aria-label="Rotate left" className="flex h-6 w-6 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronLeft size={13} /></button>
-          <span className="px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-black/40">Drag to rotate</span>
-          <button onClick={() => scene.current?.rotate(45)} aria-label="Rotate right" className="flex h-6 w-6 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronRight size={13} /></button>
+          <button onClick={() => switchTo(-1)} aria-label="Previous car" className="flex h-7 w-7 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronLeft size={14} /></button>
+          <span className="min-w-[110px] px-1 text-center text-[11px] font-semibold">{fi + 1} / {FLEET.length} · {car.model}</span>
+          <button onClick={() => switchTo(1)} aria-label="Next car" className="flex h-7 w-7 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronRight size={14} /></button>
         </div>
-        <div className="flex items-center gap-2 rounded-full bg-white px-2 py-1.5 shadow-[0_4px_18px_rgba(40,38,70,.12)]">
-          <button onClick={() => go(-1)} aria-label="Previous car" className="flex h-6 w-6 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronLeft size={13} /></button>
-          {FLEET.map((f, i) => (
-            <button key={f.car.model} onClick={() => { if (i !== fi) { setIntro(true); setPPage(0); setFi(i); } }} className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${i === fi ? "bg-[#17171c] text-white" : "text-black/55 hover:bg-black/5"}`}>{f.car.make} {f.car.model}</button>
-          ))}
-          <button onClick={() => go(1)} aria-label="Next car" className="flex h-6 w-6 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronRight size={13} /></button>
-        </div>
-      </div>
+      </motion.div>
 
-      {/* bottom: three option cards */}
-      <div className="no-scrollbar absolute inset-x-0 bottom-4 z-20 mx-auto flex max-w-[980px] snap-x gap-2.5 overflow-x-auto px-3 sm:grid sm:grid-cols-3 sm:overflow-visible md:inset-x-10 md:bottom-7 md:gap-4 md:px-0">
-        <Card title="Colours" delay={0.7} onPrev={pages > 1 ? () => setPPage((p) => (p - 1 + pages) % pages) : undefined} onNext={pages > 1 ? () => setPPage((p) => (p + 1) % pages) : undefined}>
+      {/* four option cards (reference: Colors / Wheels / Lights) */}
+      <div className="no-scrollbar absolute inset-x-0 bottom-4 z-20 mx-auto flex max-w-[1240px] snap-x gap-2.5 overflow-x-auto px-3 md:bottom-7 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-10">
+        <Card title="Colours" delay={1.0} onPrev={pages > 1 ? () => setPPage((p) => (p - 1 + pages) % pages) : undefined} onNext={pages > 1 ? () => setPPage((p) => (p + 1) % pages) : undefined}>
           {paints.slice(pPage * perPage, pPage * perPage + perPage).map((p) => {
             const on = curHex?.toLowerCase() === p.hex.toLowerCase();
             return (
@@ -215,34 +226,53 @@ export function HomeStage() {
             );
           })}
         </Card>
-        <Card title="Wheels" delay={0.8} onPrev={() => pickWheel(wIdx - 1)} onNext={() => pickWheel(wIdx + 1)}>
+        <Card title="Wheels" delay={1.08} onPrev={() => pickWheel(wIdx - 1)} onNext={() => pickWheel(wIdx + 1)}>
           {[-1, 0, 1].map((d) => {
             const w = wheels[(wIdx + d + wheels.length) % wheels.length];
-            const on = d === 0 && !!cfg.wheel;
             return (
-              <button key={`${w.id}${d}`} onClick={() => pickWheel(wIdx + d)} title={`${w.brand} ${w.model}`} className={`shrink-0 transition ${d === 0 ? "scale-100" : "scale-[.78] opacity-70 hover:opacity-100"}`}>
-                <WheelThumb id={w.id} design={w.design} color="#6f7078" size={d === 0 ? 68 : 56} className={on ? "drop-shadow-[0_4px_10px_rgba(0,0,0,.25)]" : ""} />
+              <button key={`${w.id}${d}`} onClick={() => pickWheel(wIdx + d)} title={`${w.brand} ${w.model}`} className={`shrink-0 transition ${d === 0 ? "" : "scale-[.78] opacity-60 hover:opacity-100"}`}>
+                <motion.span className="block" animate={{ rotate: d === 0 ? 360 : 0 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} key={`r${w.id}${d}`}><WheelThumb id={w.id} design={w.design} color="#6f7078" size={d === 0 ? 64 : 52} /></motion.span>
               </button>
             );
           })}
         </Card>
-        <Card title="Aero" delay={0.9} onPrev={() => pickAero(aIdx - 1)} onNext={() => pickAero(aIdx + 1)}>
+        <Card title="Lights" delay={1.16} onPrev={() => pickLight(lIdx - 1)} onNext={() => pickLight(lIdx + 1)}>
           {[-1, 0, 1].map((d) => {
-            const a = AERO_OPTS[(aIdx + d + AERO_OPTS.length) % AERO_OPTS.length];
+            const x = LIGHTS[(lIdx + d + LIGHTS.length) % LIGHTS.length];
             return (
-              <button key={a.id} onClick={() => pickAero(aIdx + d)} className={`flex shrink-0 flex-col items-center transition ${d === 0 ? "" : "scale-[.8] opacity-60 hover:opacity-100"}`}>
-                <AeroGlyph id={a.id} on={d === 0} />
-                <span className={`text-[9px] font-semibold uppercase tracking-[0.1em] ${d === 0 ? "text-[#17171c]" : "text-black/45"}`}>{a.label}</span>
+              <button key={x.id} onClick={() => pickLight(lIdx + d)} className={`flex shrink-0 flex-col items-center gap-1 transition ${d === 0 ? "" : "scale-[.8] opacity-60 hover:opacity-100"}`}>
+                <LampGlyph id={x.id} />
+                <span className={`text-[9px] font-semibold uppercase tracking-[0.1em] ${d === 0 ? "" : "text-black/45"}`}>{x.label}</span>
               </button>
             );
           })}
         </Card>
-      </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-[104px] z-10 hidden text-center text-[11px] text-black/45 md:bottom-[124px] sm:block">
-        {cfg.wheel ? `${WHEELS.find((w) => w.id === cfg.wheel!.id)?.brand} ${WHEELS.find((w) => w.id === cfg.wheel!.id)?.model} ${cfg.wheel.dia}″` : "Factory wheels"}
+        <Card title="Aero" delay={1.24} onPrev={() => pickAero(aIdx - 1)} onNext={() => pickAero(aIdx + 1)}>
+          {[-1, 0, 1].map((d) => {
+            const x = AERO_OPTS[(aIdx + d + AERO_OPTS.length) % AERO_OPTS.length];
+            return (
+              <button key={x.id} onClick={() => pickAero(aIdx + d)} className={`flex shrink-0 flex-col items-center transition ${d === 0 ? "" : "scale-[.8] opacity-60 hover:opacity-100"}`}>
+                <AeroGlyph id={x.id} on={d === 0} />
+                <span className={`text-[9px] font-semibold uppercase tracking-[0.1em] ${d === 0 ? "text-[#17171c]" : "text-black/45"}`}>{x.label}</span>
+              </button>
+            );
+          })}
+        </Card>
       </div>
       <AnimatePresence>{show && <Showcase car={car} config={cfg} name={buildName} onClose={() => setShow(false)} onStudio={() => router.push(owner ? "/preview?tab=configure" : "/garage")} />}</AnimatePresence>
     </section>
+  );
+}
+
+function LampGlyph({ id }: { id: string }) {
+  const lamp = id === "smoked" ? "#7a1414" : id === "dark" ? "#2a0808" : "#e0242c";
+  return (
+    <svg viewBox="0 0 64 40" width="58" height="36" aria-hidden>
+      <rect x="2" y="6" width="60" height="28" rx="14" fill="#1d1d22" />
+      <path d="M10 20 Q20 10 34 12 L56 14 Q58 20 56 26 L34 28 Q20 30 10 20Z" fill={id === "yellow" ? "#f2c31b" : lamp} opacity={id === "yellow" ? 1 : 0.95} />
+      {(id === "yellow" || id === "glow") && <path d="M10 20 Q20 10 34 12 L56 14 Q58 20 56 26 L34 28 Q20 30 10 20Z" fill="none" stroke={id === "glow" ? "#2a7bff" : "#ffe27a"} strokeWidth="2" />}
+      {id === "glow" && <rect x="6" y="35" width="52" height="3" rx="1.5" fill="#2a7bff" />}
+    </svg>
   );
 }
 
@@ -261,8 +291,8 @@ export function HowItWorks() {
   ];
   const current = steps.findIndex((s) => !s.done);
   return (
-    <section className="mx-auto max-w-[1500px] px-5 pt-16 md:px-10">
-      <div className="hud-label">How it works</div>
+    <section id="how" className="mx-auto max-w-[1500px] px-5 pt-24 md:px-10">
+      <div className="hud-label">Four steps</div>
       <div className="mt-4 grid gap-3 md:grid-cols-4">
         {steps.map((s, i) => (
           <Link key={s.n} href={s.href} className={`group relative flex flex-col rounded-[22px] border p-5 transition ${i === current ? "border-accent/60 bg-accent/[0.07]" : "border-line bg-bg2 hover:border-line2"}`} data-cursor="hover">
@@ -402,6 +432,75 @@ export function WhatYouCanChange() {
             </div>
           </Link>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/* ───────────── scroll story: the big pinned animation under the configurator ───────────── */
+const STORY = [
+  { k: "01", w: "See it", d: "Your exact car — make, model, year, trim and factory colour — in 3D. Real wheels, aero, carbon, stance and lights go straight onto it." },
+  { k: "02", w: "Fit it", d: "Bolt pattern, offset, diameter, brake clearance and ride height are checked against your car's factory fitment before you buy." },
+  { k: "03", w: "Hear it", d: "Exhaust and engine parts get close-ups, a sound check and a dyno estimate — the parts you can't see, made tangible." },
+  { k: "04", w: "Price it", d: "Every part, labour hour and alignment, itemised with its source. Then send the whole build to a shop near you." },
+];
+export function ScrollStory() {
+  const ref = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const [i, setI] = useState(0);
+  useMotionValueEvent(scrollYProgress, "change", (v) => setI(Math.min(STORY.length - 1, Math.max(0, Math.floor(v * STORY.length)))));
+  const ring = useTransform(scrollYProgress, [0, 1], [0, 540]);
+  const bar = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+  const ids = ["volk-te37-ultra", "bbs-lm", "vossen-hf5", "volk-g025", "apex-arc8", "enkei-nt03rr", "volk-ce28n", "work-meister-s1"];
+  return (
+    <section ref={ref} className="relative h-[400vh] bg-[#060608] text-white">
+      <div className="sticky top-0 flex h-[100svh] items-center overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_50%,rgba(255,90,31,.16),transparent_55%)]" />
+        {/* orbiting wheels */}
+        <motion.div style={{ rotate: ring }} className="pointer-events-none absolute right-[-12vw] top-1/2 h-[78vh] w-[78vh] -translate-y-1/2 md:right-[-4vw]">
+          {ids.map((id, k) => {
+            const w = WHEELS.find((x) => x.id === id);
+            const a = (k / ids.length) * Math.PI * 2;
+            return w ? (
+              <div key={id} className="absolute left-1/2 top-1/2" style={{ transform: `translate(-50%,-50%) translate(${Math.cos(a) * 34}vh, ${Math.sin(a) * 34}vh)` }}>
+                <WheelThumb id={id} design={w.design} size={120} />
+              </div>
+            ) : null;
+          })}
+          <div className="absolute inset-[22%] rounded-full border border-white/10" />
+        </motion.div>
+        <div className="relative z-10 mx-auto w-full max-w-[1500px] px-5 md:px-10">
+          <div className="hud-label !text-white/50">How OFFSET works</div>
+          <div className="relative mt-4 h-[clamp(90px,16vw,240px)]">
+            <AnimatePresence mode="wait">
+              <motion.div key={i} initial={{ y: 80, opacity: 0, filter: "blur(12px)" }} animate={{ y: 0, opacity: 1, filter: "blur(0px)" }} exit={{ y: -80, opacity: 0, filter: "blur(12px)" }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-0">
+                <div className="font-display text-[clamp(72px,15vw,230px)] leading-[0.85]">{STORY[i].w}<span className="text-accent">.</span></div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <AnimatePresence mode="wait">
+            <motion.p key={`d${i}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, delay: 0.1 }} className="mt-6 max-w-md text-[16px] leading-relaxed text-white/70">{STORY[i].d}</motion.p>
+          </AnimatePresence>
+          <div className="mt-10 flex max-w-md items-center gap-4">
+            {STORY.map((x, k) => <span key={x.k} className={`text-xs tabular-nums transition ${k === i ? "text-accent" : "text-white/30"}`}>{x.k}</span>)}
+            <div className="h-px flex-1 bg-white/10"><motion.div style={{ width: bar }} className="h-px bg-accent" /></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function FinalCta() {
+  const h = useHydrated();
+  const car = useStore((s) => s.car);
+  return (
+    <section className="relative mx-auto mt-24 max-w-[1500px] overflow-hidden px-5 md:px-10">
+      <div className="relative overflow-hidden rounded-[32px] bg-[#dedde5] px-8 py-16 text-[#17171c] md:px-16 md:py-24">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-accent/30 blur-3xl" />
+        <div className="font-display relative text-[clamp(44px,7vw,110px)] leading-[0.88]">Your car.<br />Your build.</div>
+        <p className="relative mt-5 max-w-md text-[15px] text-black/60">Pick your make, model, year, trim and factory colour — it takes 20 seconds — then build it in your own garage.</p>
+        <Link href={h && car ? "/preview?tab=configure" : "/garage"} className="group relative mt-8 inline-flex items-center gap-2 rounded-full bg-[#17171c] px-7 py-4 text-sm font-semibold text-white transition hover:bg-accent hover:text-black">{h && car ? `Open my garage · ${car.make} ${car.model}` : "Start with my car"} <ArrowRight size={15} className="transition group-hover:translate-x-1" /></Link>
       </div>
     </section>
   );

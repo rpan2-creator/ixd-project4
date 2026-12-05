@@ -8,7 +8,7 @@ import type { MyCar } from "@/lib/store";
 import { MyCarScene } from "@/components/MyCarScene";
 import { Cloth, HeadlightsOn, NeonTubes } from "@/components/three/Reveal";
 import { Sparkles as Dust } from "@react-three/drei";
-import { Logo } from "@/components/Shell";
+import { Wordmark } from "@/components/Shell";
 
 /** Cinematic reveal of a finished build (dark studio, neon tubes, cloth pull). */
 export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar; config: BuildConfig; name?: string; onClose: () => void; onStudio?: () => void }) {
@@ -76,7 +76,7 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
       {/* header — reads like the hero of a launch page */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-6 md:px-12 md:py-9">
         <div className="flex items-start gap-8">
-          <div className="flex items-center gap-2"><Logo size={20} /><span className="font-display text-xs tracking-[0.3em]">OFFSET</span></div>
+          <Wordmark size={18} />
           <p className="hidden max-w-[190px] text-[10px] uppercase leading-relaxed tracking-[0.14em] text-white/55 md:block">{car.year} {car.make} {car.model}<br />built in the studio, yours to drive</p>
         </div>
         <div className="pointer-events-auto flex items-center gap-6 text-[10px] uppercase tracking-[0.16em] text-white/70">

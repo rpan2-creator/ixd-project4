@@ -81,7 +81,7 @@ function Inner() {
 
   return (
     <>
-      <PageHero kicker="Parts & fitment" title="CHOOSE YOUR PARTS" desc="Real products for your exact car, found live with prices and the retailer's fitment claim. Compare side by side, then add to your plan. Terms are explained in plain English.">
+      <PageHero kicker="Parts & fitment" title="Parts for your car" desc="Real products for your exact car, found live with prices and the retailer's fitment claim. Compare side by side, then add to your plan. Terms are explained in plain English.">
         {!car && (
           <Link href="/garage" className="mt-6 inline-flex items-center gap-2 rounded-full bg-warn/10 px-4 py-2 text-sm text-warn">
             Add your car to get car-specific parts →

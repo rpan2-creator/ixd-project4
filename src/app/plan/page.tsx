@@ -47,7 +47,7 @@ export default function Plan() {
   if (!h) return <div className="h-screen" />;
   return (
     <>
-      <PageHero kicker="My plans" title="MY PLAN" desc="Everything in one place: your car, the look, the parts, what it costs, what still needs confirming. Save versions, track status, share with friends or a shop." />
+      <PageHero kicker="My plans" title="My plan" desc="Everything in one place: your car, the look, the parts, what it costs, what still needs confirming. Save versions, track status, share with friends or a shop." />
       <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
         <section className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="overflow-hidden rounded-3xl border border-line">
@@ -115,7 +115,7 @@ export default function Plan() {
 
         {s.cases.length > 0 && (
           <section>
-            <SectionHead kicker="Saved inspiration" title="BUILDS YOU SAVED" />
+            <SectionHead kicker="Saved inspiration" title="Builds you saved" />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {s.cases.map((c) => (
                 <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer" className="group overflow-hidden rounded-2xl border border-line hover:border-line2">
@@ -133,7 +133,7 @@ export default function Plan() {
         )}
 
         <section>
-          <SectionHead kicker="Versions" title="SAVED PLANS" desc="Track each plan from idea to installed. Open one to keep editing." />
+          <SectionHead kicker="Versions" title="Saved plans" desc="Track each plan from idea to installed. Open one to keep editing." />
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {s.saved.map((b) => {
               const L = lineItems(b.config, specOf(b.car), b.car?.trim);

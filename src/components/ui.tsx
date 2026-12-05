@@ -247,7 +247,7 @@ export function SectionHead({ kicker, title, desc, right }: { kicker: string; ti
           <span className="h-px w-8 bg-accent" />
           {kicker}
         </div>
-        <h2 className="font-display text-2xl leading-tight md:text-4xl">
+        <h2 className="text-2xl font-extrabold leading-tight md:text-[32px]" style={{ fontStretch: "112%" }}>
           <SplitText text={title} />
         </h2>
         {desc && <p className="mt-3 max-w-xl text-sm text-muted">{desc}</p>}
@@ -259,21 +259,18 @@ export function SectionHead({ kicker, title, desc, right }: { kicker: string; ti
 
 export function PageHero({ kicker, title, desc, children }: { kicker: string; title: string; desc?: string; children?: ReactNode }) {
   return (
-    <section className="relative overflow-hidden px-5 pb-10 pt-32 md:px-10">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-[480px] w-[900px] -translate-x-1/2 rounded-full bg-accent/10 blur-[120px]" />
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="streak absolute top-1/3 h-px w-[40vw] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-      </div>
+    <section className="relative overflow-hidden px-5 pb-6 pt-28 md:px-10">
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-[380px] w-[900px] -translate-x-1/2 rounded-full bg-accent/[0.07] blur-[120px]" />
       <div className="relative mx-auto max-w-7xl">
         <div className="hud-label mb-4 flex items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
           {kicker}
         </div>
-        <h1 className="font-display text-4xl leading-[0.95] md:text-7xl">
+        <h1 className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.01em] md:text-[46px]" style={{ fontStretch: "112%" }}>
           <SplitText text={title} stagger={0.03} />
         </h1>
         {desc && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-5 max-w-2xl text-muted">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/65">
             {desc}
           </motion.p>
         )}

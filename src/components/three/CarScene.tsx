@@ -1,7 +1,7 @@
 "use client";
-import { CameraControls, ContactShadows, Environment, Html, Lightformer, MeshReflectorMaterial, useProgress, useTexture } from "@react-three/drei";
+import { PerformanceMonitor, CameraControls, ContactShadows, Environment, Html, Lightformer, MeshReflectorMaterial, useProgress, useTexture } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { BuildConfig } from "@/lib/build";
 import type { Category } from "@/lib/catalog";
@@ -58,6 +58,21 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
   const s = SCENES[mode];
   const light = mode === "showroom" || mode === "paper";
   const cc = useRef<CameraControls>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(true);
+  const [dpr, setDpr] = useState(1.5);
+  // stop rendering when the canvas is off-screen or the tab is hidden — the biggest win for pages with several scenes
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    let onScreen = true;
+    const upd = () => setVisible(onScreen && !document.hidden);
+    const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; upd(); }, { rootMargin: "120px" });
+    io.observe(el);
+    document.addEventListener("visibilitychange", upd);
+    return () => { io.disconnect(); document.removeEventListener("visibilitychange", upd); };
+  }, []);
+  const shadowKey = useMemo(() => JSON.stringify([config?.height, config?.wheel, config?.aero, car?.url]) + (autoRotate ? "|spin" : ""), [config?.height, config?.wheel, config?.aero, car?.url, autoRotate]);
   useImperativeHandle(ref, () => ({
     goto: (p) => {
       const c = CAMS[p];
@@ -66,18 +81,19 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     rotate: (deg) => cc.current?.rotate((deg * Math.PI) / 180, 0, true),
   }));
   return (
-    <div className={className}>
+    <div className={className} ref={wrap}>
       <div className="relative h-full w-full">
-      <Canvas shadows dpr={[1, 1.8]} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
+      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
         <fog attach="fog" args={[s.bg, mode === "paper" ? 18 : 12, mode === "paper" ? 40 : 26]} />
         <ambientLight intensity={s.ambient} />
-        <directionalLight position={[4, 8, 3]} intensity={light ? 1.2 : mode === "reveal" ? 0.25 : 0.6} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
+        <directionalLight position={[4, 8, 3]} intensity={light ? 1.2 : mode === "reveal" ? 0.25 : 0.6} />
+        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.5)} />
         <Suspense fallback={null}>
           <Suspense fallback={null}>
             <Car config={config} autoRotate={autoRotate} car={car} noDemo={noDemo} />
           </Suspense>
-          {mode === "paper" ? <PaperFloor /> : <Floor color={s.floor} mix={s.mix} wet={mode === "reveal" || mode === "garage"} />}
+          {mode === "paper" ? <PaperFloor shadowKey={shadowKey} /> : <Floor color={s.floor} mix={s.mix} wet={mode === "reveal"} shadowKey={shadowKey} />}
           {!bare && !light && mode !== "reveal" && <Strips color={s.strips} mode={mode} />}
           {!bare && mode !== "paper" && mode !== "reveal" && <Backdrop mode={mode} />}
           {children}
@@ -171,10 +187,10 @@ function AoShadow() {
 }
 
 /** Light configurator stage: no visible floor, just a soft shadow and a turntable ring. */
-function PaperFloor() {
+function PaperFloor({ shadowKey = "" }: { shadowKey?: string }) {
   return (
     <>
-      <ContactShadows position={[0, 0.003, 0]} opacity={0.5} scale={12} blur={2.2} far={1.4} color="#3a3948" />
+      <ContactShadows key={shadowKey} frames={shadowKey.endsWith("|spin") ? Infinity : 45} resolution={512} position={[0, 0.003, 0]} opacity={0.5} scale={12} blur={2.2} far={1.4} color="#3a3948" />
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.004, 0.15]}>
         <ringGeometry args={[3.05, 3.07, 128]} />
         <meshBasicMaterial color="#b9b8c4" toneMapped={false} />
@@ -183,14 +199,14 @@ function PaperFloor() {
   );
 }
 
-function Floor({ color, mix, wet = false }: { color: string; mix: number; wet?: boolean }) {
+function Floor({ color, mix, wet = false, shadowKey = "" }: { color: string; mix: number; wet?: boolean; shadowKey?: string }) {
   return (
     <>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]} receiveShadow>
         <circleGeometry args={[18, 64]} />
-        <MeshReflectorMaterial blur={wet ? [220, 60] : [300, 80]} resolution={1024} mixBlur={wet ? 0.7 : 1} mixStrength={mix} roughness={wet ? 0.55 : 0.85} depthScale={1.1} minDepthThreshold={0.4} maxDepthThreshold={1.3} color={color} metalness={0.5} mirror={0.4} />
+        {wet ? <MeshReflectorMaterial blur={[220, 60]} resolution={512} mixBlur={wet ? 0.7 : 1} mixStrength={mix} roughness={wet ? 0.55 : 0.85} depthScale={1.1} minDepthThreshold={0.4} maxDepthThreshold={1.3} color={color} metalness={0.5} mirror={0.4} /> : <meshStandardMaterial color={color} roughness={0.42} metalness={0.35} envMapIntensity={0.6} />}
       </mesh>
-      <ContactShadows position={[0, 0.003, 0]} opacity={0.55} scale={10} blur={2.4} far={1.2} />
+      <ContactShadows key={shadowKey} frames={shadowKey.endsWith("|spin") ? Infinity : 45} resolution={512} position={[0, 0.003, 0]} opacity={0.55} scale={10} blur={2.4} far={1.2} />
     </>
   );
 }
