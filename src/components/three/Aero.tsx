@@ -80,7 +80,7 @@ function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material 
     const gurney = s.gurney ? new THREE.BoxGeometry(span, 0.014, 0.004) : null;
     // end plates
     const pl = new THREE.Shape();
-    const L = s.chord * 1.2, H = s.plate === "tall" ? 0.2 : s.plate === "shark" ? 0.24 : 0.1;
+    const L = s.chord * 1.1, H = s.plate === "tall" ? 0.15 : s.plate === "shark" ? 0.17 : 0.08;
     if (s.plate === "shark") {
       pl.moveTo(-0.03, -0.06); pl.lineTo(L * 0.7, -0.07); pl.bezierCurveTo(L * 0.95, -0.02, L * 1.15, H * 0.6, L * 1.2, H); pl.lineTo(L * 0.85, H * 0.75); pl.bezierCurveTo(L * 0.4, H * 0.5, 0.02, H * 0.3, -0.03, 0.04); pl.closePath();
     } else {
@@ -212,16 +212,17 @@ function DiffPart({ s, f, mat, lamp }: { s: DiffSpec; f: AeroFit; mat: THREE.Mat
   const g = useMemo(() => {
     const plate = new THREE.BoxGeometry(W, 0.012, s.depth);
     const fin = new THREE.Shape();
-    fin.moveTo(0, 0); fin.lineTo(s.depth, 0); fin.lineTo(s.depth, s.finH); fin.lineTo(s.depth * 0.25, 0.012); fin.closePath();
+    const fh = s.finH * 0.55;
+    fin.moveTo(0, fh); fin.lineTo(s.depth, fh); fin.lineTo(s.depth * 0.96, 0); fin.lineTo(s.depth * 0.3, fh - 0.01); fin.closePath();
     const finG = new THREE.ExtrudeGeometry(fin, { depth: 0.008, bevelEnabled: false });
     finG.rotateY(-Math.PI / 2);
     return { plate, finG, light: new THREE.BoxGeometry(0.06, 0.035, 0.012) };
   }, [W, s.depth, s.finH]);
   const xs = Array.from({ length: s.fins }, (_, i) => (s.fins === 1 ? 0 : -W / 2 + 0.06 + ((W - 0.12) * i) / (s.fins - 1)));
   return (
-    <group position={[0, f.diffY - 0.01, f.rear - s.depth / 2]} rotation={[-s.ramp, 0, 0]}>
+    <group position={[0, f.diffY - 0.005, f.rear - s.depth / 2 - 0.07]} rotation={[-s.ramp * 0.6, 0, 0]}>
       <mesh geometry={g.plate} material={mat} castShadow />
-      {xs.map((x) => <mesh key={x} geometry={g.finG} material={mat} position={[x + 0.004, -s.finH + 0.006, -s.depth / 2]} />)}
+      {xs.map((x) => <mesh key={x} geometry={g.finG} material={mat} position={[x + 0.004, -s.finH * 0.55 + 0.004, -s.depth / 2]} />)}
       {s.light && <mesh geometry={g.light} material={lamp} position={[0, -0.03, s.depth / 2 + 0.004]} />}
     </group>
   );
