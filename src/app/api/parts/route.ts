@@ -17,7 +17,28 @@ export async function GET(req: Request) {
   const lim = Math.min(400, Number(u.searchParams.get("limit")) || 100);
   const { data: raw, error } = await q.limit(vehicle ? 1000 : lim);
   const vk = vehicle?.toLowerCase();
-  const data = (raw ?? []).filter((r) => !vk || !r.vehicle || vk.includes(String(r.vehicle).toLowerCase()) || String(r.vehicle).toLowerCase().includes(vk)).slice(0, lim);
+  // fitment: bolt pattern + diameter range of the user's car (wheels), make / model (everything else)
+  const bolt = u.searchParams.get("bolt")?.toLowerCase().replace(/\s/g, "").replace("×", "x");
+  const [dmin, dmax] = (u.searchParams.get("dia") ?? "").split("-").map(Number);
+  const make = vk?.split(" ")[0];
+  type Row = { vehicle?: string | null; category: string; specs?: { sheet?: { specs?: { k: string; v: string }[]; fitment?: { note?: string } } } | null; name: string };
+  const fit = (r: Row): "fits" | "check" | "no" => {
+    if (r.vehicle) {
+      const v = String(r.vehicle).toLowerCase();
+      if (vk && (vk.includes(v) || v.includes(vk) || (make && v === make))) return "fits";
+      return vk ? "no" : "check";
+    }
+    if (r.category !== "wheels" || !bolt) return "check";
+    const text = [...(r.specs?.sheet?.specs ?? []).map((x) => `${x.k} ${x.v}`), r.specs?.sheet?.fitment?.note ?? "", r.name].join(" ").toLowerCase().replace(/×/g, "x").replace(/\s*x\s*/g, "x");
+    const patterns = [...text.matchAll(/\b([4-8]x\d{2,3}(?:\.\d)?)\b/g)].map((m) => m[1]).filter((p) => !/^[4-8]x(1[0-2]|[5-9])$/.test(p));
+    const sizes = [...text.matchAll(/\b(1[3-9]|2[0-4])(?=x\d{1,2}(?:\.\d)?\b|["″]|\s?in\b)/g)].map((m) => +m[1]);
+    if (patterns.length && !patterns.some((p) => p === bolt || p.replace(".0", "") === bolt)) return "no";
+    if (dmin && sizes.length && !sizes.some((d) => d >= dmin && d <= dmax)) return "no";
+    return patterns.length ? "fits" : "check";
+  };
+  const showAll = u.searchParams.get("all") === "1";
+  const data = (raw ?? []).map((r) => ({ ...r, fit: fit(r as Row) })).filter((r) => showAll || !vk || r.fit !== "no").sort((a, b) => (a.fit === "fits" ? 0 : 1) - (b.fit === "fits" ? 0 : 1)).slice(0, lim);
+  const hidden = (raw ?? []).length - data.length;
   const { count } = await db.from("parts").select("id", { count: "exact", head: true });
-  return NextResponse.json({ items: data ?? [], total: count ?? 0, error: error?.message });
+  return NextResponse.json({ items: data ?? [], total: count ?? 0, hidden: Math.max(0, hidden), error: error?.message });
 }

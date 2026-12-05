@@ -1,4 +1,5 @@
 "use client";
+import { QuoteTabs } from "@/components/QuoteTabs";
 import { MyCarScene } from "@/components/MyCarScene";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
@@ -48,6 +49,7 @@ export default function Plan() {
   return (
     <>
       <PageHero kicker="My plans" title="My plan" desc="Everything in one place: your car, the look, the parts, what it costs, what still needs confirming. Save versions, track status, share with friends or a shop." />
+      <QuoteTabs />
       <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
         <section className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="overflow-hidden rounded-3xl border border-line">

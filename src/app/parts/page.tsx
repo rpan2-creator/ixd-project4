@@ -114,7 +114,7 @@ function Inner() {
           </div>
         )}
 
-        <DbParts cat={cat} vehicle={car ? `${car.make} ${car.model}` : ""} />
+        <DbParts cat={cat} vehicle={car ? `${car.make} ${car.model}` : ""} bolt={spec?.bolt} dia={spec ? `${spec.diaRange[0]}-${spec.diaRange[1]}` : undefined} />
 
         {mine.length > 0 && (
           <section>
@@ -318,9 +318,10 @@ export default function Page() {
 
 
 /* Everything in the OFFSET parts database for this category: brand catalog + parts found live for this car. */
-type DbPart = { specs?: { sheet?: { performance?: { k: string; v: string }[]; install?: { hours: string; difficulty: string } } } | null; id: string; category: string; brand: string; name: string; line: string | null; price_from: number | null; price_to: number | null; price_note: string | null; url: string | null; image: string | null; vehicle: string | null; source: string; render: { design?: string; slot?: string; wing?: string } };
-function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
-  const [d, setD] = useState<{ items: DbPart[]; total: number } | null>(null);
+type DbPart = { fit?: "fits" | "check" | "no"; specs?: { sheet?: { performance?: { k: string; v: string }[]; install?: { hours: string; difficulty: string } } } | null; id: string; category: string; brand: string; name: string; line: string | null; price_from: number | null; price_to: number | null; price_note: string | null; url: string | null; image: string | null; vehicle: string | null; source: string; render: { design?: string; slot?: string; wing?: string } };
+function DbParts({ cat, vehicle, bolt, dia }: { cat: Category; vehicle: string; bolt?: string; dia?: string }) {
+  const [all, setAll] = useState(false);
+  const [d, setD] = useState<{ items: DbPart[]; total: number; hidden?: number } | null>(null);
   const [brand, setBrand] = useState("All");
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<DbPart | null>(null);
@@ -331,8 +332,8 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
   useEffect(() => {
     setD(null);
     setBrand("All");
-    fetch(`/api/parts?cat=${cat}${vehicle ? `&vehicle=${encodeURIComponent(vehicle)}` : ""}&limit=400`).then((r) => r.json()).then(setD).catch(() => setD({ items: [], total: 0 }));
-  }, [cat, vehicle]);
+    fetch(`/api/parts?cat=${cat}${vehicle ? `&vehicle=${encodeURIComponent(vehicle)}` : ""}${bolt ? `&bolt=${encodeURIComponent(bolt)}` : ""}${dia ? `&dia=${dia}` : ""}${all ? "&all=1" : ""}&limit=400`).then((r) => r.json()).then(setD).catch(() => setD({ items: [], total: 0 }));
+  }, [cat, vehicle, bolt, dia, all]);
   if (!d?.items.length) return null;
   const brands = [...new Set(d.items.map((p) => p.brand))];
   const list = d.items.filter((p) => brand === "All" || p.brand === brand);
@@ -349,7 +350,8 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
     <section>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <div className="hud-label">In the OFFSET database · {list.length} of {d.total.toLocaleString()} parts</div>
+          <div className="hud-label">{vehicle ? `For your ${vehicle}` : "All parts"} · {list.length} shown · {d.total.toLocaleString()} in the database</div>
+          {vehicle && <button onClick={() => setAll((x) => !x)} className="mt-1 text-[11px] text-accent hover:underline">{all ? "Hide parts that don't fit" : d.hidden ? `Show ${d.hidden} parts that don't fit` : ""}</button>}
           <div className="text-xs text-muted">Brand line-up plus every product found live for {vehicle || "cars"} — the database grows with each search.</div>
         </div>
       </div>
@@ -366,7 +368,7 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
                 <div className="text-[10px] uppercase tracking-wider text-muted">{p.brand}</div>
                 <div className="truncate text-sm">{p.name}</div>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${p.source === "web" ? "bg-ok/10 text-ok" : "bg-white/5 text-muted"}`}>{p.source === "web" ? "found live" : "catalog"}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${p.fit === "fits" ? "bg-ok/10 text-ok" : p.fit === "no" ? "bg-bad/10 text-bad" : "bg-warn/10 text-warn"}`}>{p.fit === "fits" ? `Fits${bolt && cat === "wheels" ? ` ${bolt}` : ""}` : p.fit === "no" ? "Doesn't fit" : "Check fitment"}</span>
             </div>
             <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `$${Math.round(p.price_from).toLocaleString()}${p.price_to && p.price_to !== p.price_from ? `–$${Math.round(p.price_to).toLocaleString()}` : ""}` : "See retailer"} <span className="text-dim">{p.price_note}</span></div>
             {p.specs?.sheet && <div className="mt-1.5 flex flex-wrap gap-1">{(p.specs.sheet.performance ?? []).slice(0, 2).map((x) => <span key={x.k} className="max-w-full truncate rounded bg-accent/10 px-1.5 py-0.5 text-[9.5px] text-accent">{x.v.replace(/<\/?cite[^>]*>/g, "").slice(0, 34)}</span>)}{p.specs.sheet.install?.hours && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9.5px] text-muted">Install {p.specs.sheet.install.hours}</span>}</div>}

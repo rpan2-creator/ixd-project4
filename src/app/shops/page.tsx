@@ -1,7 +1,8 @@
 "use client";
+import { QuoteTabs } from "@/components/QuoteTabs";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, ClipboardCopy, MapPin, Navigation, Phone, ShoppingBag, Wrench, X } from "lucide-react";
 import { CATEGORIES, Category, ebayUrl, searchUrl } from "@/lib/catalog";
 import { encodeConfig, lineItems, usd } from "@/lib/build";
@@ -26,9 +27,23 @@ export default function Shops() {
   const lines = useMemo(() => lineItems(config, spec, car?.trim), [config, spec, car?.trim]);
   const cats = Array.from(new Set<Category>([...lines.map((l) => l.cat), ...items.map((i) => i.category), ...goals.categories]));
   const services = cats.map((c) => SERVICE[c]);
-  const location = car?.location || "Brooklyn, NY";
+  // one source of truth for location: the car profile (set here, in the garage, or from the browser)
+  const location = car?.location || "";
   const [loc, setLoc] = useState(location);
-  const live = useAi<LiveShop>("/api/ai/shops", h ? { location, services, car: car ? { year: car.year, make: car.make, model: car.model } : null } : null, [location, services.join()]);
+  useEffect(() => setLoc(location), [location]);
+  const [locating, setLocating] = useState(false);
+  const locate = () => {
+    if (!navigator.geolocation || !car) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(async (p) => {
+      try {
+        const j = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&localityLanguage=en`).then((r) => r.json());
+        const v = [j.city || j.locality, j.principalSubdivisionCode?.split("-")[1] ?? j.principalSubdivision].filter(Boolean).join(", ");
+        if (v) setCar({ ...car, location: v });
+      } finally { setLocating(false); }
+    }, () => setLocating(false), { timeout: 8000 });
+  };
+  const live = useAi<LiveShop>("/api/ai/shops", h && location ? { location, services, car: car ? { year: car.year, make: car.make, model: car.model } : null } : null, [location, services.join()]);
   const [quote, setQuote] = useState<string | null>(null);
   const mapQ = `${services[0] ?? "auto body shop"} near ${location}`;
 
@@ -51,15 +66,19 @@ export default function Shops() {
       <PageHero kicker="Shops · buy & install" title="Shops & ordering" desc="Shops near you that do exactly this work, found live with their own websites, plus one-tap buy links for every part. Send any shop your full build in one message.">
         <form onSubmit={(e) => { e.preventDefault(); if (car) setCar({ ...car, location: loc }); }} className="mt-6 flex max-w-md items-center gap-2 rounded-full bg-white/5 p-1.5 pl-4 hairline">
           <MapPin size={14} className="text-accent" />
-          <input value={loc} onChange={(e) => setLoc(e.target.value)} className="flex-1 bg-transparent text-sm outline-none" aria-label="Your location" />
+          <input value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="City, State or ZIP" className="flex-1 bg-transparent text-sm outline-none" aria-label="Your location" />
+          <button type="button" onClick={locate} className="shrink-0 rounded-full px-3 py-1.5 text-xs text-muted hover:text-ink">{locating ? "Locating…" : "Use my location"}</button>
           <button className="rounded-full bg-white px-4 py-2 text-xs font-medium text-black">Update</button>
         </form>
       </PageHero>
+      <QuoteTabs />
       <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
         <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <SectionHead kicker={`Live · ${services.slice(0, 3).join(" · ") || "auto shops"}`} title="Shops near you" />
-            {live.needsKey ? (
+            {!location ? (
+              <div className="rounded-3xl border border-line p-8 text-center text-sm text-muted">Add your city or ZIP above (or tap “Use my location”) to find shops that do this work near you.</div>
+            ) : live.needsKey ? (
               <KeyNotice what="shop results" links={[{ label: "Google Maps", href: `https://www.google.com/maps/search/${encodeURIComponent(mapQ)}` }, { label: "Yelp", href: `https://www.yelp.com/search?find_desc=${encodeURIComponent(services[0] ?? "auto body")}&find_loc=${encodeURIComponent(location)}` }]} />
             ) : live.loading ? (
               <Searching label={`Finding shops near ${location}…`} />
