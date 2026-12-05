@@ -13,7 +13,8 @@ Return JSON only:
 {"gen":"generation name e.g. C8 / G82 / 992","chassis":"code","year_from":YYYY,"year_to":YYYY (last model year, or current year if still on sale),"body":"coupe|sedan|hatch|wagon|suv|truck|convertible",
 "trims":[{"name":"exact trim / package name, e.g. Stingray 1LT, Stingray Z51, Z06, E-Ray, ZR1","body":"…","distinct_body":true if this trim looks visibly different (own bumpers / wide body / wing), "engine":{"disp_cc":5500,"cyl":8,"layout":"V|inline|flat|electric","aspiration":"NA|turbo|twin-turbo|supercharged|hybrid|electric","hp":670,"tq_lbft":460},"drive":"RWD|AWD|FWD","trans":"8-speed DCT","weight_kg":1680,"zero60_s":2.6,"wheels":{"front":"20x10","rear":"21x13"},"tires":{"front":"275/30ZR20","rear":"345/25ZR21"},"brakes":"…","price_usd":base MSRP}],
 "colors":[{"name":"official paint name","hex":"#rrggbb best visual match","finish":"solid|metallic|pearl|matte|tricoat","years":[model years offered, omit if all],"extra_cost_usd":0}]}
-List EVERY trim / performance variant sold in the generation (not just three) and EVERY factory exterior colour offered across the generation (typically 10–25).`;
+List EVERY trim / performance variant sold in the generation (not just three) and EVERY factory exterior colour offered across the generation (typically 10–25).
+OUTPUT RULES: after searching, reply with the JSON object ONLY — no prose before or after, no notes about sources, no explanations of conflicts (pick the most common figure). Omit fields you can't find instead of explaining. Keep strings short.`;
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
   if (u.searchParams.get("cacheOnly") === "1") return NextResponse.json({ config: null });
   const gate = await guard(req, "vehicle", 40);
   if (gate) return gate;
-  const r = await searchJSON<VehicleConfig>({ system: SYS, prompt: `Car: ${year} ${make} ${model}. Give the generation that includes the ${year} model year.`, maxUses: 6, maxTokens: 14000 });
+  const r = await searchJSON<VehicleConfig>({ system: SYS, prompt: `Car: ${year} ${make} ${model}. Give the generation that includes the ${year} model year.`, maxUses: 5, maxTokens: 20000 });
   if (!r.ok || !r.data || !Array.isArray((r.data as VehicleConfig).trims)) return NextResponse.json({ error: r.ok ? "No data" : r.error }, { status: 502 });
   const c = clean(r.data as VehicleConfig);
   const row = { make, model, gen: c.gen, chassis: c.chassis ?? null, year_from: Math.min(c.year_from || year, year), year_to: Math.max(c.year_to || year, year), body: c.body ?? null, trims: c.trims, colors: (c.colors ?? []).filter((x) => /^#[0-9a-f]{6}$/i.test(x.hex)), sources: r.sources ?? [] };
