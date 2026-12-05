@@ -174,7 +174,7 @@ export const PAINTS = [
   { id: "purple", name: "Midnight Purple", hex: "#3a1d4f" },
 ];
 export const PAINT_FINISHES: { id: "gloss" | "metallic" | "satin" | "matte"; name: string; rough: number; metal: number; clear: number }[] = [
-  { id: "gloss", name: "Gloss", rough: 0.18, metal: 0.25, clear: 1 },
+  { id: "gloss", name: "Gloss", rough: 0.32, metal: 0.02, clear: 1 },
   { id: "metallic", name: "Metallic", rough: 0.3, metal: 0.85, clear: 1 },
   { id: "satin", name: "Satin", rough: 0.5, metal: 0.4, clear: 0.25 },
   { id: "matte", name: "Matte", rough: 0.82, metal: 0.15, clear: 0 },

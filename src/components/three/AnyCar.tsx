@@ -198,13 +198,16 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
         p.mat.roughness = pf.rough;
         p.mat.metalness = pf.metal;
         p.mat.clearcoat = pf.clear;
+        p.mat.clearcoatRoughness = 0.04;
       } else if (baseColor) {
         // the owner's own factory colour
         p.mat.color.set(baseColor);
         p.mat.map = null;
-        p.mat.metalness = baseFinish === "metallic" ? 0.6 : 0.15;
-        p.mat.roughness = baseFinish === "matte" ? 0.55 : baseFinish === "metallic" ? 0.28 : 0.18;
+        // solid gloss = deep base coat under a sharp clear coat (no metal flake), so reds stay red
+        p.mat.metalness = baseFinish === "metallic" ? 0.6 : 0.02;
+        p.mat.roughness = baseFinish === "matte" ? 0.55 : baseFinish === "metallic" ? 0.3 : 0.32;
         p.mat.clearcoat = baseFinish === "matte" ? 0.1 : 1;
+        p.mat.clearcoatRoughness = 0.04;
       } else {
         p.mat.color.set(a.factoryHex);
         p.mat.map = p.map;
