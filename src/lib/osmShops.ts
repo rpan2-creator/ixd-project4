@@ -26,9 +26,18 @@ function km(a: [number, number], b: [number, number]) {
 }
 
 async function geocode(q: string): Promise<[number, number, string] | null> {
-  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us,ca&q=${encodeURIComponent(q)}`, { headers: { "accept-language": "en" } });
-  const j = (await r.json()) as { lat: string; lon: string; display_name: string }[];
-  return j[0] ? [Number(j[0].lat), Number(j[0].lon), j[0].display_name] : null;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us,ca&q=${encodeURIComponent(q)}`);
+    const j = (await r.json()) as { lat: string; lon: string; display_name: string }[];
+    if (j[0]) return [Number(j[0].lat), Number(j[0].lon), j[0].display_name];
+  } catch { /* fall back to Photon */ }
+  try {
+    const r = await fetch(`https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(q)}`);
+    const j = (await r.json()) as { features: { geometry: { coordinates: [number, number] }; properties: { name?: string; state?: string } }[] };
+    const f = j.features?.[0];
+    if (f) return [f.geometry.coordinates[1], f.geometry.coordinates[0], [f.properties.name, f.properties.state].filter(Boolean).join(", ")];
+  } catch { /* none */ }
+  return null;
 }
 
 async function overpass(lat: number, lon: number, radius: number) {

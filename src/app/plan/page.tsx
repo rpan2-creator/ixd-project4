@@ -179,7 +179,7 @@ export default function Plan() {
             {!s.saved.length && <div className="rounded-3xl border border-dashed border-line2 p-8 text-sm text-muted">No saved plans yet — name and save this one above.</div>}
           </div>
           <div className="mt-3">
-            <Chip>Saved on this device{" · synced to the cloud when Supabase is connected"}</Chip>
+            <Chip>Saved on this device — use Share link to open a plan elsewhere</Chip>
           </div>
         </section>
       </div>
