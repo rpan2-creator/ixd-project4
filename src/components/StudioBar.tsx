@@ -4,7 +4,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Play, Sparkles, X } from "lucide-react";
-import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, TINTS, type Category } from "@/lib/catalog";
+import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, TINTS, CALIPERS, type Category } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import { CARBON_PARTS } from "@/lib/power";
@@ -296,8 +296,23 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
       apply: (c) => { const pm = { ...(c.partMeta ?? {}) }; delete pm["pick:tint"]; return { ...c, tint: t.id, partMeta: pm }; },
       remove: (c) => ({ ...c, tint: "none" }),
     })) : [];
+    // caliper colour fits every car; a big brake kit is ordered as the version made for this car
+    const brakes: Item[] = tab.cat === "brakes" ? [
+      ...CALIPERS.filter((k) => k.id !== "stock").map((k) => ({
+        id: `cal-${k.id}`, brand: "Caliper paint", name: `${k.name} calipers`, low: 250, high: 600, fit: "fits" as const, drawn: true,
+        fitNote: "Painted or covered on your factory calipers", effect: "Looks only — braking unchanged",
+        visual: <span className="flex h-full w-full items-center justify-center bg-[#e9eaec]"><span className="h-14 w-10 rounded-[10px] shadow-inner" style={{ background: k.hex }} /></span>,
+        on: (c: BuildConfig) => c.brakes.caliper === k.id, apply: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, caliper: k.id } }), remove: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, caliper: "stock" } }),
+      })),
+      ...(spec ? [{
+        id: "bbk-generic", brand: "Big brake kit", name: `6-piston front kit for the ${spec.make} ${spec.model}`, low: 2600, high: 4200, fit: "fits" as const, drawn: true,
+        fitNote: `Ordered as the ${spec.make} ${spec.model} ${spec.gen} kit — confirm wheel clearance with the seller`, effect: "Bigger rotors · less fade on track",
+        visual: <span className="flex h-full w-full items-center justify-center bg-[#e9eaec] text-[11px] font-semibold uppercase tracking-wider text-black/45">6-piston</span>,
+        on: (c: BuildConfig) => c.brakes.bbk, apply: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, bbk: true, caliper: c.brakes.caliper === "stock" ? "red" : c.brakes.caliper } }), remove: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, bbk: false } }),
+      } as Item] : []),
+    ] : [];
     return {
-      items: [...shades, ...all.filter((p) => p.fit !== "no").map((p) => {
+      items: [...shades, ...brakes, ...all.filter((p) => p.fit !== "no").map((p) => {
         const eff = effectOf(tab.cat, p.name);
         const pick = `pick:${tab.cat}`, extra = `extra:${tab.cat}:${p.id}`;
         const mod = tab.cat === "engine" ? engineMod(p.name) : null;
