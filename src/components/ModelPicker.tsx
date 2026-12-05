@@ -143,7 +143,7 @@ export function CarLoading({ car, state, small = false, light = false }: { car: 
           <span className="inline-block h-[3px] w-32 overflow-hidden rounded-full bg-current/15" style={{ background: light ? "rgba(0,0,0,.1)" : "rgba(255,255,255,.12)" }}>
             <motion.span className="block h-full bg-accent" animate={{ width: `${Math.max(6, pct)}%` }} transition={{ ease: "easeOut" }} />
           </span>
-          {pct > 0 ? `${pct}%` : state.status === "ready" ? "Fitting paint & wheels" : "Opening the library"}
+          {pct >= 100 ? "Fitting paint & wheels" : pct > 0 ? `${pct}%` : state.status === "ready" ? "Fitting paint & wheels" : "Opening the library"}
         </div>
         {slow && <div className={`mt-2 max-w-xs text-[11px] ${light ? "text-black/40" : "text-white/40"}`}>This car is detailed — the first load takes a moment. After that it opens instantly.</div>}
       </div>

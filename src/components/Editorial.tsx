@@ -45,16 +45,19 @@ function SideCar({ url, x, z, ry, hex }: { url: string; x: number; z: number; ry
 }
 
 function Words({ text, className = "", delay = 0, now = false }: { text: string; className?: string; delay?: number; now?: boolean }) {
+  // The wrapper is observed (not the clipped word), so IntersectionObserver always sees it.
   return (
-    <span className={className}>
+    <motion.span className={className} initial="hide" {...(now ? { animate: "show" } : { whileInView: "show", viewport: { once: true, amount: 0.2 } })}>
       {text.split(" ").map((w, i) => (
         <span key={i} className="inline-block overflow-hidden align-bottom">
-          <motion.span className="inline-block" initial={{ y: "110%" }} {...(now ? { animate: { y: 0 } } : { whileInView: { y: 0 }, viewport: { once: true, amount: 0.1 } })} transition={{ delay: delay + i * 0.06, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>{w}&nbsp;</motion.span>
+          <motion.span className="inline-block" variants={{ hide: { y: "110%" }, show: { y: 0 } }} transition={{ delay: delay + i * 0.06, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>{w}&nbsp;</motion.span>
         </span>
       ))}
-    </span>
+    </motion.span>
   );
 }
+
+export const BAD_IMG = /logo|transparent|white_on|black-01|icon|badge|banner|favicon|placeholder|svg/i;
 
 export function EditorialHome() {
   const h = useHydrated();
@@ -109,7 +112,7 @@ function Hero({ start }: { start: { href: string; label: string } }) {
 
 function Manifesto() {
   const [cases, setCases] = useState<{ image?: string | null; title: string }[]>([]);
-  useEffect(() => { fetch("/api/cases?limit=12").then((r) => r.json()).then((j) => setCases((j.items ?? []).filter((c: { image?: string }) => c.image).slice(0, 5))).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/cases?limit=40").then((r) => r.json()).then((j) => setCases((j.items ?? []).filter((c: { image?: string }) => c.image && !BAD_IMG.test(c.image)).slice(0, 5))).catch(() => {}); }, []);
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const spread = useTransform(scrollYProgress, [0.15, 0.55], [0, 1]);
@@ -184,7 +187,7 @@ function TopDown() {
 
 function PreviousBuilds() {
   const [items, setItems] = useState<{ url: string; title: string; image?: string | null; site?: string; vehicle?: string }[]>([]);
-  useEffect(() => { fetch("/api/cases?limit=24").then((r) => r.json()).then((j) => setItems((j.items ?? []).filter((c: { image?: string }) => c.image).slice(0, 8))).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/cases?limit=60").then((r) => r.json()).then((j) => setItems((j.items ?? []).filter((c: { image?: string }) => c.image && !BAD_IMG.test(c.image)).slice(0, 8))).catch(() => {}); }, []);
   if (!items.length) return null;
   return (
     <section className="px-6 py-28 md:px-[6vw]">
