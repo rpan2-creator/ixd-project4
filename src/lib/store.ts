@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { BuildConfig, STOCK } from "./build";
-import type { Category } from "./catalog";
+import { WHEELS, type Category } from "./catalog";
 import { VehicleSpec, vehicleSpec } from "./vehicles";
 
 export type CarColor = { name: string; hex: string; finish?: "gloss" | "metallic" | "matte" };
@@ -95,7 +95,7 @@ type State = {
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
-export const fixConfig = (c?: Partial<BuildConfig>): BuildConfig => ({ ...STOCK, ...(c ?? {}), exhaust: { ...STOCK.exhaust, ...(c?.exhaust ?? {}) }, lighting: { ...STOCK.lighting, ...(c?.lighting ?? {}) }, interior: { ...STOCK.interior, ...(c?.interior ?? {}) }, aero: { ...STOCK.aero, ...(c?.aero ?? {}) }, paint: { ...STOCK.paint, ...(c?.paint ?? {}) }, brakes: { ...STOCK.brakes, ...(c?.brakes ?? {}) } });
+export const fixConfig = (c?: Partial<BuildConfig>): BuildConfig => ({ ...STOCK, ...(c ?? {}), wheel: c?.wheel && WHEELS.some((w) => w.id === c.wheel!.id) ? c.wheel : STOCK.wheel, exhaust: { ...STOCK.exhaust, ...(c?.exhaust ?? {}) }, lighting: { ...STOCK.lighting, ...(c?.lighting ?? {}) }, interior: { ...STOCK.interior, ...(c?.interior ?? {}) }, aero: { ...STOCK.aero, ...(c?.aero ?? {}) }, paint: { ...STOCK.paint, ...(c?.paint ?? {}) }, brakes: { ...STOCK.brakes, ...(c?.brakes ?? {}) } });
 
 export const useStore = create<State>()(
   persist(
