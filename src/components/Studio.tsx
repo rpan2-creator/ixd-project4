@@ -283,6 +283,8 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
             {menu && (
               <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="glass absolute right-0 top-11 w-60 rounded-2xl p-2 text-[12.5px]" onClick={() => setMenu(false)}>
                 {([
+                  ...(car ? [[<Camera key="rv" size={14} />, "Play the reveal", () => setShowcase(true), false]] : []),
+                  [<Sparkles key="ai" size={14} />, "Ask OFFSET AI", () => { (window as unknown as { __advisorQ?: string }).__advisorQ = undefined; window.dispatchEvent(new Event("open-advisor")); }, false],
                   [<Undo2 key="u" size={14} />, "Undo", undo, !past],
                   [<Redo2 key="r" size={14} />, "Redo", redo, !future],
                   [<RotateCcw key="x" size={14} />, "Reset to factory", () => { reset(); notify("Reset to factory"); }, false],
@@ -348,7 +350,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
       {/* bottom bar — every category, grouped; Change car · Reveal · Quote at the ends */}
       <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/90 to-transparent pb-2.5 pt-10">
         <div className="no-scrollbar mx-auto flex max-w-[1500px] items-stretch gap-1 overflow-x-auto px-3 md:px-8">
-          <Link href="/garage" className="flex shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-white/60 hover:bg-white/5 hover:text-white"><Car size={18} strokeWidth={1.5} />Change car</Link>
+          <Link href="/garage" className="flex shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[10.5px] md:px-3 text-white/60 hover:bg-white/5 hover:text-white"><Car size={18} strokeWidth={1.5} />Change car</Link>
           {TAB_GROUPS.map((g) => (
             <div key={g} className="flex shrink-0 flex-col border-l border-white/10 pl-1.5">
               <div className="px-2 text-[9px] uppercase tracking-[0.18em] text-white/35">{g}</div>
@@ -365,9 +367,9 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
               </div>
             </div>
           ))}
-          <div className="sticky right-0 ml-auto flex shrink-0 items-center gap-1.5 border-l border-white/10 bg-gradient-to-l from-black via-black/95 to-black/70 pl-2">
-            <button onClick={() => { (window as unknown as { __advisorQ?: string }).__advisorQ = undefined; window.dispatchEvent(new Event("open-advisor")); }} className="flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-fuchsia-200/80 hover:bg-white/5 hover:text-white"><Sparkles size={18} strokeWidth={1.5} />Ask AI</button>
-            {car && <button onClick={() => setShowcase(true)} className="flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-white/60 hover:bg-white/5 hover:text-white"><Camera size={18} strokeWidth={1.5} />Reveal</button>}
+          <div className="sticky right-0 ml-auto flex shrink-0 items-center gap-1.5 border-l border-white/10 bg-black pl-2 shadow-[-16px_0_16px_rgba(0,0,0,.9)] md:bg-transparent md:bg-gradient-to-l md:from-black md:via-black/95 md:to-black/70 md:shadow-none">
+            <button onClick={() => { (window as unknown as { __advisorQ?: string }).__advisorQ = undefined; window.dispatchEvent(new Event("open-advisor")); }} className="hidden flex-col items-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-fuchsia-200/80 hover:bg-white/5 hover:text-white md:flex"><Sparkles size={18} strokeWidth={1.5} />Ask AI</button>
+            {car && <button onClick={() => setShowcase(true)} className="hidden flex-col items-center gap-1 md:flex rounded-xl px-3 py-2 text-[10.5px] text-white/60 hover:bg-white/5 hover:text-white"><Camera size={18} strokeWidth={1.5} />Reveal</button>}
             <button onClick={() => router.push("/cost")} className="flex flex-col items-center gap-1 rounded-xl bg-accent px-4 py-2 text-[10.5px] font-semibold text-black"><Receipt size={18} strokeWidth={1.5} />Quote {usd(t.low)}</button>
           </div>
         </div>

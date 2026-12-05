@@ -190,7 +190,7 @@ function Hero({ start }: { start: { href: string; label: string } }) {
 }
 
 /** "We don't sell you parts" — build photos burst out of the centre as you scroll, then fly past. */
-const BURST: [number, number, number, number][] = [[-36, -26, -9, 1], [33, -30, 7, 0.9], [-40, 22, 6, 1.05], [38, 26, -6, 1], [-12, -40, 3, 0.75], [14, 40, -4, 0.8], [-22, 6, -3, 0.7], [24, 2, 5, 0.72]];
+const BURST: [number, number, number, number][] = [[-36, -26, -9, 1], [33, -30, 7, 0.9], [-40, 22, 6, 1.05], [38, 26, -6, 1], [-12, -40, 3, 0.75], [14, 40, -4, 0.8], [-31, 3, -3, 0.62], [31, -5, 5, 0.64]];
 function Manifesto() {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
