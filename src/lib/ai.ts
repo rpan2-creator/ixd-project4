@@ -21,6 +21,7 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
   if (opts.allowed?.length) tool.allowed_domains = opts.allowed;
   let messages: { role: string; content: unknown }[] = [{ role: "user", content: opts.prompt }];
   const blocks: Block[] = [];
+  let lastStop = "";
   try {
     // follow pause_turn up to 3 times
     for (let i = 0; i < 3; i++) {
@@ -32,6 +33,7 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
       const j = await r.json();
       if (!r.ok) return { ok: false, error: j?.error?.message ?? `Claude API error ${r.status}` };
       blocks.push(...(j.content ?? []));
+      lastStop = j.stop_reason;
       if (j.stop_reason !== "pause_turn") break;
       messages = [...messages, { role: "assistant", content: j.content }];
     }
@@ -49,7 +51,7 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
   const tail = blocks.slice(lastTool + 1).filter((b) => b.type === "text").map((b) => b.text).join("");
   const all = blocks.filter((b) => b.type === "text").map((b) => b.text).join("");
   const data = extractJSON<T>(tail) ?? extractJSON<T>(all);
-  if (data === null) return { ok: false, error: "The model did not return structured data" };
+  if (data === null) return { ok: false, error: `The model did not return structured data (${lastStop}; ${all.length} chars: ${all.slice(-300).replace(/\s+/g, " ")})` };
   return { ok: true, data, sources, model: MODEL() };
 }
 

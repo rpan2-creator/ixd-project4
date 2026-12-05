@@ -34,7 +34,7 @@ const SCENES: Record<SceneMode, { bg: string; floor: string; mix: number; strips
   reveal: { bg: "#050506", floor: "#0a0a0b", mix: 9, strips: "#ffffff", ambient: 0.04 },
 };
 
-export type SceneHandle = { goto: (p: CamPreset) => void; rotate: (deg: number) => void };
+export type SceneHandle = { goto: (p: CamPreset) => void; rotate: (deg: number) => void; cine: (p: CamPreset, seconds: number, rotateDeg?: number) => void; jump: (p: CamPreset) => void };
 
 type Props = {
   config: BuildConfig;
@@ -79,6 +79,17 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
       cc.current?.setLookAt(...c.pos, ...c.target, true);
     },
     rotate: (deg) => cc.current?.rotate((deg * Math.PI) / 180, 0, true),
+    // slow, film-like camera move (used by the reveal)
+    cine: (p, seconds, rotateDeg = 0) => {
+      const c = cc.current;
+      if (!c) return;
+      c.smoothTime = seconds * 0.42;
+      const k = CAMS[p];
+      c.setLookAt(...k.pos, ...k.target, true);
+      if (rotateDeg) c.rotate((rotateDeg * Math.PI) / 180, 0, true);
+      setTimeout(() => { if (cc.current) cc.current.smoothTime = 0.25; }, seconds * 1000 + 200);
+    },
+    jump: (p) => { const k = CAMS[p]; cc.current?.setLookAt(...k.pos, ...k.target, false); },
   }));
   return (
     <div className={className} ref={wrap}>

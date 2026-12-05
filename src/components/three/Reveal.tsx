@@ -17,7 +17,7 @@ function findCar(scene: THREE.Scene) {
 const NX = 110; // along length (z)
 const NZ = 60; // across width (x)
 
-export function Cloth({ progress }: { progress: MutableRefObject<number> }) {
+export function Cloth({ progress, onReady }: { progress: MutableRefObject<number>; onReady?: () => void }) {
   const { scene } = useThree();
   const [geo, setGeo] = useState<THREE.BufferGeometry | null>(null);
   const base = useRef<Float32Array | null>(null);
@@ -92,6 +92,7 @@ export function Cloth({ progress }: { progress: MutableRefObject<number> }) {
       base.current = new Float32Array(pos.array as Float32Array);
       meta.current = { zmin: z0, len: z1 - z0 };
       setGeo(g);
+      onReady?.();
       return;
     }
     const p = progress.current;
@@ -117,32 +118,66 @@ export function Cloth({ progress }: { progress: MutableRefObject<number> }) {
   return <mesh geometry={geo} material={mat} castShadow receiveShadow visible={progress.current < 0.999} />;
 }
 
-/** Two crossed neon tubes behind the car + warm floor kicker — the dark-garage look. */
-export function NeonTubes() {
+/** Crossed neon tubes, haze and headlight beams — the dark-garage look of the reference.
+ *  `lit` drives each tube 0→1 (with an ignition flicker); undefined = all on. */
+export function NeonTubes({ lit }: { lit?: MutableRefObject<number[]> }) {
   const tubes: { p: [number, number, number]; r: [number, number, number]; l: number }[] = [
     { p: [2.6, 2.7, 3.6], r: [0.15, 0.7, Math.PI / 2 - 0.42], l: 7.5 },
     { p: [3.1, 2.9, 3.2], r: [-0.1, 0.75, Math.PI / 2 + 0.62], l: 5.2 },
+    { p: [-3.4, 3.4, 4.6], r: [0.05, -0.6, Math.PI / 2 + 0.18], l: 6.4 },
   ];
-  const core = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), []);
-  const glows = useMemo(() => [0.07, 0.16, 0.34].map((r, i) => ({ r, m: new THREE.MeshBasicMaterial({ color: "#dfeaff", transparent: true, opacity: [0.22, 0.09, 0.04][i], blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }) })), []);
+  const mats = useMemo(() => tubes.map(() => ({ core: new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true }), glows: [0.07, 0.16, 0.34].map((r, i) => ({ r, base: [0.22, 0.09, 0.04][i], m: new THREE.MeshBasicMaterial({ color: "#dfeaff", transparent: true, opacity: [0.22, 0.09, 0.04][i], blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }) })) })), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const lights = useRef<(THREE.PointLight | null)[]>([]);
+  const haze = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, "rgba(220,230,255,0.55)");
+    gr.addColorStop(1, "rgba(220,230,255,0)");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }, []);
+  useFrame(({ clock }) => {
+    tubes.forEach((_, i) => {
+      let v = lit ? lit.current[i] ?? 0 : 1;
+      if (v > 0 && v < 1) v = Math.random() < 0.35 ? v * 0.2 : v; // ignition flicker
+      mats[i].core.opacity = v;
+      for (const g of mats[i].glows) g.m.opacity = g.base * v * (0.95 + Math.sin(clock.elapsedTime * 3 + i) * 0.05);
+      if (lights.current[i]) lights.current[i]!.intensity = 9 * v;
+    });
+  });
+  const on = lit ? Math.max(...lit.current) : 1;
   return (
     <group>
       {tubes.map((t, i) => (
         <group key={i} position={t.p} rotation={t.r}>
-          <mesh material={core}>
-            <cylinderGeometry args={[0.028, 0.028, t.l, 12]} />
-          </mesh>
-          {glows.map((g) => (
-            <mesh key={g.r} material={g.m}>
-              <cylinderGeometry args={[g.r, g.r, t.l * 1.01, 16]} />
-            </mesh>
+          <mesh material={mats[i].core}><cylinderGeometry args={[0.028, 0.028, t.l, 12]} /></mesh>
+          {mats[i].glows.map((g) => (
+            <mesh key={g.r} material={g.m}><cylinderGeometry args={[g.r, g.r, t.l * 1.01, 16]} /></mesh>
           ))}
-          <pointLight intensity={9} distance={11} decay={1.6} color="#e8f0ff" />
+          <pointLight ref={(el) => { lights.current[i] = el; }} intensity={9 * on} distance={11} decay={1.6} color="#e8f0ff" />
+          <sprite scale={[5, 5, 1]}><spriteMaterial map={haze} transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
         </group>
       ))}
-      {/* warm kicker low on the far side, cool fill from the camera side */}
+      {/* low haze band across the floor */}
+      <sprite position={[0, 0.6, 1.5]} scale={[16, 3, 1]}><spriteMaterial map={haze} transparent opacity={0.12} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
       <pointLight position={[3.4, 0.5, 0.5]} intensity={5} distance={7} color="#ff8a3c" />
       <spotLight position={[-5, 3.2, -6]} angle={0.5} penumbra={1} intensity={14} distance={16} color="#cfdcff" />
+    </group>
+  );
+}
+
+/** Headlight beams thrown on the floor ahead of the car. */
+export function HeadBeams({ on = true }: { on?: boolean }) {
+  const [a, b] = useMemo(() => { const x = new THREE.Object3D(); x.position.set(-1.3, 0, -9); const y = new THREE.Object3D(); y.position.set(1.3, 0, -9); return [x, y]; }, []);
+  return (
+    <group visible={on}>
+      <primitive object={a} />
+      <primitive object={b} />
+      <spotLight position={[-0.72, 0.72, -2.15]} angle={0.42} penumbra={0.65} intensity={on ? 22 : 0} distance={14} color="#eef3ff" target={a} />
+      <spotLight position={[0.72, 0.72, -2.15]} angle={0.42} penumbra={0.65} intensity={on ? 22 : 0} distance={14} color="#eef3ff" target={b} />
     </group>
   );
 }
