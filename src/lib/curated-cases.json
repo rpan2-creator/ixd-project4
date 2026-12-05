@@ -1,769 +1,1251 @@
 [
-{
-"title": "Forgeline's C8 Z51 development car \u2014 Lingenfelter intake, Corsa exhaust, MCS coilovers",
-"year": 2021,
-"vehicle": "2021 Chevrolet Corvette Stingray Z51",
-"url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2722",
-"site": "Forgeline",
-"kind": "gallery",
-"styles": [
-"Track",
-"OEM+"
-],
-"categories": [
-"wheels",
-"tires",
-"height",
-"exhaust",
-"engine"
-],
-"images": [
-"https://www.forgeline.com/cdn/shop/files/1-IMG_9632-2722_9b754999-8ae4-4eef-8b2d-53eb683e5141.webp?v=1772571844&width=1660",
-"https://www.forgeline.com/cdn/shop/files/2-IMG_9626-2722_c02b2011-0989-433b-893d-c8e94c75a8d8.webp?v=1772571849&width=1200",
-"https://www.forgeline.com/cdn/shop/files/3-IMG_9624-2722_cfc7615c-0106-47de-877d-75b0fa163de0.webp?v=1772571855&width=1200",
-"https://www.forgeline.com/cdn/shop/files/4-IMG_9634-2722_54814af9-d005-454a-a615-a605cc1cc22f.webp?v=1772571861&width=1200"
-],
-"parts": [
-"Forgeline AL307 forged 3-piece wheels \u2014 20x9 / 21x12, Pearl Gray centers, polished outers",
-"Michelin Pilot Sport 4S \u2014 265/30ZR20 & 325/25ZR21",
-"Motion Control Suspension (MCS) coilovers",
-"Lingenfelter Carbon pTR intake manifold",
-"Lingenfelter / Corsa exhaust system"
-],
-"summary": "Forgeline's own Z51 test car: a staggered 20/21-inch three-piece wheel set on Michelin PS4S, MCS coilovers and a Lingenfelter intake with Corsa exhaust \u2014 a tasteful, track-capable street build.",
-"config": {
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "gunmetal"
-},
-"height": "coilovers",
-"exhaust": "catback",
-"tips": "polished",
-"matched": [
-{
-"part": "Forgeline AL307 20/21\"",
-"as": "Vossen HF-5 \u2014 the closest C8-fitting design in our 3D library"
-},
-{
-"part": "MCS coilovers",
-"as": "Coilover drop (\u22481.5 in)"
-},
-{
-"part": "Corsa exhaust",
-"as": "Cat-back, polished tips"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://www.forgeline.com/cdn/shop/files/1-IMG_9632-2722_9b754999-8ae4-4eef-8b2d-53eb683e5141.webp?v=1772571844&width=1660",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-9a4d07fe1e",
-"likes": 40
-},
-{
-"title": "Continental Tire \u00d7 Lingenfelter Concept8 widebody \u2014 700 hp supercharged",
-"year": 2023,
-"vehicle": "2023 Chevrolet Corvette Stingray",
-"url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2709",
-"site": "Forgeline",
-"kind": "gallery",
-"styles": [
-"Show",
-"Track"
-],
-"categories": [
-"aero",
-"wheels",
-"tires",
-"engine",
-"paint"
-],
-"images": [
-"https://www.forgeline.com/cdn/shop/files/1_DSC4355_copy-_M_-2709_a5d197ca-5f7f-43e9-b1a4-ad1c2e60593f.webp?v=1772572322&width=1660",
-"https://www.forgeline.com/cdn/shop/files/4_DSC4411-2709_df79be4c-7e24-4435-ad97-b1ca27b5848f.webp?v=1772572326&width=1200",
-"https://www.forgeline.com/cdn/shop/files/3_DSC4426-_M_-2709_490782d6-89f7-4d61-af7c-450ff6f8fdc9.webp?v=1772572330&width=1200",
-"https://www.forgeline.com/cdn/shop/files/2_DSC4472_copy-2709_63e77049-69ab-451a-90cf-77a37b848f76.webp?v=1772572335&width=1200"
-],
-"parts": [
-"Nowicki Autosport Design Concept8 widebody, carbon aero",
-"Lingenfelter 700 hp supercharger system (Magnuson)",
-"Forgeline NW104 forged monoblock \u2014 20x10 / 21x11.5, Carbon Flash",
-"Continental ExtremeContact Sport 02 tires",
-"Continental livery wrap by Artworks Design"
-],
-"summary": "Built by Lingenfelter for Continental Tire: Nowicki's Concept8 widebody and carbon aero, a 700 hp supercharged LT2 and staggered Forgeline monoblocks.",
-"config": {
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "black"
-},
-"height": "springs",
-"aeroOn": {
-"lip": true,
-"skirts": true,
-"diffuser": true,
-"wing": "gtwing"
-},
-"matched": [
-{
-"part": "Concept8 carbon aero",
-"as": "Fitted splitter, skirts, diffuser and wing"
-},
-{
-"part": "Forgeline NW104",
-"as": "Vossen HF-5 (closest fitting design)"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://www.forgeline.com/cdn/shop/files/1_DSC4355_copy-_M_-2709_a5d197ca-5f7f-43e9-b1a4-ad1c2e60593f.webp?v=1772572322&width=1660",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-f1cb71b27e",
-"likes": 40
-},
-{
-"title": "Nowicki Concept8 Stingray in Red Mist \u2014 SEMA 2023",
-"year": 2023,
-"vehicle": "2023 Chevrolet Corvette Stingray",
-"url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2644",
-"site": "Forgeline",
-"kind": "gallery",
-"styles": [
-"Show"
-],
-"categories": [
-"aero",
-"wheels",
-"engine",
-"tires"
-],
-"images": [
-"https://www.forgeline.com/cdn/shop/files/1-8439-2644_2b25b192-e761-4607-8a06-278366e7851c.webp?v=1772574194&width=1660",
-"https://www.forgeline.com/cdn/shop/files/2-8539-2644_44597302-55d1-4bae-942e-954f027241fa.webp?v=1772574204&width=1200",
-"https://www.forgeline.com/cdn/shop/files/3-8514-2644_88d98706-4bf1-4eca-ac17-54ec0a07c963.webp?v=1772574214&width=1200"
-],
-"parts": [
-"Nowicki Autosport Design Concept8 carbon aero package",
-"Lingenfelter LT2 package with Magnuson supercharger (~700 hp)",
-"Forgeline AL304 forged 3-piece \u2014 20x10 / 21x12.5, Satin Hampton Gold",
-"Michelin Pilot Sport 4S"
-],
-"summary": "Red Mist Stingray shown at SEMA 2023: full Concept8 carbon aero, ~700 hp supercharged LT2 and gold three-piece Forgelines.",
-"config": {
-"paint": {
-"hex": "#5e1218",
-"name": "Red Mist",
-"finish": "metallic"
-},
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "bronze"
-},
-"height": "springs",
-"aeroOn": {
-"lip": true,
-"skirts": true,
-"diffuser": true,
-"wing": "ducktail"
-},
-"matched": [
-{
-"part": "Red Mist paint",
-"as": "Red Mist metallic"
-},
-{
-"part": "Concept8 aero",
-"as": "Fitted carbon aero kit"
-},
-{
-"part": "Forgeline AL304 gold",
-"as": "Vossen HF-5 bronze (closest)"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://www.forgeline.com/cdn/shop/files/1-8439-2644_2b25b192-e761-4607-8a06-278366e7851c.webp?v=1772574194&width=1660",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-bc53af6184",
-"likes": 40
-},
-{
-"title": "Vengeance Racing 70th Anniversary HTC \u2014 Fabspeed exhaust, duckbill spoiler",
-"year": 2023,
-"vehicle": "2023 Chevrolet Corvette Stingray HTC",
-"url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2704",
-"site": "Forgeline",
-"kind": "gallery",
-"styles": [
-"Clean",
-"OEM+"
-],
-"categories": [
-"exhaust",
-"aero",
-"wheels",
-"tires"
-],
-"images": [
-"https://www.forgeline.com/cdn/shop/files/1-428633871_799626755542465_4402114966194085025_n-_M_-2704_4b563314-78f4-4e6d-be22-1b7be58b7cb1.webp?v=1772572477&width=1660",
-"https://www.forgeline.com/cdn/shop/files/2-428618186_799626782209129_2065078497030166877_n-_M_-2704_af52fbf8-daf6-4973-979a-ba936ebfb09e.webp?v=1772572482&width=1200",
-"https://www.forgeline.com/cdn/shop/files/4-428636125_799626745542466_6175699368199638843_n-_M_-2704_10c84e5d-2577-4834-af71-f1a77e2bcb36.webp?v=1772572494&width=1200"
-],
-"parts": [
-"Fabspeed headers and exhaust",
-"Duckbill-style rear spoiler",
-"Forgeline VX1R forged monoblock \u2014 19x8.5 / 20x11, Frozen Charcoal",
-"Michelin Pilot Sport 4S"
-],
-"summary": "Michael Chastain's convertible C8 from Vengeance Racing: Fabspeed headers and exhaust, a duckbill spoiler and factory-size forged monoblocks.",
-"config": {
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "gunmetal"
-},
-"exhaust": "catback",
-"tips": "polished",
-"aeroOn": {
-"wing": "ducktail"
-},
-"matched": [
-{
-"part": "Duckbill spoiler",
-"as": "Fitted ducktail"
-},
-{
-"part": "Fabspeed exhaust",
-"as": "Cat-back"
-},
-{
-"part": "Forgeline VX1R 19/20\"",
-"as": "Vossen HF-5 19/20\" gunmetal (same sizes)"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://www.forgeline.com/cdn/shop/files/1-428633871_799626755542465_4402114966194085025_n-_M_-2704_4b563314-78f4-4e6d-be22-1b7be58b7cb1.webp?v=1772572477&width=1660",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-fa136409cd",
-"likes": 40
-},
-{
-"title": "Cicio Performance C900x \u2014 900 whp twin-turbo C8",
-"year": 2023,
-"vehicle": "2023 Chevrolet Corvette Stingray",
-"url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2741",
-"site": "Forgeline",
-"kind": "gallery",
-"styles": [
-"Track",
-"Show"
-],
-"categories": [
-"engine",
-"height",
-"wheels",
-"tires"
-],
-"images": [
-"https://www.forgeline.com/cdn/shop/files/1-323681911_1003322414404747_7253491613756271586_n-_M_-2741_a189d890-3d00-4f07-a34e-e94e9b8a0d0a.webp?v=1772571245&width=1660",
-"https://www.forgeline.com/cdn/shop/files/2-324023205_699768151693599_3108697653805868276_n-2741_0ee9023e-2c13-4d16-bfd6-eb54f043d91f.webp?v=1772571249&width=1200",
-"https://www.forgeline.com/cdn/shop/files/3-324079688_1116082042418858_2174917290075308916_n-_M_-2741_bbb775ce-1a41-4c7d-becf-f0ce063fcdf2.webp?v=1772571254&width=1200",
-"https://www.forgeline.com/cdn/shop/files/4-324184591_473286554998888_8959933836181023086_n-_M_-2741_0b57d967-a433-4b62-b41a-4867b6dd7f7f.webp?v=1772571259&width=1200"
-],
-"parts": [
-"Cicio twin-turbo kit by Extreme Turbo Systems (900+ whp)",
-"FuelTech ECU",
-"Dodson Motorsports clutch",
-"Cicio lowering collars",
-"Forgeline AL301 forged 3-piece \u2014 19x9 / 20x11.5, Hampton Gold",
-"Toyo Proxes R888R"
-],
-"summary": "Cicio's C900x package: an Extreme Turbo Systems twin-turbo LT2 past 900 whp, FuelTech management, lowering collars and gold Forgelines on R888R.",
-"config": {
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "bronze"
-},
-"height": "springs",
-"exhaust": "catback",
-"matched": [
-{
-"part": "Lowering collars",
-"as": "\u22481 in drop"
-},
-{
-"part": "Forgeline AL301 gold 19/20\"",
-"as": "Vossen HF-5 bronze 19/20\""
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://www.forgeline.com/cdn/shop/files/1-323681911_1003322414404747_7253491613756271586_n-_M_-2741_a189d890-3d00-4f07-a34e-e94e9b8a0d0a.webp?v=1772571245&width=1660",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-4542fec632",
-"likes": 40
-},
-{
-"title": "AFE Power SEMA C8 \u2014 Anderson carbon aero, AP Racing brakes, square 19s",
-"year": 2020,
-"vehicle": "2020 Chevrolet Corvette Stingray",
-"url": "https://www.forgeline.com/customer-gallery-sean-whitwood/cgk2572",
-"site": "Forgeline",
-"kind": "gallery",
-"styles": [
-"Track"
-],
-"categories": [
-"aero",
-"brakes",
-"exhaust",
-"wheels",
-"tires",
-"height"
-],
-"images": [
-"https://www.forgeline.com/cdn/shop/files/1-9N3A3251-_M_-2572_62f81cdb-892d-426d-8eb0-be8de14de325.jpg?v=1772577722&width=1660",
-"https://www.forgeline.com/cdn/shop/files/2-IMG_8430-2572_5a742290-29f7-4bd6-a3ae-187259fb044f.jpg?v=1772577724&width=1200",
-"https://www.forgeline.com/cdn/shop/files/3-IMG_8438-_M_-2572_36ceb346-6061-47da-b232-f8e00eb85102.jpg?v=1772577728&width=1200",
-"https://www.forgeline.com/cdn/shop/files/4-IMG_8456-_M_-2572_67362362-a615-4418-b91e-17ffc6d1a668.jpg?v=1772577731&width=1200"
-],
-"parts": [
-"Anderson Composites carbon fiber aero package",
-"AFE Power intake, headers and exhaust",
-"AFE Control sway bars",
-"AP Racing Essex big brakes",
-"Forgeline GS1R \u2014 19x10 / 19x12, Graphite",
-"Michelin Pilot Super Sport \u2014 295/30ZR19 & 345/30ZR19",
-"FFP Racing fire suppression"
-],
-"summary": "Sean Whitwood's street-driven track car from the AFE booth at SEMA 2022: Anderson carbon aero, AFE intake/headers/exhaust and sways, AP Racing brakes and wide 19-inch Forgelines.",
-"config": {
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "gunmetal"
-},
-"exhaust": "catback",
-"caliper": "red",
-"height": "coilovers",
-"aeroOn": {
-"lip": true,
-"skirts": true,
-"diffuser": true,
-"wing": "gtwing"
-},
-"matched": [
-{
-"part": "Anderson Composites aero",
-"as": "Fitted carbon splitter, skirts, diffuser, GT wing"
-},
-{
-"part": "AP Racing brakes",
-"as": "Big brake kit, red calipers"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://www.forgeline.com/cdn/shop/files/1-9N3A3251-_M_-2572_62f81cdb-892d-426d-8eb0-be8de14de325.jpg?v=1772577722&width=1660",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-231690e68b",
-"likes": 40
-},
-{
-"title": "Sebring Orange Stingray on ANRKY AN10 \u2014 orange calipers, GM carbon aero, Fabspeed",
-"year": 2020,
-"vehicle": "2020 Chevrolet Corvette Stingray Convertible",
-"url": "https://www.corvetteblogger.com/2021/05/14/video-c8-corvette-stingray-is-customized-for-new-owner-in-15-minutes/",
-"site": "Corvette Blogger",
-"kind": "video",
-"video_id": "lRaxB8HMde0",
-"styles": [
-"Show",
-"OEM+"
-],
-"categories": [
-"wheels",
-"brakes",
-"aero",
-"exhaust",
-"paint",
-"height"
-],
-"images": [
-"https://www.corvetteblogger.com/images/content/uploads/2021/05/051421_12.jpg",
-"https://www.corvetteblogger.com/images/content/2021/051421_12b.jpg"
-],
-"parts": [
-"ANRKY AN10 wheels, gloss black \u2014 20\" front / 21x12.5 rear",
-"Pirelli 325 rear tires",
-"Sebring Orange brake calipers and side vents",
-"GM carbon fiber front splitter and side skirts",
-"High-wing rear spoiler",
-"Fabspeed Sport Street exhaust, high-flow cats, carbon tips",
-"Kooks Performance headers",
-"Front lowered ~1 in",
-"PPF, paint correction, ceramic coating"
-],
-"summary": "A complete one-stop makeover: one-up ANRKY wheels, Sebring Orange accents, GM carbon aero with the high wing and a Fabspeed/Kooks exhaust.",
-"config": {
-"paint": {
-"hex": "#e2581d",
-"name": "Sebring Orange",
-"finish": "metallic"
-},
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "black"
-},
-"caliper": "orange",
-"exhaust": "catback",
-"tips": "carbon",
-"height": "springs",
-"aeroOn": {
-"lip": true,
-"skirts": true,
-"wing": "gtwing"
-},
-"matched": [
-{
-"part": "Sebring Orange calipers",
-"as": "Orange calipers"
-},
-{
-"part": "GM carbon splitter + skirts + high wing",
-"as": "Fitted lip, skirts and wing"
-},
-{
-"part": "Fabspeed carbon tips",
-"as": "Cat-back, carbon tips"
-}
-]
-},
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://www.corvetteblogger.com/images/content/uploads/2021/05/051421_12.jpg",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-c953bdaadf",
-"likes": 40
-},
-{
-"title": "Grey C8 on satin bronze Vossen HF-3 \u2014 20x9 / 21x12, lowered",
-"year": null,
-"vehicle": "Chevrolet Corvette Stingray",
-"url": "https://wheelfront.com/?p=86182",
-"site": "Wheelfront",
-"kind": "gallery",
-"styles": [
-"Clean",
-"Stance"
-],
-"categories": [
-"wheels",
-"tires",
-"height"
-],
-"images": [
-"https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-1.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-2.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-3.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-4.jpg"
-],
-"parts": [
-"Vossen HF-3 \u2014 20x9 / 21x12, Satin Bronze",
-"245/30R20 & 325/25R21 tires",
-"Factory coilovers lowered"
-],
-"summary": "Plus-one staggered Vossen HF-3 in satin bronze on a grey Stingray, sitting lower on the factory coilovers \u2014 a simple, high-impact look.",
-"config": {
-"paint": {
-"hex": "#5f6366",
-"name": "Grey",
-"finish": "metallic"
-},
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "bronze"
-},
-"height": "coilovers",
-"matched": [
-{
-"part": "Vossen HF-3 bronze",
-"as": "Vossen HF-5 bronze (C8 fitment set)"
-},
-{
-"part": "Lowered factory coilovers",
-"as": "\u22481.5 in drop"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-1.jpg",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-e3169fffa8",
-"likes": 40
-},
-{
-"title": "Torch Red C8 on satin black HRE P107SC \u2014 20x9 / 21x12",
-"year": null,
-"vehicle": "Chevrolet Corvette Stingray",
-"url": "https://wheelfront.com/?p=115042",
-"site": "Wheelfront",
-"kind": "gallery",
-"styles": [
-"Clean",
-"OEM+"
-],
-"categories": [
-"wheels"
-],
-"images": [
-"https://wheelfront.com/wp-content/uploads/formidable/8/fwSuyE5g-2.jpeg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/iKOBhZmQ-2-1360x1500.jpeg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/rcqs37Ig-2-1500x1106.jpeg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/RDbIvn5g-1-1500x959.jpeg"
-],
-"parts": [
-"HRE P107SC forged \u2014 20x9 front / 21x12 rear, Satin Black",
-"Stock ride height, no spacers"
-],
-"summary": "The red-and-black classic: HRE's P107SC in satin black, one inch up front and rear, at stock height with no spacers.",
-"config": {
-"paint": {
-"hex": "#b5121b",
-"name": "Torch Red",
-"finish": "gloss"
-},
-"wheel": {
-"id": "vossen-hf5",
-"dia": 19,
-"finish": "black"
-},
-"matched": [
-{
-"part": "HRE P107SC satin black",
-"as": "Vossen HF-5 gloss black (C8 fitment set)"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://wheelfront.com/wp-content/uploads/formidable/8/fwSuyE5g-2.jpeg",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-70026accac",
-"likes": 40
-},
-{
-"title": "Silver C8 on Forgeline Carbon+Forged CF203 with Hotchkis suspension",
-"year": null,
-"vehicle": "Chevrolet Corvette Stingray",
-"url": "https://wheelfront.com/?p=100597",
-"site": "Wheelfront",
-"kind": "gallery",
-"styles": [
-"Track",
-"Clean"
-],
-"categories": [
-"wheels",
-"tires",
-"height"
-],
-"images": [
-"https://wheelfront.com/wp-content/uploads/formidable/8/1-202593454_6363036657055325_6519099951700405286_n-_M_.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/2-202040181_6363036263722031_630519873248523261_n-_M_-1500x1000.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/4-202046312_6363035800388744_485285461259258575_n-_M_-1500x1000.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/5-201826316_6363036107055380_7988632506453161540_n-_M_-1500x1000.jpg"
-],
-"parts": [
-"Forgeline Carbon+Forged CF203 \u2014 20x10.5 / 21x12.5, Matte Hyper Silver centers, carbon barrels",
-"285/25ZR20 & 355/25ZR21 tires",
-"Hotchkis Sport Suspension"
-],
-"summary": "Carbon-barrel Forgelines in a very wide 20/21 setup with Hotchkis sport suspension \u2014 maximum tire under a silver Stingray.",
-"config": {
-"paint": {
-"hex": "#b9bcc0",
-"name": "Silver",
-"finish": "metallic"
-},
-"wheel": {
-"id": "bbs-cir",
-"dia": 19,
-"finish": "silver"
-},
-"height": "coilovers",
-"matched": [
-{
-"part": "Forgeline CF203 silver",
-"as": "BBS CI-R silver (C8 fitment set)"
-},
-{
-"part": "Hotchkis Sport Suspension",
-"as": "\u22481.5 in drop"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://wheelfront.com/wp-content/uploads/formidable/8/1-202593454_6363036657055325_6519099951700405286_n-_M_.jpg",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-4ca64d6c8a",
-"likes": 40
-},
-{
-"title": "Rapid Blue C8 on Vossen HF-2 \u2014 20 / 21-inch",
-"year": null,
-"vehicle": "Chevrolet Corvette Stingray",
-"url": "https://wheelfront.com/?p=97812",
-"site": "Wheelfront",
-"kind": "gallery",
-"styles": [
-"OEM+",
-"Clean"
-],
-"categories": [
-"wheels"
-],
-"images": [
-"https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-1-1500x1125.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-2-1500x1125.jpg",
-"https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-3-1500x1125.jpg"
-],
-"parts": [
-"Vossen HF-2 \u2014 20\" front / 21\" rear, Icy Black, diamond-cut faces"
-],
-"summary": "Rapid Blue paint with Vossen HF-2 in Icy Black \u2014 the OEM+ wheel swap most Stingray owners start with.",
-"config": {
-"paint": {
-"hex": "#1f5bd3",
-"name": "Rapid Blue",
-"finish": "metallic"
-},
-"wheel": {
-"id": "vossen-hf2",
-"dia": 19,
-"finish": "black"
-},
-"matched": [
-{
-"part": "Vossen HF-2",
-"as": "Vossen HF-2 (C8 fitment set, 19/20\")"
-}
-]
-},
-"video_id": null,
-"cost_usd": null,
-"cost_text": null,
-"cost_type": null,
-"image": "https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-1-1500x1125.jpg",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-dce2d6f17c",
-"likes": 40
-},
-{
-"title": "Full RSC GT carbon kit on a C8 Stingray \u2014 ducktail, splitter, diffuser, skirts",
-"year": null,
-"vehicle": "Chevrolet Corvette Stingray",
-"url": "https://gmauthority.com/blog/2022/11/c8-corvette-stingray-wearing-rsc-gt-carbon-fiber-body-kit-video",
-"site": "GM Authority",
-"kind": "article",
-"styles": [
-"Show",
-"Track"
-],
-"categories": [
-"aero"
-],
-"cost_usd": 10550,
-"cost_text": "$10,550 kit",
-"cost_type": "retail",
-"images": [
-"https://gmauthority.com/blog/wp-content/uploads/2022/11/C8-Chevrolet-Corvette-Stingray-Racing-Sport-Concepts-GT-carbon-fiber-body-kit-feature-video-002-1024x497.jpeg",
-"https://gmauthority.com/blog/wp-content/uploads/2022/11/C8-Chevrolet-Corvette-Stingray-Racing-Sport-Concepts-GT-carbon-fiber-body-kit-feature-video-001-e1669069028638-1024x513.jpeg"
-],
-"parts": [
-"RSC GT carbon ducktail spoiler",
-"RSC GT front splitter",
-"RSC GT rear diffuser",
-"RSC GT side skirts",
-"RSC GT intake side vents and B-pillar covers"
-],
-"summary": "Racing Sport Concepts' nine-piece GT kit in autoclave pre-preg carbon \u2014 the full aero look for a Stingray at $10,550 retail.",
-"config": {
-"aeroOn": {
-"lip": true,
-"skirts": true,
-"diffuser": true,
-"wing": "ducktail"
-},
-"matched": [
-{
-"part": "RSC GT kit",
-"as": "Fitted splitter, skirts, diffuser and ducktail in carbon"
-}
-]
-},
-"video_id": null,
-"image": "https://gmauthority.com/blog/wp-content/uploads/2022/11/C8-Chevrolet-Corvette-Stingray-Racing-Sport-Concepts-GT-carbon-fiber-body-kit-feature-video-002-1024x497.jpeg",
-"make": "Chevrolet",
-"model": "Corvette",
-"source": "curated",
-"id": "cur-63d24a5314",
-"likes": 40
-}
+ {
+  "title": "Forgeline's C8 Z51 development car — Lingenfelter intake, Corsa exhaust, MCS coilovers",
+  "year": 2021,
+  "vehicle": "2021 Chevrolet Corvette Stingray Z51",
+  "url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2722",
+  "site": "Forgeline",
+  "kind": "gallery",
+  "styles": [
+   "Track",
+   "OEM+"
+  ],
+  "categories": [
+   "wheels",
+   "tires",
+   "height",
+   "exhaust",
+   "engine"
+  ],
+  "images": [
+   "https://www.forgeline.com/cdn/shop/files/1-IMG_9632-2722_9b754999-8ae4-4eef-8b2d-53eb683e5141.webp?v=1772571844&width=1660",
+   "https://www.forgeline.com/cdn/shop/files/2-IMG_9626-2722_c02b2011-0989-433b-893d-c8e94c75a8d8.webp?v=1772571849&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/3-IMG_9624-2722_cfc7615c-0106-47de-877d-75b0fa163de0.webp?v=1772571855&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/4-IMG_9634-2722_54814af9-d005-454a-a615-a605cc1cc22f.webp?v=1772571861&width=1200"
+  ],
+  "parts": [
+   "Forgeline AL307 forged 3-piece wheels — 20x9 / 21x12, Pearl Gray centers, polished outers",
+   "Michelin Pilot Sport 4S — 265/30ZR20 & 325/25ZR21",
+   "Motion Control Suspension (MCS) coilovers",
+   "Lingenfelter Carbon pTR intake manifold",
+   "Lingenfelter / Corsa exhaust system"
+  ],
+  "summary": "Forgeline's own Z51 test car: a staggered 20/21-inch three-piece wheel set on Michelin PS4S, MCS coilovers and a Lingenfelter intake with Corsa exhaust — a tasteful, track-capable street build.",
+  "config": {
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "gunmetal"
+   },
+   "height": "coilovers",
+   "exhaust": "catback",
+   "tips": "polished",
+   "matched": [
+    {
+     "part": "Forgeline AL307 20/21\"",
+     "as": "Vossen HF-5 — the closest C8-fitting design in our 3D library"
+    },
+    {
+     "part": "MCS coilovers",
+     "as": "Coilover drop (≈1.5 in)"
+    },
+    {
+     "part": "Corsa exhaust",
+     "as": "Cat-back, polished tips"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://www.forgeline.com/cdn/shop/files/1-IMG_9632-2722_9b754999-8ae4-4eef-8b2d-53eb683e5141.webp?v=1772571844&width=1660",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-9a4d07fe1e",
+  "likes": 40
+ },
+ {
+  "title": "Continental Tire × Lingenfelter Concept8 widebody — 700 hp supercharged",
+  "year": 2023,
+  "vehicle": "2023 Chevrolet Corvette Stingray",
+  "url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2709",
+  "site": "Forgeline",
+  "kind": "gallery",
+  "styles": [
+   "Show",
+   "Track"
+  ],
+  "categories": [
+   "aero",
+   "wheels",
+   "tires",
+   "engine",
+   "paint"
+  ],
+  "images": [
+   "https://www.forgeline.com/cdn/shop/files/1_DSC4355_copy-_M_-2709_a5d197ca-5f7f-43e9-b1a4-ad1c2e60593f.webp?v=1772572322&width=1660",
+   "https://www.forgeline.com/cdn/shop/files/4_DSC4411-2709_df79be4c-7e24-4435-ad97-b1ca27b5848f.webp?v=1772572326&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/3_DSC4426-_M_-2709_490782d6-89f7-4d61-af7c-450ff6f8fdc9.webp?v=1772572330&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/2_DSC4472_copy-2709_63e77049-69ab-451a-90cf-77a37b848f76.webp?v=1772572335&width=1200"
+  ],
+  "parts": [
+   "Nowicki Autosport Design Concept8 widebody, carbon aero",
+   "Lingenfelter 700 hp supercharger system (Magnuson)",
+   "Forgeline NW104 forged monoblock — 20x10 / 21x11.5, Carbon Flash",
+   "Continental ExtremeContact Sport 02 tires",
+   "Continental livery wrap by Artworks Design"
+  ],
+  "summary": "Built by Lingenfelter for Continental Tire: Nowicki's Concept8 widebody and carbon aero, a 700 hp supercharged LT2 and staggered Forgeline monoblocks.",
+  "config": {
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "black"
+   },
+   "height": "springs",
+   "aeroOn": {
+    "lip": true,
+    "skirts": true,
+    "diffuser": true,
+    "wing": "gtwing"
+   },
+   "matched": [
+    {
+     "part": "Concept8 carbon aero",
+     "as": "Fitted splitter, skirts, diffuser and wing"
+    },
+    {
+     "part": "Forgeline NW104",
+     "as": "Vossen HF-5 (closest fitting design)"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://www.forgeline.com/cdn/shop/files/1_DSC4355_copy-_M_-2709_a5d197ca-5f7f-43e9-b1a4-ad1c2e60593f.webp?v=1772572322&width=1660",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-f1cb71b27e",
+  "likes": 40
+ },
+ {
+  "title": "Nowicki Concept8 Stingray in Red Mist — SEMA 2023",
+  "year": 2023,
+  "vehicle": "2023 Chevrolet Corvette Stingray",
+  "url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2644",
+  "site": "Forgeline",
+  "kind": "gallery",
+  "styles": [
+   "Show"
+  ],
+  "categories": [
+   "aero",
+   "wheels",
+   "engine",
+   "tires"
+  ],
+  "images": [
+   "https://www.forgeline.com/cdn/shop/files/1-8439-2644_2b25b192-e761-4607-8a06-278366e7851c.webp?v=1772574194&width=1660",
+   "https://www.forgeline.com/cdn/shop/files/2-8539-2644_44597302-55d1-4bae-942e-954f027241fa.webp?v=1772574204&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/3-8514-2644_88d98706-4bf1-4eca-ac17-54ec0a07c963.webp?v=1772574214&width=1200"
+  ],
+  "parts": [
+   "Nowicki Autosport Design Concept8 carbon aero package",
+   "Lingenfelter LT2 package with Magnuson supercharger (~700 hp)",
+   "Forgeline AL304 forged 3-piece — 20x10 / 21x12.5, Satin Hampton Gold",
+   "Michelin Pilot Sport 4S"
+  ],
+  "summary": "Red Mist Stingray shown at SEMA 2023: full Concept8 carbon aero, ~700 hp supercharged LT2 and gold three-piece Forgelines.",
+  "config": {
+   "paint": {
+    "hex": "#5e1218",
+    "name": "Red Mist",
+    "finish": "metallic"
+   },
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "bronze"
+   },
+   "height": "springs",
+   "aeroOn": {
+    "lip": true,
+    "skirts": true,
+    "diffuser": true,
+    "wing": "ducktail"
+   },
+   "matched": [
+    {
+     "part": "Red Mist paint",
+     "as": "Red Mist metallic"
+    },
+    {
+     "part": "Concept8 aero",
+     "as": "Fitted carbon aero kit"
+    },
+    {
+     "part": "Forgeline AL304 gold",
+     "as": "Vossen HF-5 bronze (closest)"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://www.forgeline.com/cdn/shop/files/1-8439-2644_2b25b192-e761-4607-8a06-278366e7851c.webp?v=1772574194&width=1660",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-bc53af6184",
+  "likes": 40
+ },
+ {
+  "title": "Vengeance Racing 70th Anniversary HTC — Fabspeed exhaust, duckbill spoiler",
+  "year": 2023,
+  "vehicle": "2023 Chevrolet Corvette Stingray HTC",
+  "url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2704",
+  "site": "Forgeline",
+  "kind": "gallery",
+  "styles": [
+   "Clean",
+   "OEM+"
+  ],
+  "categories": [
+   "exhaust",
+   "aero",
+   "wheels",
+   "tires"
+  ],
+  "images": [
+   "https://www.forgeline.com/cdn/shop/files/1-428633871_799626755542465_4402114966194085025_n-_M_-2704_4b563314-78f4-4e6d-be22-1b7be58b7cb1.webp?v=1772572477&width=1660",
+   "https://www.forgeline.com/cdn/shop/files/2-428618186_799626782209129_2065078497030166877_n-_M_-2704_af52fbf8-daf6-4973-979a-ba936ebfb09e.webp?v=1772572482&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/4-428636125_799626745542466_6175699368199638843_n-_M_-2704_10c84e5d-2577-4834-af71-f1a77e2bcb36.webp?v=1772572494&width=1200"
+  ],
+  "parts": [
+   "Fabspeed headers and exhaust",
+   "Duckbill-style rear spoiler",
+   "Forgeline VX1R forged monoblock — 19x8.5 / 20x11, Frozen Charcoal",
+   "Michelin Pilot Sport 4S"
+  ],
+  "summary": "Michael Chastain's convertible C8 from Vengeance Racing: Fabspeed headers and exhaust, a duckbill spoiler and factory-size forged monoblocks.",
+  "config": {
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "gunmetal"
+   },
+   "exhaust": "catback",
+   "tips": "polished",
+   "aeroOn": {
+    "wing": "ducktail"
+   },
+   "matched": [
+    {
+     "part": "Duckbill spoiler",
+     "as": "Fitted ducktail"
+    },
+    {
+     "part": "Fabspeed exhaust",
+     "as": "Cat-back"
+    },
+    {
+     "part": "Forgeline VX1R 19/20\"",
+     "as": "Vossen HF-5 19/20\" gunmetal (same sizes)"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://www.forgeline.com/cdn/shop/files/1-428633871_799626755542465_4402114966194085025_n-_M_-2704_4b563314-78f4-4e6d-be22-1b7be58b7cb1.webp?v=1772572477&width=1660",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-fa136409cd",
+  "likes": 40
+ },
+ {
+  "title": "Cicio Performance C900x — 900 whp twin-turbo C8",
+  "year": 2023,
+  "vehicle": "2023 Chevrolet Corvette Stingray",
+  "url": "https://www.forgeline.com/pages/vehicle-gallery/gallery-2741",
+  "site": "Forgeline",
+  "kind": "gallery",
+  "styles": [
+   "Track",
+   "Show"
+  ],
+  "categories": [
+   "engine",
+   "height",
+   "wheels",
+   "tires"
+  ],
+  "images": [
+   "https://www.forgeline.com/cdn/shop/files/1-323681911_1003322414404747_7253491613756271586_n-_M_-2741_a189d890-3d00-4f07-a34e-e94e9b8a0d0a.webp?v=1772571245&width=1660",
+   "https://www.forgeline.com/cdn/shop/files/2-324023205_699768151693599_3108697653805868276_n-2741_0ee9023e-2c13-4d16-bfd6-eb54f043d91f.webp?v=1772571249&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/3-324079688_1116082042418858_2174917290075308916_n-_M_-2741_bbb775ce-1a41-4c7d-becf-f0ce063fcdf2.webp?v=1772571254&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/4-324184591_473286554998888_8959933836181023086_n-_M_-2741_0b57d967-a433-4b62-b41a-4867b6dd7f7f.webp?v=1772571259&width=1200"
+  ],
+  "parts": [
+   "Cicio twin-turbo kit by Extreme Turbo Systems (900+ whp)",
+   "FuelTech ECU",
+   "Dodson Motorsports clutch",
+   "Cicio lowering collars",
+   "Forgeline AL301 forged 3-piece — 19x9 / 20x11.5, Hampton Gold",
+   "Toyo Proxes R888R"
+  ],
+  "summary": "Cicio's C900x package: an Extreme Turbo Systems twin-turbo LT2 past 900 whp, FuelTech management, lowering collars and gold Forgelines on R888R.",
+  "config": {
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "bronze"
+   },
+   "height": "springs",
+   "exhaust": "catback",
+   "matched": [
+    {
+     "part": "Lowering collars",
+     "as": "≈1 in drop"
+    },
+    {
+     "part": "Forgeline AL301 gold 19/20\"",
+     "as": "Vossen HF-5 bronze 19/20\""
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://www.forgeline.com/cdn/shop/files/1-323681911_1003322414404747_7253491613756271586_n-_M_-2741_a189d890-3d00-4f07-a34e-e94e9b8a0d0a.webp?v=1772571245&width=1660",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-4542fec632",
+  "likes": 40
+ },
+ {
+  "title": "AFE Power SEMA C8 — Anderson carbon aero, AP Racing brakes, square 19s",
+  "year": 2020,
+  "vehicle": "2020 Chevrolet Corvette Stingray",
+  "url": "https://www.forgeline.com/customer-gallery-sean-whitwood/cgk2572",
+  "site": "Forgeline",
+  "kind": "gallery",
+  "styles": [
+   "Track"
+  ],
+  "categories": [
+   "aero",
+   "brakes",
+   "exhaust",
+   "wheels",
+   "tires",
+   "height"
+  ],
+  "images": [
+   "https://www.forgeline.com/cdn/shop/files/1-9N3A3251-_M_-2572_62f81cdb-892d-426d-8eb0-be8de14de325.jpg?v=1772577722&width=1660",
+   "https://www.forgeline.com/cdn/shop/files/2-IMG_8430-2572_5a742290-29f7-4bd6-a3ae-187259fb044f.jpg?v=1772577724&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/3-IMG_8438-_M_-2572_36ceb346-6061-47da-b232-f8e00eb85102.jpg?v=1772577728&width=1200",
+   "https://www.forgeline.com/cdn/shop/files/4-IMG_8456-_M_-2572_67362362-a615-4418-b91e-17ffc6d1a668.jpg?v=1772577731&width=1200"
+  ],
+  "parts": [
+   "Anderson Composites carbon fiber aero package",
+   "AFE Power intake, headers and exhaust",
+   "AFE Control sway bars",
+   "AP Racing Essex big brakes",
+   "Forgeline GS1R — 19x10 / 19x12, Graphite",
+   "Michelin Pilot Super Sport — 295/30ZR19 & 345/30ZR19",
+   "FFP Racing fire suppression"
+  ],
+  "summary": "Sean Whitwood's street-driven track car from the AFE booth at SEMA 2022: Anderson carbon aero, AFE intake/headers/exhaust and sways, AP Racing brakes and wide 19-inch Forgelines.",
+  "config": {
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "gunmetal"
+   },
+   "exhaust": "catback",
+   "caliper": "red",
+   "height": "coilovers",
+   "aeroOn": {
+    "lip": true,
+    "skirts": true,
+    "diffuser": true,
+    "wing": "gtwing"
+   },
+   "matched": [
+    {
+     "part": "Anderson Composites aero",
+     "as": "Fitted carbon splitter, skirts, diffuser, GT wing"
+    },
+    {
+     "part": "AP Racing brakes",
+     "as": "Big brake kit, red calipers"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://www.forgeline.com/cdn/shop/files/1-9N3A3251-_M_-2572_62f81cdb-892d-426d-8eb0-be8de14de325.jpg?v=1772577722&width=1660",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-231690e68b",
+  "likes": 40
+ },
+ {
+  "title": "Sebring Orange Stingray on ANRKY AN10 — orange calipers, GM carbon aero, Fabspeed",
+  "year": 2020,
+  "vehicle": "2020 Chevrolet Corvette Stingray Convertible",
+  "url": "https://www.corvetteblogger.com/2021/05/14/video-c8-corvette-stingray-is-customized-for-new-owner-in-15-minutes/",
+  "site": "Corvette Blogger",
+  "kind": "video",
+  "video_id": "lRaxB8HMde0",
+  "styles": [
+   "Show",
+   "OEM+"
+  ],
+  "categories": [
+   "wheels",
+   "brakes",
+   "aero",
+   "exhaust",
+   "paint",
+   "height"
+  ],
+  "images": [
+   "https://www.corvetteblogger.com/images/content/uploads/2021/05/051421_12.jpg",
+   "https://www.corvetteblogger.com/images/content/2021/051421_12b.jpg"
+  ],
+  "parts": [
+   "ANRKY AN10 wheels, gloss black — 20\" front / 21x12.5 rear",
+   "Pirelli 325 rear tires",
+   "Sebring Orange brake calipers and side vents",
+   "GM carbon fiber front splitter and side skirts",
+   "High-wing rear spoiler",
+   "Fabspeed Sport Street exhaust, high-flow cats, carbon tips",
+   "Kooks Performance headers",
+   "Front lowered ~1 in",
+   "PPF, paint correction, ceramic coating"
+  ],
+  "summary": "A complete one-stop makeover: one-up ANRKY wheels, Sebring Orange accents, GM carbon aero with the high wing and a Fabspeed/Kooks exhaust.",
+  "config": {
+   "paint": {
+    "hex": "#e2581d",
+    "name": "Sebring Orange",
+    "finish": "metallic"
+   },
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "black"
+   },
+   "caliper": "orange",
+   "exhaust": "catback",
+   "tips": "carbon",
+   "height": "springs",
+   "aeroOn": {
+    "lip": true,
+    "skirts": true,
+    "wing": "gtwing"
+   },
+   "matched": [
+    {
+     "part": "Sebring Orange calipers",
+     "as": "Orange calipers"
+    },
+    {
+     "part": "GM carbon splitter + skirts + high wing",
+     "as": "Fitted lip, skirts and wing"
+    },
+    {
+     "part": "Fabspeed carbon tips",
+     "as": "Cat-back, carbon tips"
+    }
+   ]
+  },
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://www.corvetteblogger.com/images/content/uploads/2021/05/051421_12.jpg",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-c953bdaadf",
+  "likes": 40
+ },
+ {
+  "title": "Grey C8 on satin bronze Vossen HF-3 — 20x9 / 21x12, lowered",
+  "year": null,
+  "vehicle": "Chevrolet Corvette Stingray",
+  "url": "https://wheelfront.com/?p=86182",
+  "site": "Wheelfront",
+  "kind": "gallery",
+  "styles": [
+   "Clean",
+   "Stance"
+  ],
+  "categories": [
+   "wheels",
+   "tires",
+   "height"
+  ],
+  "images": [
+   "https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-1.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-2.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-3.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-4.jpg"
+  ],
+  "parts": [
+   "Vossen HF-3 — 20x9 / 21x12, Satin Bronze",
+   "245/30R20 & 325/25R21 tires",
+   "Factory coilovers lowered"
+  ],
+  "summary": "Plus-one staggered Vossen HF-3 in satin bronze on a grey Stingray, sitting lower on the factory coilovers — a simple, high-impact look.",
+  "config": {
+   "paint": {
+    "hex": "#5f6366",
+    "name": "Grey",
+    "finish": "metallic"
+   },
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "bronze"
+   },
+   "height": "coilovers",
+   "matched": [
+    {
+     "part": "Vossen HF-3 bronze",
+     "as": "Vossen HF-5 bronze (C8 fitment set)"
+    },
+    {
+     "part": "Lowered factory coilovers",
+     "as": "≈1.5 in drop"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://wheelfront.com/wp-content/uploads/formidable/8/grey-c8-corvette-stingray-with-bronze-vossen-hf3-wheels-1.jpg",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-e3169fffa8",
+  "likes": 40
+ },
+ {
+  "title": "Torch Red C8 on satin black HRE P107SC — 20x9 / 21x12",
+  "year": null,
+  "vehicle": "Chevrolet Corvette Stingray",
+  "url": "https://wheelfront.com/?p=115042",
+  "site": "Wheelfront",
+  "kind": "gallery",
+  "styles": [
+   "Clean",
+   "OEM+"
+  ],
+  "categories": [
+   "wheels"
+  ],
+  "images": [
+   "https://wheelfront.com/wp-content/uploads/formidable/8/fwSuyE5g-2.jpeg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/iKOBhZmQ-2-1360x1500.jpeg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/rcqs37Ig-2-1500x1106.jpeg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/RDbIvn5g-1-1500x959.jpeg"
+  ],
+  "parts": [
+   "HRE P107SC forged — 20x9 front / 21x12 rear, Satin Black",
+   "Stock ride height, no spacers"
+  ],
+  "summary": "The red-and-black classic: HRE's P107SC in satin black, one inch up front and rear, at stock height with no spacers.",
+  "config": {
+   "paint": {
+    "hex": "#b5121b",
+    "name": "Torch Red",
+    "finish": "gloss"
+   },
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 19,
+    "finish": "black"
+   },
+   "matched": [
+    {
+     "part": "HRE P107SC satin black",
+     "as": "Vossen HF-5 gloss black (C8 fitment set)"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://wheelfront.com/wp-content/uploads/formidable/8/fwSuyE5g-2.jpeg",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-70026accac",
+  "likes": 40
+ },
+ {
+  "title": "Silver C8 on Forgeline Carbon+Forged CF203 with Hotchkis suspension",
+  "year": null,
+  "vehicle": "Chevrolet Corvette Stingray",
+  "url": "https://wheelfront.com/?p=100597",
+  "site": "Wheelfront",
+  "kind": "gallery",
+  "styles": [
+   "Track",
+   "Clean"
+  ],
+  "categories": [
+   "wheels",
+   "tires",
+   "height"
+  ],
+  "images": [
+   "https://wheelfront.com/wp-content/uploads/formidable/8/1-202593454_6363036657055325_6519099951700405286_n-_M_.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/2-202040181_6363036263722031_630519873248523261_n-_M_-1500x1000.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/4-202046312_6363035800388744_485285461259258575_n-_M_-1500x1000.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/5-201826316_6363036107055380_7988632506453161540_n-_M_-1500x1000.jpg"
+  ],
+  "parts": [
+   "Forgeline Carbon+Forged CF203 — 20x10.5 / 21x12.5, Matte Hyper Silver centers, carbon barrels",
+   "285/25ZR20 & 355/25ZR21 tires",
+   "Hotchkis Sport Suspension"
+  ],
+  "summary": "Carbon-barrel Forgelines in a very wide 20/21 setup with Hotchkis sport suspension — maximum tire under a silver Stingray.",
+  "config": {
+   "paint": {
+    "hex": "#b9bcc0",
+    "name": "Silver",
+    "finish": "metallic"
+   },
+   "wheel": {
+    "id": "bbs-cir",
+    "dia": 19,
+    "finish": "silver"
+   },
+   "height": "coilovers",
+   "matched": [
+    {
+     "part": "Forgeline CF203 silver",
+     "as": "BBS CI-R silver (C8 fitment set)"
+    },
+    {
+     "part": "Hotchkis Sport Suspension",
+     "as": "≈1.5 in drop"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://wheelfront.com/wp-content/uploads/formidable/8/1-202593454_6363036657055325_6519099951700405286_n-_M_.jpg",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-4ca64d6c8a",
+  "likes": 40
+ },
+ {
+  "title": "Rapid Blue C8 on Vossen HF-2 — 20 / 21-inch",
+  "year": null,
+  "vehicle": "Chevrolet Corvette Stingray",
+  "url": "https://wheelfront.com/?p=97812",
+  "site": "Wheelfront",
+  "kind": "gallery",
+  "styles": [
+   "OEM+",
+   "Clean"
+  ],
+  "categories": [
+   "wheels"
+  ],
+  "images": [
+   "https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-1-1500x1125.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-2-1500x1125.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-3-1500x1125.jpg"
+  ],
+  "parts": [
+   "Vossen HF-2 — 20\" front / 21\" rear, Icy Black, diamond-cut faces"
+  ],
+  "summary": "Rapid Blue paint with Vossen HF-2 in Icy Black — the OEM+ wheel swap most Stingray owners start with.",
+  "config": {
+   "paint": {
+    "hex": "#1f5bd3",
+    "name": "Rapid Blue",
+    "finish": "metallic"
+   },
+   "wheel": {
+    "id": "vossen-hf2",
+    "dia": 19,
+    "finish": "black"
+   },
+   "matched": [
+    {
+     "part": "Vossen HF-2",
+     "as": "Vossen HF-2 (C8 fitment set, 19/20\")"
+    }
+   ]
+  },
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://wheelfront.com/wp-content/uploads/formidable/8/rapid-blue-c8-corvette-with-vossen-hf2-wheels-1-1500x1125.jpg",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-dce2d6f17c",
+  "likes": 40
+ },
+ {
+  "title": "Full RSC GT carbon kit on a C8 Stingray — ducktail, splitter, diffuser, skirts",
+  "year": null,
+  "vehicle": "Chevrolet Corvette Stingray",
+  "url": "https://gmauthority.com/blog/2022/11/c8-corvette-stingray-wearing-rsc-gt-carbon-fiber-body-kit-video",
+  "site": "GM Authority",
+  "kind": "article",
+  "styles": [
+   "Show",
+   "Track"
+  ],
+  "categories": [
+   "aero"
+  ],
+  "cost_usd": 10550,
+  "cost_text": "$10,550 kit",
+  "cost_type": "retail",
+  "images": [
+   "https://gmauthority.com/blog/wp-content/uploads/2022/11/C8-Chevrolet-Corvette-Stingray-Racing-Sport-Concepts-GT-carbon-fiber-body-kit-feature-video-002-1024x497.jpeg",
+   "https://gmauthority.com/blog/wp-content/uploads/2022/11/C8-Chevrolet-Corvette-Stingray-Racing-Sport-Concepts-GT-carbon-fiber-body-kit-feature-video-001-e1669069028638-1024x513.jpeg"
+  ],
+  "parts": [
+   "RSC GT carbon ducktail spoiler",
+   "RSC GT front splitter",
+   "RSC GT rear diffuser",
+   "RSC GT side skirts",
+   "RSC GT intake side vents and B-pillar covers"
+  ],
+  "summary": "Racing Sport Concepts' nine-piece GT kit in autoclave pre-preg carbon — the full aero look for a Stingray at $10,550 retail.",
+  "config": {
+   "aeroOn": {
+    "lip": true,
+    "skirts": true,
+    "diffuser": true,
+    "wing": "ducktail"
+   },
+   "matched": [
+    {
+     "part": "RSC GT kit",
+     "as": "Fitted splitter, skirts, diffuser and ducktail in carbon"
+    }
+   ]
+  },
+  "video_id": null,
+  "image": "https://gmauthority.com/blog/wp-content/uploads/2022/11/C8-Chevrolet-Corvette-Stingray-Racing-Sport-Concepts-GT-carbon-fiber-body-kit-feature-video-002-1024x497.jpeg",
+  "make": "Chevrolet",
+  "model": "Corvette",
+  "source": "curated",
+  "id": "cur-63d24a5314",
+  "likes": 40
+ },
+ {
+  "title": "Anglesea Green M4 LCI — ADRO swan-neck wing, Trevora splitter, Akrapovič, HRE FF21",
+  "year": 2025,
+  "vehicle": "2025 BMW M4 Competition (G82 LCI)",
+  "url": "https://autoid.co/blogs/the-mod-blog/from-ireland-to-essex-the-ultimate-g82-m4-transformation",
+  "site": "AutoID",
+  "styles": [
+   "Track",
+   "Show"
+  ],
+  "categories": [
+   "aero",
+   "wheels",
+   "height",
+   "exhaust"
+  ],
+  "images": [
+   "https://autoid.co/cdn/shop/articles/from-ireland-to-essex-the-ultimate-g82-m4-transformation-8189914.jpg?v=1784640705",
+   "https://cdn.shopify.com/s/files/1/1279/7961/files/BMW_G82_M4_LCI_modified_by_Autoid-26.avif?v=1776440611",
+   "https://cdn.shopify.com/s/files/1/1279/7961/files/BMW_G82_M4_LCI_modified_by_Autoid-13.avif?v=1776440610",
+   "https://cdn.shopify.com/s/files/1/1279/7961/files/BMW_G82_M4_LCI_modified_by_Autoid-7.avif?v=1776440611"
+  ],
+  "parts": [
+   "ADRO ATR3 carbon swan-neck rear wing",
+   "ADRO full-width carbon rear diffuser with winglets",
+   "Trevora PR-1 three-piece carbon front splitter",
+   "CSL-style carbon front grilles + carbon front ducts",
+   "Akrapovič Slip-On titanium exhaust, carbon tips",
+   "HRE FF21 flow-formed wheels, Satin Bronze",
+   "Eibach lowering springs (≈25 mm drop)"
+  ],
+  "summary": "A UK-built Anglesea Green LCI that goes all-in on carbon: Trevora splitter and CSL-style grilles up front, an ADRO swan-neck wing and diffuser out back, Akrapovič titanium slip-on, bronze HRE FF21s and Eibach springs.",
+  "config": {
+   "paint": {
+    "hex": "#23463a",
+    "name": "Anglesea Green",
+    "finish": "metallic"
+   },
+   "wheel": {
+    "id": "apex-vs5rs",
+    "dia": 19,
+    "finish": "bronze"
+   },
+   "height": "springs",
+   "exhaust": "catback",
+   "tips": "carbon",
+   "aeroOn": {
+    "lip": true,
+    "diffuser": true,
+    "wing": "swan"
+   },
+   "matched": [
+    {
+     "part": "ADRO swan-neck wing",
+     "as": "Swan-neck wing fitted to your deck"
+    },
+    {
+     "part": "Trevora PR-1 splitter",
+     "as": "Fitted carbon front lip"
+    },
+    {
+     "part": "ADRO diffuser",
+     "as": "Fitted carbon diffuser"
+    },
+    {
+     "part": "HRE FF21 Satin Bronze",
+     "as": "Apex VS-5RS bronze — the closest M4-fitting design in our 3D library"
+    },
+    {
+     "part": "Eibach springs",
+     "as": "Lowering springs (≈1 in)"
+    },
+    {
+     "part": "Akrapovič slip-on",
+     "as": "Exhaust, carbon tips"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "M4",
+  "likes": 48,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://autoid.co/cdn/shop/articles/from-ireland-to-essex-the-ultimate-g82-m4-transformation-8189914.jpg?v=1784640705",
+  "source": "curated",
+  "id": "cur-ea80a367ff",
+  "kind": "feature"
+ },
+ {
+  "title": "G82 M4 with the full Vorsteiner VRS carbon program on VFF-103 wheels",
+  "year": 2023,
+  "vehicle": "BMW M4 (G82)",
+  "url": "https://europeanautosource.com/blogs/news/g82-m4-vorsteiner-vrs-carbon-aero-vff-103-carbon-graphite",
+  "site": "European Auto Source",
+  "styles": [
+   "Show",
+   "OEM+"
+  ],
+  "categories": [
+   "aero",
+   "wheels"
+  ],
+  "images": [
+   "https://cdn.shopify.com/s/files/1/0562/3450/8468/files/bmw-m4-g82-carbon-aero-20-vff-103-carbon-graphite_51912001176_o_2048x2048.jpg?v=1681764750",
+   "https://cdn.shopify.com/s/files/1/0562/3450/8468/files/bmw-m4-g82-carbon-aero-20-vff-103-carbon-graphite_51912008166_o_2048x2048.jpg?v=1681764755",
+   "https://cdn.shopify.com/s/files/1/0562/3450/8468/files/bmw-m4-g82-carbon-aero-20-vff-103-carbon-graphite_51912011336_o_2048x2048.jpg?v=1681764770",
+   "https://cdn.shopify.com/s/files/1/0562/3450/8468/files/bmw-m4-g82-carbon-aero-20-vff-103-carbon-graphite_51912329394_o_2048x2048.jpg?v=1681764759"
+  ],
+  "parts": [
+   "Vorsteiner VRS carbon front lip, side skirts and rear diffuser",
+   "Vorsteiner carbon Motorsport grille",
+   "Vorsteiner Aero wing blade with aluminium uprights",
+   "Vorsteiner VFF-103 wheels, Carbon Graphite"
+  ],
+  "summary": "Vorsteiner's own G82 showcase: every piece of the VRS carbon program — lip, skirts, diffuser, Motorsport grille and an aluminium-upright wing — on 20-inch VFF-103s in Carbon Graphite.",
+  "config": {
+   "wheel": {
+    "id": "apex-vs5rs",
+    "dia": 20,
+    "finish": "anthracite"
+   },
+   "aeroOn": {
+    "lip": true,
+    "skirts": true,
+    "diffuser": true,
+    "wing": "gtwing"
+   },
+   "matched": [
+    {
+     "part": "Vorsteiner VRS carbon kit",
+     "as": "Fitted carbon lip, skirts and diffuser"
+    },
+    {
+     "part": "Vorsteiner wing blade",
+     "as": "GT wing on uprights"
+    },
+    {
+     "part": "Vorsteiner VFF-103 Carbon Graphite",
+     "as": "Apex VS-5RS anthracite 20\" (closest M4 fitment set)"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "M4",
+  "likes": 44,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://cdn.shopify.com/s/files/1/0562/3450/8468/files/bmw-m4-g82-carbon-aero-20-vff-103-carbon-graphite_51912001176_o_2048x2048.jpg?v=1681764750",
+  "source": "curated",
+  "id": "cur-6f210b2218",
+  "kind": "feature"
+ },
+ {
+  "title": "White G82 M4 on gold Apex ML-10RT with KW suspension — 19/20-inch",
+  "year": 2024,
+  "vehicle": "BMW M4 (G82)",
+  "url": "https://apexwheels.com/gallery/bmw/m4/g82-g83/bmw-m4-19-20-ml-10rt-machined-lip-gloss-motorsport-gold-2644",
+  "site": "Apex Wheels",
+  "kind": "gallery",
+  "styles": [
+   "Track",
+   "Stance"
+  ],
+  "categories": [
+   "wheels",
+   "tires",
+   "height"
+  ],
+  "images": [
+   "https://cdn.sanity.io/images/c8ihu5xk/production/d057ad1338dca4ed637b6d2fdc6d02ec03a6f611-1440x960.jpg?auto=format&w=1600&q=80&fit=min",
+   "https://cdn.sanity.io/images/c8ihu5xk/production/d447dea189c32421edb1ab4ee2730dae5fbbcba3-3024x1812.jpg?auto=format&w=1600&q=80&fit=min",
+   "https://cdn.sanity.io/images/c8ihu5xk/production/df13f36d11a00033dea33a99041a67ad67ea6084-2996x1973.jpg?auto=format&w=1600&q=80&fit=min",
+   "https://cdn.sanity.io/images/c8ihu5xk/production/2eeb901044e1fa0c6f42716ca5271a1e41c6964e-3032x2252.jpg?auto=format&w=1600&q=80&fit=min"
+  ],
+  "parts": [
+   "Apex ML-10RT, Machined Lip Gloss Motorsport Gold — 19x10 ET12 front / 20x10 ET8 rear",
+   "Nankang CR-S — 275/35-19 front, 285/30-20 rear",
+   "KW coilovers"
+  ],
+  "summary": "A track-leaning white M4 on Apex's 10-inch-wide ML-10RT in Motorsport Gold, square-width 19/20 fitment with Nankang CR-S tyres and KW coilovers. Apex flags it as an aggressive fitment that may need mods.",
+  "config": {
+   "paint": {
+    "hex": "#eeeeea",
+    "name": "Alpine White",
+    "finish": "gloss"
+   },
+   "wheel": {
+    "id": "apex-vs5rs",
+    "dia": 19,
+    "finish": "bronze"
+   },
+   "height": "coilovers",
+   "matched": [
+    {
+     "part": "Apex ML-10RT Motorsport Gold",
+     "as": "Apex VS-5RS bronze 19\" (M4 fitment set in our 3D library)"
+    },
+    {
+     "part": "KW coilovers",
+     "as": "Coilover drop (≈1.5 in)"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "M4",
+  "likes": 36,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://cdn.sanity.io/images/c8ihu5xk/production/d057ad1338dca4ed637b6d2fdc6d02ec03a6f611-1440x960.jpg?auto=format&w=1600&q=80&fit=min",
+  "source": "curated",
+  "id": "cur-96fc0e9e1a"
+ },
+ {
+  "title": "BMW M8 on satin black Vossen HFX-2 — 21x10 / 21x11",
+  "year": 2026,
+  "vehicle": "BMW M8 (F92)",
+  "url": "https://vossenwheels.com/galleries/bmw-m8-hfx-series-hfx-2-5-lug-2/",
+  "site": "Vossen",
+  "kind": "gallery",
+  "styles": [
+   "OEM+"
+  ],
+  "categories": [
+   "wheels"
+  ],
+  "images": [
+   "https://vossenwheels.com/wp-content/uploads/2026/02/BMW-M8-HFX-Series-HFX-2-5-Lug-©-Vossen-Wheels-2026-242-2000x1381.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2026/02/BMW-M8-HFX-Series-HFX-2-5-Lug-©-Vossen-Wheels-2026-236-2000x1357.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2026/02/BMW-M8-HFX-Series-HFX-2-5-Lug-©-Vossen-Wheels-2026-238-2000x1333.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2026/02/BMW-M8-HFX-Series-HFX-2-5-Lug-©-Vossen-Wheels-2026-237-2000x1339.jpg"
+  ],
+  "parts": [
+   "Vossen HFX-2 Hybrid Forged (5-lug), Satin Black — 21x10 front / 21x11 rear"
+  ],
+  "summary": "The simplest M8 upgrade done right: a staggered 21-inch Vossen HFX-2 set in satin black that fills the arches without touching the factory stance.",
+  "config": {
+   "wheel": {
+    "id": "apex-vs5rx",
+    "dia": 21,
+    "finish": "matte-black"
+   },
+   "matched": [
+    {
+     "part": "Vossen HFX-2 Satin Black 21\"",
+     "as": "Apex VS-5RX matte black 21\" (M8 fitment set in our 3D library)"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "M8",
+  "likes": 34,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://vossenwheels.com/wp-content/uploads/2026/02/BMW-M8-HFX-Series-HFX-2-5-Lug-©-Vossen-Wheels-2026-242-2000x1381.jpg",
+  "source": "curated",
+  "id": "cur-abc0d41b3a"
+ },
+ {
+  "title": "BMW M8 on satin bronze Vossen HF-7 — 21-inch staggered",
+  "year": 2022,
+  "vehicle": "BMW M8 (F92)",
+  "url": "https://vossenwheels.com/galleries/bmw-m8-hybrid-forged-series-hf-7/",
+  "site": "Vossen",
+  "kind": "gallery",
+  "styles": [
+   "OEM+",
+   "Show"
+  ],
+  "categories": [
+   "wheels"
+  ],
+  "images": [
+   "https://vossenwheels.com/wp-content/uploads/2022/11/BMW-M8-Hybrid-Forged-Series-HF-7-©-Vossen-Wheels-2022-1000-2000x1333.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2022/11/BMW-M8-Hybrid-Forged-Series-HF-7-©-Vossen-Wheels-2022-1001-2000x1333.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2022/11/BMW-M8-Hybrid-Forged-Series-HF-7-©-Vossen-Wheels-2022-1002-2000x1333.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2022/11/BMW-M8-Hybrid-Forged-Series-HF-7-©-Vossen-Wheels-2022-1003-2000x1333.jpg"
+  ],
+  "parts": [
+   "Vossen HF-7 Hybrid Forged, Satin Bronze — 21x10 front / 21x11 rear"
+  ],
+  "summary": "Satin bronze HF-7s in a 21x10/21x11 stagger — a warm contrast that suits the M8's long, low body.",
+  "config": {
+   "wheel": {
+    "id": "apex-vs5rx",
+    "dia": 21,
+    "finish": "anthracite"
+   },
+   "matched": [
+    {
+     "part": "Vossen HF-7 Satin Bronze 21\"",
+     "as": "Apex VS-5RX 21\" (M8 fitment set; bronze isn't offered in our 3D library for this wheel)"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "M8",
+  "likes": 31,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://vossenwheels.com/wp-content/uploads/2022/11/BMW-M8-Hybrid-Forged-Series-HF-7-©-Vossen-Wheels-2022-1000-2000x1333.jpg",
+  "source": "curated",
+  "id": "cur-44c51ffa59"
+ },
+ {
+  "title": "BMW M8 on Patina Gold Vossen LC3-01 — Designo Motoring",
+  "year": 2024,
+  "vehicle": "BMW M8 (F92)",
+  "url": "https://vossenwheels.com/galleries/bmw-m8-lc3-series-lc3-01/",
+  "site": "Vossen",
+  "kind": "gallery",
+  "styles": [
+   "Show"
+  ],
+  "categories": [
+   "wheels",
+   "tires"
+  ],
+  "images": [
+   "https://vossenwheels.com/wp-content/uploads/2024/06/BMW-M8-LC3-Series-LC3-01-©-Vossen-Wheels-2024-1002.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2024/06/BMW-M8-LC3-Series-LC3-01-©-Vossen-Wheels-2024-1001.jpg",
+   "https://vossenwheels.com/wp-content/uploads/2024/06/BMW-M8-LC3-Series-LC3-01-©-Vossen-Wheels-2024-1000.jpg"
+  ],
+  "parts": [
+   "Vossen LC3-01 forged, Patina Gold (transparent) — 21x10 / 21x11",
+   "Tyres 275/30R21 front, 295/30R21 rear",
+   "Fitted by Designo Motoring, Sterling VA"
+  ],
+  "summary": "A show-spec M8 fitted by Designo Motoring with three-piece-look LC3-01s in transparent Patina Gold on 275/295 tyres.",
+  "config": {
+   "wheel": {
+    "id": "apex-vs5rx",
+    "dia": 21,
+    "finish": "silver"
+   },
+   "matched": [
+    {
+     "part": "Vossen LC3-01 Patina Gold 21\"",
+     "as": "Apex VS-5RX 21\" (M8 fitment set in our 3D library)"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "M8",
+  "likes": 29,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://vossenwheels.com/wp-content/uploads/2024/06/BMW-M8-LC3-Series-LC3-01-©-Vossen-Wheels-2024-1002.jpg",
+  "source": "curated",
+  "id": "cur-d2627802a6"
+ },
+ {
+  "title": "Alpine White X5 M50i on satin bronze Vossen HF-2 — 22x10.5 / 22x12, BBM drop links",
+  "year": 2023,
+  "vehicle": "BMW X5 M50i (G05)",
+  "url": "https://wheelfront.com/?p=91541",
+  "site": "WheelFront",
+  "kind": "gallery",
+  "styles": [
+   "Stance",
+   "Show"
+  ],
+  "categories": [
+   "wheels",
+   "tires",
+   "height"
+  ],
+  "images": [
+   "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-x5-m50i-g05-with-bronze-vossen-hf2-wheels-1-1-1500x1125.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-x5-m50i-g05-with-bronze-vossen-hf2-wheels-2-1-1500x1125.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-x5-m50i-g05-with-bronze-vossen-hf2-wheels-3-1-1500x1125.jpg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/bronze-vossen-hf2-bmw-g05-x5-1-1500x1125.jpg"
+  ],
+  "parts": [
+   "Vossen HF-2, Satin Bronze — 22x10.5 ET19 front / 22x12 ET20 rear",
+   "Tyres 295/30R22 front, 335/25R22 rear",
+   "BBM drop links — 0.5 in front, 1.0 in rear"
+  ],
+  "summary": "Alpine White over satin bronze: a deep-dish staggered 22-inch HF-2 set and BBM air-suspension drop links for a subtle rake.",
+  "config": {
+   "paint": {
+    "hex": "#efefec",
+    "name": "Alpine White",
+    "finish": "gloss"
+   },
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 22,
+    "finish": "bronze"
+   },
+   "height": "springs",
+   "matched": [
+    {
+     "part": "Vossen HF-2 Satin Bronze 22\"",
+     "as": "Vossen HF-5 bronze 22\" (X5 fitment set in our 3D library)"
+    },
+    {
+     "part": "BBM drop links",
+     "as": "≈1 in drop"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "X5",
+  "likes": 33,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-x5-m50i-g05-with-bronze-vossen-hf2-wheels-1-1-1500x1125.jpg",
+  "source": "curated",
+  "id": "cur-7a9edc0714"
+ },
+ {
+  "title": "White X5 on 23-inch gloss black Vossen HF-7 with H&R springs",
+  "year": 2024,
+  "vehicle": "BMW X5 (G05)",
+  "url": "https://wheelfront.com/?p=109367",
+  "site": "WheelFront",
+  "kind": "gallery",
+  "styles": [
+   "Stance"
+  ],
+  "categories": [
+   "wheels",
+   "height"
+  ],
+  "images": [
+   "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-g05-x5-with-23-inch-vossen-hf7-wheels-1.jpeg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-g05-x5-with-23-inch-vossen-hf7-wheels-2.jpeg",
+   "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-g05-x5-with-23-inch-vossen-hf7-wheels-3.jpeg"
+  ],
+  "parts": [
+   "Vossen HF-7, Gloss Black — 23-inch",
+   "H&R lowering springs"
+  ],
+  "summary": "Big-wheel X5 done cleanly: gloss black 23-inch HF-7s with H&R springs to close the arch gap.",
+  "config": {
+   "paint": {
+    "hex": "#efefec",
+    "name": "White",
+    "finish": "gloss"
+   },
+   "wheel": {
+    "id": "vossen-hf5",
+    "dia": 22,
+    "finish": "black"
+   },
+   "height": "springs",
+   "matched": [
+    {
+     "part": "Vossen HF-7 Gloss Black 23\"",
+     "as": "Vossen HF-5 gloss black 22\" (largest X5 fitment in our 3D library)"
+    },
+    {
+     "part": "H&R springs",
+     "as": "Lowering springs (≈1 in)"
+    }
+   ]
+  },
+  "make": "BMW",
+  "model": "X5",
+  "likes": 27,
+  "video_id": null,
+  "cost_usd": null,
+  "cost_text": null,
+  "cost_type": null,
+  "image": "https://wheelfront.com/wp-content/uploads/formidable/8/bmw-g05-x5-with-23-inch-vossen-hf7-wheels-1.jpeg",
+  "source": "curated",
+  "id": "cur-0cfd9a723c"
+ }
 ]
