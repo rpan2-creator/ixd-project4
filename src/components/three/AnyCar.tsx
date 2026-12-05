@@ -321,7 +321,13 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
     // triangles that sit inside a wheel into their own mesh so only they take the new colour
     root.updateWorldMatrix(true, true);
     const wheelMeshes = new Set(a.wheels.flatMap((w) => w.meshes));
-    const wheelBoxes = a.wheels.map((w) => { const b = new THREE.Box3(); w.meshes.forEach((m) => b.expandByObject(m)); return b; });
+    // generous region per corner: some files only expose part of the wheel as "the wheel"
+    const wheelBoxes = a.wheels.map((w) => {
+      const b = new THREE.Box3(); w.meshes.forEach((m) => b.expandByObject(m));
+      const c = b.getCenter(new THREE.Vector3());
+      const R = Math.max(w.radius, 0.3, (b.max.y - b.min.y) / 2);
+      return new THREE.Box3(new THREE.Vector3(c.x - 0.32, -0.1, c.z - R * 1.15), new THREE.Vector3(c.x + 0.32, Math.max(b.max.y, R * 2.1), c.z + R * 1.15));
+    });
     const paintMats = new Set(a.mats.paint as THREE.Material[]);
     const v = new THREE.Vector3();
     const cands: THREE.Mesh[] = [];
