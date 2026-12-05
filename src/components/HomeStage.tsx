@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform }
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Maximize2, Orbit, Rotate3d, Sparkles } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Bookmark, ChevronLeft, ChevronRight, Maximize2, Orbit, Rotate3d, Share, Sparkles } from "lucide-react";
 import { BuildConfig, STOCK, lineItems, totals, usd } from "@/lib/build";
 import { Category, WHEELS, makePaints, PAINTS } from "@/lib/catalog";
 import { matchSpec } from "@/lib/vehicles";
@@ -21,6 +21,7 @@ import { useHydrated } from "@/components/ui";
    car in profile on a turntable, three option cards along the bottom). */
 
 const DEMO_CAR: MyCar = { year: 2020, make: "Nissan", model: "GT-R", trim: "NISMO", specSource: "curated", location: "", mods: [], modelId: "3ed145f2-2363-44cd-9875-49c2217cf674", color: { name: "Pearl White", hex: "#eeeeea", finish: "metallic" } };
+const FLEET_PRICE = [220000, 131000, 57500];
 const DEMO_CFG: BuildConfig = { ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, tire: "michelin-ps4s", height: "springs" };
 const CREDITS = [
   { by: "vecarz", url: "https://creativecommons.org/licenses/by/4.0/" },
@@ -57,15 +58,11 @@ function AeroGlyph({ id, on }: { id: string; on: boolean }) {
   );
 }
 
-function Card({ title, children, onPrev, onNext, delay }: { title: string; children: React.ReactNode; onPrev?: () => void; onNext?: () => void; delay: number }) {
+function Card({ title, children, delay }: { title: string; children: React.ReactNode; delay: number }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="relative w-[78vw] shrink-0 snap-center rounded-[22px] bg-white px-4 pb-4 pt-3 shadow-[0_10px_40px_rgba(40,38,70,.10)] sm:w-auto">
-      <div className="text-center text-[10px] font-bold uppercase tracking-[0.18em] text-[#17171c]" style={{ fontStretch: "112%" }}>{title}</div>
-      <div className="mt-2 flex h-[72px] items-center justify-center gap-2">
-        {onPrev && <button onClick={onPrev} aria-label={`Previous ${title}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-black"><ChevronLeft size={16} /></button>}
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5">{children}</div>
-        {onNext && <button onClick={onNext} aria-label={`Next ${title}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-black"><ChevronRight size={16} /></button>}
-      </div>
+    <motion.div initial={{ opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.9, ease: [0.16, 1, 0.3, 1] }} className="relative h-[calc(100%+24px)] w-[78vw] shrink-0 snap-center rounded-[18px] bg-white px-4 pt-3 shadow-[0_8px_30px_rgba(40,38,70,.08)] md:w-auto">
+      <div className="text-center text-[11px] font-bold uppercase tracking-[0.04em] text-[#141418]">{title}</div>
+      <div className="mt-[2.2vh] flex items-center justify-center gap-[1.2vw]">{children}</div>
     </motion.div>
   );
 }
@@ -87,6 +84,9 @@ export function HomeStage() {
   const [spin, setSpin] = useState(false);
   const [view, setView] = useState(0);
   const [show, setShow] = useState(false);
+  const [factory, setFactory] = useState(false);
+  const [prices, setPrices] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [aspect, setAspect] = useState(1.7);
   const scene = useRef<SceneHandle>(null);
   const models = useWheelModels();
@@ -143,26 +143,36 @@ export function HomeStage() {
     setView(v);
     scene.current?.goto(VIEWS[v]);
   };
-  const fov = aspect > 1.5 ? 20 : aspect > 1 ? 30 : 50;
+  const fov = aspect > 1.5 ? 17 : aspect > 1 ? 26 : 50;
 
   // lights card (the reference's third card)
   const LIGHTS: { id: string; label: string; l: BuildConfig["lighting"] }[] = [
     { id: "stock", label: "Factory", l: { tails: "stock", heads: "stock" } },
     { id: "smoked", label: "Smoked", l: { tails: "smoked", heads: "tinted" } },
-    { id: "dark", label: "Blacked-out", l: { tails: "dark", heads: "tinted" } },
-    { id: "yellow", label: "Yellow", l: { tails: "stock", heads: "yellow", on: true } },
+        { id: "yellow", label: "Yellow", l: { tails: "stock", heads: "yellow", on: true } },
     { id: "glow", label: "Underglow", l: { tails: "stock", heads: "stock", on: true, glow: "#2a7bff" } },
   ];
   const lIdx = Math.max(0, LIGHTS.findIndex((x) => x.l.tails === cfg.lighting.tails && x.l.heads === cfg.lighting.heads && !!x.l.glow === !!cfg.lighting.glow));
   const pickLight = (i: number) => update((c) => ({ ...c, lighting: LIGHTS[(i + LIGHTS.length) % LIGHTS.length].l }));
+  const cardStep = (d: number) => { setPPage((p) => (p + d + pages) % pages); pickWheel(wIdx + d); pickLight(lIdx + d); };
   const [dir, setDir] = useState(1);
   const switchTo = (d: number) => { setDir(d); go(d); };
 
-  if (!h) return <section className="h-[100svh] min-h-[720px] bg-[#dedde5]" />;
+  if (!h) return <section className="h-[100svh] min-h-[720px] bg-[#dcdce5]" />;
   const letters = car.make.toUpperCase().split("");
+  const msrp = FLEET_PRICE[fi];
+  const toggleFactory = () => setFactory((f) => !f);
+  const share = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    try { if (navigator.share) await navigator.share({ title: `${car.year} ${car.make} ${car.model} on OFFSET`, url }); else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1600); } } catch {}
+  };
+  const useOnMine = () => {
+    if (owner) { storeSet(() => ({ ...cfg })); router.push("/preview?tab=configure"); }
+    else router.push("/garage");
+  };
   return (
-    <section id="try" className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#dedde5] text-[#17171c]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,#efeef4_0%,#dedde5_52%,#cdcbd8_100%)]" />
+    <section id="try" className="relative h-[100svh] min-h-[680px] overflow-hidden bg-[#dcdce5] text-[#141418]">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_45%,#e9e9f0_0%,#dcdce5_60%,#d2d1dc_100%)]" />
 
       {/* the car: drives in from the right, settles on the turntable, drives out left when switching */}
       <AnimatePresence initial={true} custom={dir} mode="popLayout">
@@ -172,103 +182,124 @@ export function HomeStage() {
           variants={{ in: (d: number) => ({ x: d > 0 ? "70vw" : "-70vw", opacity: 0 }), at: { x: 0, opacity: 1 }, out: (d: number) => ({ x: d > 0 ? "-70vw" : "70vw", opacity: 0 }) }}
           initial="in" animate="at" exit="out"
           transition={{ x: { duration: 1.6, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.5 } }}
-          className="absolute inset-x-0 bottom-[150px] top-[84px] md:bottom-[178px]"
+          className="absolute inset-x-0 bottom-[22vh] top-[14vh]"
         >
-          <MyCarScene key={`${fov}-${fi}`} sceneRef={scene} forCar={car} config={cfg} className="h-full w-full" mode="paper" initial="config" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader smallLoader />
+          <MyCarScene key={`${fov}-${fi}`} sceneRef={scene} forCar={car} config={factory ? STOCK : cfg} className="h-full w-full" mode="paper" initial="config" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader smallLoader />
         </motion.div>
       </AnimatePresence>
 
-      {/* top-left: make (big) + model (small) — nothing else, like the reference */}
-      <div className="pointer-events-none absolute left-5 top-[96px] z-10 md:left-12 md:top-[112px]">
-        <h1 key={`m${fi}`} className="flex overflow-hidden text-[clamp(34px,4.2vw,60px)] font-extrabold leading-none tracking-[-0.01em]" style={{ fontStretch: "118%" }} aria-label={car.make}>
+      {/* top-left: make (bold) + model line (small) — reference layout */}
+      <div className="pointer-events-none absolute left-[4.5vw] top-[19vh] z-10">
+        <h1 key={`m${fi}`} className="flex overflow-hidden text-[clamp(30px,3.3vw,52px)] font-extrabold leading-[1.05] tracking-[-0.01em]" aria-label={car.make}>
           {letters.map((ch, i) => (
-            <motion.span key={i} initial={{ y: "110%" }} animate={{ y: 0 }} transition={{ delay: 0.15 + i * 0.045, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="inline-block">{ch === " " ? "\u00a0" : ch}</motion.span>
+            <motion.span key={i} initial={{ y: "110%" }} animate={{ y: 0 }} transition={{ delay: 0.15 + i * 0.045, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="inline-block">{ch === " " ? " " : ch}</motion.span>
           ))}
         </h1>
-        <motion.div key={`s${fi}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-1.5 text-[13px] text-black/55">{car.model} {car.trim} · {car.year}</motion.div>
+        <motion.div key={`s${fi}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }} className="mt-1 text-[12px] font-medium uppercase tracking-[0.02em] text-black/70">{car.model} {car.trim}.</motion.div>
       </div>
 
-      {/* top-right: price + all prices + start with your car */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.8 }} className="absolute left-5 top-[160px] z-10 text-left md:left-auto md:right-12 md:top-[116px] md:text-right">
-        <div className="text-[clamp(18px,1.8vw,26px)] font-extrabold tabular-nums" style={{ fontStretch: "110%" }}>
-          <Ticker value={t.low} format={usd} />{t.high > t.low && <span className="text-black/35"> – <Ticker value={t.high} format={usd} /></span>}
-        </div>
-        <a href="#how" className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] text-black/50 hover:text-black">{t.low > 0 ? "Parts + install · how we price it" : "Factory spec"} <ChevronRight size={11} /></a>
-        <div className="mt-4">
-          <Link href={owner ? "/preview?tab=configure" : "/garage"} className="group inline-flex items-center gap-2 rounded-full bg-[#17171c] px-4 py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-accent hover:text-black">
-            {owner ? `Open my garage · ${myCar!.model}` : "Do this on my car"} <ArrowRight size={13} className="transition group-hover:translate-x-0.5" />
-          </Link>
-        </div>
+      {/* top-right: price + All prices */}
+      <motion.div key={`p${fi}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.8 }} className="absolute right-[4.5vw] top-[19.5vh] z-20 text-right">
+        <div className="text-[clamp(15px,1.35vw,21px)] font-extrabold tabular-nums">$ <Ticker value={msrp} format={(n) => Math.round(n).toLocaleString("en-US")} />.00</div>
+        <button onClick={() => setPrices((x) => !x)} className="mt-0.5 inline-flex items-center gap-0.5 text-[12px] text-black/60 transition hover:text-black">All prices <ChevronRight size={12} className={`transition ${prices ? "rotate-90" : ""}`} /></button>
+        <AnimatePresence>
+          {prices && (
+            <motion.div initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} className="absolute right-0 mt-2 w-[260px] rounded-2xl bg-white p-4 text-left text-[12px] shadow-[0_18px_50px_rgba(40,38,70,.18)]">
+              <div className="flex justify-between py-1"><span className="text-black/55">Car · {car.year} {car.model} {car.trim}</span><span className="font-semibold tabular-nums">{usd(msrp)}</span></div>
+              <div className="flex justify-between py-1"><span className="text-black/55">This build · parts + install</span><span className="font-semibold tabular-nums">{usd(t.low)}–{usd(t.high)}</span></div>
+              <div className="mt-1 flex justify-between border-t border-black/10 pt-2"><span className="font-semibold">All-in</span><span className="font-bold tabular-nums">{usd(msrp + t.low)}+</span></div>
+              <p className="mt-2 text-[10.5px] leading-snug text-black/45">Car price is approximate US base MSRP. Parts and labour are estimates — the shop's quote is final.</p>
+              <button onClick={useOnMine} className="mt-3 w-full rounded-full bg-[#141418] py-2 text-[12px] font-semibold text-white transition hover:bg-accent hover:text-black">{owner ? `Put this build on my ${myCar!.model}` : "Do this on my car"}</button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.div>
 
-      {/* right rail */}
-      <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.1 }} className="absolute right-5 top-1/2 z-10 hidden -translate-y-1/2 flex-col gap-2.5 md:right-12 md:flex">
+      {/* right rail: save · share · factory/build */}
+      <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 1.1 }} className="absolute right-[4.5vw] top-[42vh] z-10 hidden flex-col gap-2 md:flex">
         {[
-          { icon: <Rotate3d size={14} />, label: spin ? "Stop turntable" : "Spin turntable", on: spin, fn: () => setSpin((x) => !x) },
-          { icon: <Orbit size={14} />, label: "Next view", on: false, fn: nextView },
-          { icon: <Sparkles size={13} />, label: "Watch the reveal", on: false, fn: () => setShow(true) },
+          { icon: <Bookmark size={13} fill="#d01f2b" stroke="#d01f2b" />, label: owner ? `Put this build on my ${myCar!.model}` : "Do this on my car", on: false, fn: useOnMine },
+          { icon: <Share size={13} />, label: copied ? "Link copied" : "Share", on: copied, fn: share },
+          { icon: <ArrowLeftRight size={13} />, label: factory ? "Show the build" : "Show factory", on: factory, fn: toggleFactory },
         ].map((b) => (
-          <button key={b.label} onClick={b.fn} title={b.label} aria-label={b.label} className={`flex h-9 w-9 items-center justify-center rounded-full shadow-[0_4px_18px_rgba(40,38,70,.12)] transition hover:scale-110 ${b.on ? "bg-accent text-black" : "bg-white text-black/70"}`}>{b.icon}</button>
+          <button key={b.label} onClick={b.fn} aria-label={b.label} className={`group relative flex h-[34px] w-[34px] items-center justify-center rounded-full shadow-[0_3px_12px_rgba(40,38,70,.10)] transition hover:scale-110 ${b.on ? "bg-[#141418] text-white" : "bg-white text-black/80"}`}>
+            {b.icon}
+            <span className="pointer-events-none absolute right-11 whitespace-nowrap rounded-full bg-[#141418] px-2.5 py-1 text-[11px] text-white opacity-0 transition group-hover:opacity-100">{b.label}</span>
+          </button>
         ))}
       </motion.div>
 
-      {/* one small pill under the car: switch the demo car */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.3 }} className="absolute inset-x-0 bottom-[150px] z-10 flex justify-center md:bottom-[176px]">
-        <div className="flex items-center gap-1 rounded-full bg-white px-1 py-1 shadow-[0_4px_18px_rgba(40,38,70,.12)]">
-          <button onClick={() => switchTo(-1)} aria-label="Previous car" className="flex h-7 w-7 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronLeft size={14} /></button>
-          <span className="min-w-[110px] px-1 text-center text-[11px] font-semibold">{fi + 1} / {FLEET.length} · {car.model}</span>
-          <button onClick={() => switchTo(1)} aria-label="Next car" className="flex h-7 w-7 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronRight size={14} /></button>
+      {/* the small ‹ › pill under the turntable */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.3 }} className="absolute inset-x-0 bottom-[23.5vh] z-10 flex justify-center">
+        <div className="flex items-center rounded-full bg-white px-0.5 py-0.5 shadow-[0_3px_12px_rgba(40,38,70,.10)]">
+          <button onClick={() => switchTo(-1)} aria-label="Previous car" className="flex h-[26px] w-[22px] items-center justify-center rounded-full text-black/70 hover:text-black"><ChevronLeft size={12} strokeWidth={2.4} /></button>
+          <button onClick={() => switchTo(1)} aria-label="Next car" className="flex h-[26px] w-[22px] items-center justify-center rounded-full text-black/70 hover:text-black"><ChevronRight size={12} strokeWidth={2.4} /></button>
         </div>
       </motion.div>
-      <p className="absolute bottom-[132px] left-0 right-0 z-10 hidden text-center text-[9.5px] text-black/35 md:bottom-[158px] md:block">
-        3D model by {CREDITS[fi].by} · <a href={CREDITS[fi].url} target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a> · Sketchfab
+      <p className="absolute bottom-[19.5vh] left-[4.5vw] z-10 hidden text-[9px] text-black/30 md:block">
+        3D model by {CREDITS[fi].by} · <a href={CREDITS[fi].url} target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>
       </p>
 
-      {/* four option cards (reference: Colors / Wheels / Lights) */}
-      <div className="no-scrollbar absolute inset-x-0 bottom-4 z-20 mx-auto flex max-w-[1240px] snap-x gap-2.5 overflow-x-auto px-3 md:bottom-7 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-10">
-        <Card title="Colours" delay={1.0} onPrev={pages > 1 ? () => setPPage((p) => (p - 1 + pages) % pages) : undefined} onNext={pages > 1 ? () => setPPage((p) => (p + 1) % pages) : undefined}>
-          {paints.slice(pPage * perPage, pPage * perPage + perPage).map((p) => {
-            const on = curHex?.toLowerCase() === p.hex.toLowerCase();
-            return (
-              <button key={p.name} title={p.name} aria-label={p.name} onClick={() => update((c) => ({ ...c, paint: car.color?.hex === p.hex ? { ...STOCK.paint } : { color: `hex:${p.hex}|${p.name}`, finish: p.finish ?? "gloss", method: c.paint.method ?? "wrap" } }))} className={`relative h-10 w-10 shrink-0 rounded-full transition hover:scale-110 ${on ? "ring-2 ring-[#17171c] ring-offset-2 ring-offset-white" : ""}`} style={{ background: `radial-gradient(circle at 32% 28%, #ffffff90, ${p.hex} 46%, ${p.hex} 70%, #00000055 130%)`, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.08)" }} />
-            );
-          })}
-        </Card>
-        <Card title="Wheels" delay={1.08} onPrev={() => pickWheel(wIdx - 1)} onNext={() => pickWheel(wIdx + 1)}>
-          {[-1, 0, 1].map((d) => {
-            const w = wheels[(wIdx + d + wheels.length) % wheels.length];
-            return (
-              <button key={`${w.id}${d}`} onClick={() => pickWheel(wIdx + d)} title={`${w.brand} ${w.model}`} className={`shrink-0 transition ${d === 0 ? "" : "scale-[.78] opacity-60 hover:opacity-100"}`}>
-                <motion.span className="block" animate={{ rotate: d === 0 ? 360 : 0 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} key={`r${w.id}${d}`}><WheelThumb id={w.id} design={w.design} color="#6f7078" size={d === 0 ? 64 : 52} /></motion.span>
-              </button>
-            );
-          })}
-        </Card>
-        <Card title="Lights" delay={1.16} onPrev={() => pickLight(lIdx - 1)} onNext={() => pickLight(lIdx + 1)}>
-          {[-1, 0, 1].map((d) => {
-            const x = LIGHTS[(lIdx + d + LIGHTS.length) % LIGHTS.length];
-            return (
-              <button key={x.id} onClick={() => pickLight(lIdx + d)} className={`flex shrink-0 flex-col items-center gap-1 transition ${d === 0 ? "" : "scale-[.8] opacity-60 hover:opacity-100"}`}>
-                <LampGlyph id={x.id} />
-                <span className={`text-[9px] font-semibold uppercase tracking-[0.1em] ${d === 0 ? "" : "text-black/45"}`}>{x.label}</span>
-              </button>
-            );
-          })}
-        </Card>
-        <Card title="Aero" delay={1.24} onPrev={() => pickAero(aIdx - 1)} onNext={() => pickAero(aIdx + 1)}>
-          {[-1, 0, 1].map((d) => {
-            const x = AERO_OPTS[(aIdx + d + AERO_OPTS.length) % AERO_OPTS.length];
-            return (
-              <button key={x.id} onClick={() => pickAero(aIdx + d)} className={`flex shrink-0 flex-col items-center transition ${d === 0 ? "" : "scale-[.8] opacity-60 hover:opacity-100"}`}>
-                <AeroGlyph id={x.id} on={d === 0} />
-                <span className={`text-[9px] font-semibold uppercase tracking-[0.1em] ${d === 0 ? "text-[#17171c]" : "text-black/45"}`}>{x.label}</span>
-              </button>
-            );
-          })}
-        </Card>
+      {/* three option cards along the bottom, running off the bottom edge — Colors / Wheels / Lights */}
+      <div className="absolute inset-x-0 bottom-0 z-20 h-[17.5vh] min-h-[118px]">
+        <button onClick={() => cardStep(-1)} aria-label="Previous options" className="absolute left-[1.2vw] top-[38%] z-10 hidden h-[30px] w-[30px] items-center justify-center rounded-full bg-white text-black/70 shadow-[0_3px_12px_rgba(40,38,70,.12)] transition hover:scale-110 md:flex"><ChevronLeft size={14} /></button>
+        <button onClick={() => cardStep(1)} aria-label="Next options" className="absolute right-[1.2vw] top-[38%] z-10 hidden h-[30px] w-[30px] items-center justify-center rounded-full bg-white text-black/70 shadow-[0_3px_12px_rgba(40,38,70,.12)] transition hover:scale-110 md:flex"><ChevronRight size={14} /></button>
+        <div className="no-scrollbar mx-auto flex h-full snap-x gap-[1.6vw] overflow-x-auto px-[4.5vw] md:grid md:grid-cols-3 md:overflow-visible">
+          <Card title="Colors" delay={1.0}>
+            {paints.slice(pPage * perPage, pPage * perPage + perPage).map((p, i) => {
+              const on = curHex?.toLowerCase() === p.hex.toLowerCase();
+              return (
+                <motion.button key={p.name} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 1.1 + i * 0.05, type: "spring", stiffness: 300, damping: 18 }} title={p.name} aria-label={p.name} onClick={() => update((c) => ({ ...c, paint: car.color?.hex === p.hex ? { ...STOCK.paint } : { color: `hex:${p.hex}|${p.name}`, finish: p.finish ?? "gloss", method: c.paint.method ?? "wrap" } }))} className={`h-[clamp(30px,3.1vw,46px)] w-[clamp(30px,3.1vw,46px)] shrink-0 rounded-full transition hover:scale-110 ${on ? "ring-2 ring-[#141418] ring-offset-[3px] ring-offset-white" : ""}`} style={{ background: p.hex, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.06)" }} />
+              );
+            })}
+          </Card>
+          <Card title="Wheels" delay={1.08}>
+            {[-1, 0, 1].map((d) => {
+              const w = wheels[(wIdx + d + wheels.length) % wheels.length];
+              return (
+                <button key={`${w.id}${d}`} onClick={() => pickWheel(wIdx + d)} title={`${w.brand} ${w.model}`} className={`shrink-0 transition hover:scale-105 ${d === 0 ? "" : "opacity-90"}`}>
+                  <motion.span className="block" animate={{ rotate: d === 0 ? 360 : 0 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} key={`r${w.id}${d}`}><WheelThumb id={w.id} design={w.design} color="#8a8b92" size={d === 0 ? 62 : 48} /></motion.span>
+                </button>
+              );
+            })}
+          </Card>
+          <Card title="Lights" delay={1.16}>
+            {[-1, 0, 1].map((d) => {
+              const x = LIGHTS[(lIdx + d + LIGHTS.length) % LIGHTS.length];
+              return (
+                <button key={x.id} onClick={() => pickLight(lIdx + d)} title={x.label} aria-label={x.label} className={`shrink-0 overflow-hidden rounded-full transition hover:scale-105 ${d === 0 ? "h-[62px] w-[62px] ring-[3px] ring-[#141418]" : "h-[46px] w-[46px]"}`}>
+                  <LampPhoto id={x.id} body={curHex ?? car.color?.hex ?? "#8a1a1a"} />
+                </button>
+              );
+            })}
+          </Card>
+        </div>
       </div>
       <AnimatePresence>{show && <Showcase car={car} config={cfg} name={buildName} onClose={() => setShow(false)} onStudio={() => router.push(owner ? "/preview?tab=configure" : "/garage")} />}</AnimatePresence>
     </section>
+  );
+}
+
+/** Close-up of a tail lamp on the car's own paint, cropped round (reference: photo crops). */
+function LampPhoto({ id, body }: { id: string; body: string }) {
+  const lamp = id === "smoked" ? "#6a1010" : id === "dark" ? "#2a0606" : id === "yellow" ? "#f2b81b" : "#ff2a32";
+  const glow = id === "dark" ? 0.15 : id === "smoked" ? 0.45 : 1;
+  const uid = `lp-${id}`;
+  return (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden>
+      <defs>
+        <linearGradient id={`${uid}-b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={body} stopOpacity="1" /><stop offset="0.55" stopColor={body} stopOpacity="0.8" /><stop offset="1" stopColor="#0c0c0f" /></linearGradient>
+        <radialGradient id={`${uid}-g`} cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor={lamp} stopOpacity={0.9 * glow} /><stop offset="1" stopColor={lamp} stopOpacity="0" /></radialGradient>
+        <filter id={`${uid}-f`}><feGaussianBlur stdDeviation="1.2" /></filter>
+      </defs>
+      <rect width="64" height="64" fill={`url(#${uid}-b)`} />
+      <path d="M-4 22 C 14 16, 40 14, 70 20 L 70 26 C 40 21, 14 23, -4 29Z" fill="#ffffff" opacity="0.28" />
+      <path d="M2 34 L 62 30 L 62 44 L 2 46Z" fill="#141416" />
+      <ellipse cx="34" cy="38" rx="30" ry="12" fill={`url(#${uid}-g)`} />
+      <path d="M6 37 L 58 33.5 L 58 36.5 L 6 40Z" fill={lamp} filter={`url(#${uid}-f)`} />
+      <path d="M10 38.2 L 54 35.2" stroke="#fff" strokeOpacity={0.55 * glow} strokeWidth="0.8" />
+      {id === "glow" && <rect x="0" y="56" width="64" height="8" fill="#2a7bff" opacity="0.8" filter={`url(#${uid}-f)`} />}
+    </svg>
   );
 }
 

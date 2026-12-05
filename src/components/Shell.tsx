@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Car as CarIcon, Check, Cog, Gauge, Image as ImageIcon, Menu, Receipt, Sparkles, X } from "lucide-react";
+import { ArrowRight, Car as CarIcon, Check, Cog, Gauge, Image as ImageIcon, Menu, Receipt, Search, ShoppingCart, Sparkles, User, X } from "lucide-react";
 import { FIT_COLOR, STOCK, fitSummary, lineItems, totals, usd } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import { useHydrated } from "./ui";
@@ -45,12 +45,8 @@ function HubNav({ light = false }: { light?: boolean }) {
   const path = usePathname();
   if (light)
     return (
-      <nav aria-label="Main" className="flex items-center gap-1 rounded-full bg-white/70 p-1 shadow-[0_4px_18px_rgba(40,38,70,.08)] backdrop-blur">
-        {HUB.map((n) => (
-          <Link key={n.href} href={n.href} title={n.label} className="group relative flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-black/70 transition hover:bg-white hover:text-black">
-            {HUB_ICON[n.n]}<span className="hidden lg:inline">{n.label}</span>
-          </Link>
-        ))}
+      <nav aria-label="Main" className="flex items-center gap-1.5">
+        {HUB.slice(0, 3).map((n) => <RoundIcon key={n.href} href={n.href} label={n.label} icon={HUB_ICON[n.n]} />)}
       </nav>
     );
   return (
@@ -66,6 +62,13 @@ function HubNav({ light = false }: { light?: boolean }) {
       })}
     </nav>
   );
+}
+
+/** Small white round icon button with a hover label (home header, reference style). */
+function RoundIcon({ href, onClick, label, icon }: { href?: string; onClick?: () => void; label: string; icon: React.ReactNode }) {
+  const cls = "group relative flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white text-[#141418] shadow-[0_3px_10px_rgba(40,38,70,.10)] transition hover:scale-110";
+  const tip = <span className="pointer-events-none absolute top-9 whitespace-nowrap rounded-full bg-[#141418] px-2.5 py-1 text-[11px] text-white opacity-0 transition group-hover:opacity-100">{label}</span>;
+  return href ? <Link href={href} aria-label={label} className={cls}>{icon}{tip}</Link> : <button onClick={onClick} aria-label={label} className={cls}>{icon}{tip}</button>;
 }
 
 function CarChip() {
@@ -167,6 +170,7 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
   const path = usePathname();
   const h = useHydrated();
   const saved = useStore((s) => s.saved.length);
+  const car = useStore((s) => s.car);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -181,11 +185,19 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
       <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive || path === "/" ? "py-2" : "py-4"}`}>
         <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" && !scrolled ? "home-light py-2" : scrolled || immersive || path === "/" ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
           <Link href="/" className="flex items-center gap-2 pl-1" data-cursor="hover" aria-label="OFFSET home">
-            <Wordmark tone={path === "/" && !scrolled ? "light" : "dark"} />
+            {path === "/" && !scrolled ? <Logo size={30} tone="light" /> : <Wordmark tone="dark" />}
           </Link>
           <div className="hidden md:block">
             <HubNav light={path === "/" && !scrolled} />
           </div>
+          {path === "/" && !scrolled ? (
+            <div className="flex items-center gap-1.5">
+              <RoundIcon href="/garage" label={h && car ? `${car.year} ${car.make} ${car.model}` : "Add your car"} icon={<CarIcon size={14} strokeWidth={1.8} />} />
+              <RoundIcon onClick={onAdvisor} label="Ask the advisor (⌘K)" icon={<Search size={14} strokeWidth={1.8} />} />
+              <RoundIcon href="/cost" label="Quote & shops" icon={<ShoppingCart size={14} strokeWidth={1.8} />} />
+              <RoundIcon href="/plan" label={h && saved ? `My builds (${saved})` : "My builds"} icon={<User size={14} strokeWidth={1.8} />} />
+            </div>
+          ) : (
           <div className="flex items-center gap-2">
             <CarChip />
             <button onClick={onAdvisor} className="group hidden items-center gap-2 rounded-full border border-line2 px-3 py-2 text-xs text-muted transition hover:border-fuchsia-400/50 hover:text-ink lg:flex" data-cursor="hover">
@@ -200,6 +212,7 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
               <Menu size={16} />
             </button>
           </div>
+          )}
         </div>
       </motion.header>
       <AnimatePresence>
