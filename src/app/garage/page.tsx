@@ -6,7 +6,6 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Showcase } from "@/components/Showcase";
 import { MyCarScene } from "@/components/MyCarScene";
-import { NeonTubes } from "@/components/three/Reveal";
 import type { MyCar, SavedPlan } from "@/lib/store";
 import { STOCK } from "@/lib/build";
 import { ArrowRight, Camera, Database, Eye, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -211,12 +210,13 @@ function GarageList() {
     <div className="min-h-screen bg-[#060608] pb-24">
       {active && (
         <section className="relative h-[78svh] min-h-[520px] overflow-hidden">
-          <MyCarScene forCar={active} config={cfg ?? STOCK} mode="reveal" initial="hero" autoRotate fov={30} scrollZoom={false} smallLoader className="absolute inset-0"><NeonTubes /></MyCarScene>
+          <MyCarScene forCar={active} config={cfg ?? STOCK} mode="hero" initial="gt" focalX={-0.32} autoRotate fov={30} scrollZoom={false} smallLoader className="absolute inset-0" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#060608] to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#060608]/80 to-transparent" />
           <div className="absolute inset-x-0 bottom-10 mx-auto flex max-w-[1400px] flex-wrap items-end justify-between gap-6 px-5 md:px-10">
             <div>
               <div className="hud-label">In the bay · {active.year}</div>
-              <div className="font-display mt-2 text-[clamp(40px,6vw,96px)] leading-[0.9]">{active.make} <span className="text-accent">{active.model}</span></div>
+              <div className="font-display mt-2 text-[clamp(36px,4.6vw,72px)] leading-[0.92]">{active.make}<br /><span className="text-accent">{active.model}</span></div>
               <div className="mt-2 text-[13px] text-white/60">{[active.trim, active.gen, active.color?.name].filter(Boolean).join(" · ")}</div>
             </div>
             <div className="flex flex-wrap gap-2">

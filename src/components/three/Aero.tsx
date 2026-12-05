@@ -56,15 +56,17 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
   const f = fit;
   // legacy configs (no spec) still get a sensible shape
   const wSpec = wing === "none" ? undefined : specs.wing ?? specFor("wing", wing, "", wing);
+  const born = useRef(typeof performance !== "undefined" ? performance.now() : 0);
+  const quiet = typeof performance !== "undefined" && performance.now() - born.current < 2500;
   const lSpec = lip ? specs.lip ?? specFor("lip", "front lip") : undefined;
   const sSpec = skirts ? specs.skirts ?? specFor("skirts", "side skirts") : undefined;
   const dSpec = diffuser ? specs.diffuser ?? specFor("diffuser", "rear diffuser") : undefined;
   return (
     <group>
-      {lSpec && <Flash key={`lip${keys.lip ?? ""}${JSON.stringify(lSpec)}`}><LipPart s={lSpec} f={f} mat={matOf("lip")} metal={mats.metal} /></Flash>}
-      {sSpec && <Flash key={`sk${keys.skirts ?? ""}${JSON.stringify(sSpec)}`}><SkirtPart s={sSpec} f={f} mat={matOf("skirts")} /></Flash>}
-      {dSpec && <Flash key={`df${keys.diffuser ?? ""}${JSON.stringify(dSpec)}`}><DiffPart s={dSpec} f={f} mat={(finishes.diffuser ?? finish) === "paint" ? mats.matte : matOf("diffuser")} lamp={mats.lamp} /></Flash>}
-      {wSpec && <Flash key={`w${keys.wing ?? ""}${JSON.stringify(wSpec)}`}><WingPart s={wSpec} f={f} mat={matOf("wing")} /></Flash>}
+      {lSpec && <Flash quiet={quiet} key={`lip${keys.lip ?? ""}${JSON.stringify(lSpec)}`}><LipPart s={lSpec} f={f} mat={matOf("lip")} metal={mats.metal} /></Flash>}
+      {sSpec && <Flash quiet={quiet} key={`sk${keys.skirts ?? ""}${JSON.stringify(sSpec)}`}><SkirtPart s={sSpec} f={f} mat={matOf("skirts")} /></Flash>}
+      {dSpec && <Flash quiet={quiet} key={`df${keys.diffuser ?? ""}${JSON.stringify(dSpec)}`}><DiffPart s={dSpec} f={f} mat={(finishes.diffuser ?? finish) === "paint" ? mats.matte : matOf("diffuser")} lamp={mats.lamp} /></Flash>}
+      {wSpec && <Flash quiet={quiet} key={`w${keys.wing ?? ""}${JSON.stringify(wSpec)}`}><WingPart s={wSpec} f={f} mat={matOf("wing")} /></Flash>}
     </group>
   );
 }
@@ -433,9 +435,10 @@ function DiffGeneric({ s, f, mat, lamp }: { s: DiffSpec; f: AeroFit; mat: THREE.
 }
 
 /** A freshly fitted part glows orange for a moment, so the change is impossible to miss. */
-function Flash({ children }: { children: React.ReactNode }) {
+function Flash({ children, quiet = false }: { children: React.ReactNode; quiet?: boolean }) {
   const g = useRef<THREE.Group>(null);
-  const t = useRef(0);
+  // parts already on the car when the scene opens don't flash — only ones the user just added
+  const t = useRef(quiet ? 99 : 0);
   const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ff6a1f", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), []);
   const overlays = useRef<THREE.Mesh[]>([]);
   useEffect(() => {
