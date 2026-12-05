@@ -5,7 +5,7 @@ import { guard } from "@/lib/guard";
 import CURATED from "@/data/vehicleConfigs.json";
 
 export const maxDuration = 120;
-export type Trim = { name: string; body?: string; distinct_body?: boolean; engine?: { disp_cc?: number; cyl?: number; layout?: string; aspiration?: string; hp?: number; tq_lbft?: number }; drive?: string; trans?: string; weight_kg?: number; zero60_s?: number; wheels?: { front?: string; rear?: string }; tires?: { front?: string; rear?: string }; brakes?: string; price_usd?: number };
+export type Trim = { name: string; years?: number[]; body?: string; distinct_body?: boolean; engine?: { disp_cc?: number; cyl?: number; layout?: string; aspiration?: string; hp?: number; tq_lbft?: number }; drive?: string; trans?: string; weight_kg?: number; zero60_s?: number; wheels?: { front?: string; rear?: string }; tires?: { front?: string; rear?: string }; brakes?: string; price_usd?: number };
 export type Colour = { name: string; hex: string; finish: "solid" | "metallic" | "pearl" | "matte" | "tricoat"; years?: number[]; extra_cost_usd?: number };
 export type VehicleConfig = { make: string; model: string; gen: string; chassis?: string; year_from: number; year_to: number; body?: string; trims: Trim[]; colors: Colour[] };
 
@@ -27,10 +27,6 @@ export async function GET(req: Request) {
   const year = Number(u.searchParams.get("year")) || new Date().getFullYear();
   const db = serverSupabase();
   if (!make || !model || !db) return NextResponse.json({ error: "make and model required" }, { status: 400 });
-  const { data } = await db.from("vehicle_configs").select("*").ilike("make", make);
-  const rows = (data ?? []).filter((r) => norm(r.model) === norm(model));
-  const hit = rows.find((r) => year >= r.year_from && year <= r.year_to);
-  if (hit) return NextResponse.json({ config: hit, cached: true });
   // Curated dataset bundled with the app: always available, also written to the DB so it shows up in batch tools.
   const ALIAS: Record<string, string> = { gti: "golfgti", mx5: "mx5miata", miata: "mx5miata", "86": "gr86", grsupra: "supra", wrxsti: "wrxsti", evo: "lancerevolution", gtr: "gtr", skyline: "skylinegtr", cayman: "718cayman", huracan: "huracan" };
   const want = ALIAS[norm(model)] ?? norm(model);
@@ -41,6 +37,10 @@ export async function GET(req: Request) {
     await db.from("vehicle_configs").upsert(row, { onConflict: "make,model,year_from", ignoreDuplicates: true });
     return NextResponse.json({ config: row, cached: true });
   }
+  const { data } = await db.from("vehicle_configs").select("*").ilike("make", make);
+  const rows = (data ?? []).filter((r) => norm(r.model) === norm(model));
+  const hit = rows.find((r) => year >= r.year_from && year <= r.year_to);
+  if (hit) return NextResponse.json({ config: hit, cached: true });
   if (u.searchParams.get("cacheOnly") === "1") return NextResponse.json({ config: null });
   const gate = await guard(req, "vehicle", 40);
   if (gate) return gate;

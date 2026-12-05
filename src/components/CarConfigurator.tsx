@@ -101,7 +101,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
   const draft: MyCar | null = make && model ? { id: editingId, year, make, model, trim, color, gen: cfg?.gen, distinctTrim: !!trimRow?.distinct_body, trimSpec, specSource: spec?.source ?? "none", specId: spec?.source === "curated" ? spec.spec?.id : undefined, apiSpec: spec?.source !== "curated" ? spec?.spec : undefined, location: active?.location ?? "Los Angeles, CA", mods: active?.id === editingId ? active?.mods ?? [] : [] } : null;
   const cfgColours = (cfg?.colors ?? []).filter((c) => !c.years?.length || c.years.includes(year)).map((c) => ({ name: c.name, hex: c.hex, finish: (c.finish === "matte" ? "matte" : c.finish === "solid" ? "gloss" : "metallic") as CarColor["finish"], extra: c.extra_cost_usd }));
   const paints = cfgColours.length ? cfgColours : makePaints(make);
-  const trims = cfg?.trims.length ? cfg.trims.map((t) => t.name) : spec?.spec?.trims?.map((t) => t.name) ?? [];
+  const trims = cfg?.trims.length ? cfg.trims.filter((t) => !t.years?.length || t.years.includes(year)).map((t) => t.name) : spec?.spec?.trims?.map((t) => t.name) ?? [];
   const makes = POPULAR_MAKES.filter((m) => m.toLowerCase().includes(q.toLowerCase()));
   const modelList = (models ?? []).filter((m) => m.toLowerCase().includes(q.toLowerCase()));
   const preview = useMemo(() => STOCK, []);
@@ -137,7 +137,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
         ) : (
           <div className="flex h-full items-center justify-center">
             <div className="text-center">
-              <div className="font-display text-[clamp(48px,9vw,140px)] text-white/[0.06]">Your car</div>
+              <div className="mx-auto h-[2px] w-[min(70vw,760px)] rounded-full bg-gradient-to-r from-transparent via-white/15 to-transparent" /><div className="mx-auto mt-3 h-24 w-[min(60vw,640px)] rounded-[50%] border border-white/[0.06]" />
             </div>
           </div>
         )}
@@ -150,31 +150,31 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
         <div className="hud-label">{editingId ? "My garage · edit" : "My garage · add a car"}</div>
         <AnimatePresence mode="wait">
           <motion.h1 key={`${make}${model}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="font-display mt-2 text-[clamp(40px,6.5vw,104px)]">
-            {make || "Pick"} <span className="text-accent">{model || "your car"}</span>
+            {make || "Pick"} <span className="text-accent">{model || (make ? "" : "your car")}</span>
           </motion.h1>
         </AnimatePresence>
         <div className="mt-2 text-sm text-white/60">{draft ? `${year}${trim ? ` · ${trim}` : ""}${color ? ` · ${color.name}` : ""}` : "Make, model, year, trim and colour — the 3D model follows every choice."}</div>
       </div>
 
       {/* specs */}
-      {spec?.spec && (
+      {spec?.spec && !step && (
         <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="glass absolute right-5 top-28 z-10 hidden w-64 rounded-2xl p-4 text-xs md:right-10 lg:block">
           <div className="hud-label mb-2">Factory fitment {spec.source === "web" && <span className="text-warn">· from the web</span>}</div>
           {[
-            ...(trimSpec?.hp ? [["Power", `${trimSpec.hp} hp${trimSpec.tq_lbft ? ` · ${trimSpec.tq_lbft} lb-ft` : ""}`], ["Engine", [trimSpec.disp_cc && `${(trimSpec.disp_cc / 1000).toFixed(1)} L`, trimSpec.cyl && `${trimSpec.layout === "V" ? "V" : trimSpec.layout === "flat" ? "F" : "I"}${trimSpec.cyl}`, trimSpec.aspiration].filter(Boolean).join(" ")], ["Drive", [trimSpec.drive, trimSpec.trans].filter(Boolean).join(" · ")], ...(trimSpec.zero60_s ? [["0–60 mph", `${trimSpec.zero60_s} s`]] : [])] : []),
+            ...(trimSpec?.hp ? [["Power", `${trimSpec.hp} hp${trimSpec.tq_lbft ? ` · ${trimSpec.tq_lbft} lb-ft` : ""}`], ["Engine", [trimSpec.disp_cc && `${(trimSpec.disp_cc / 1000).toFixed(1)} L`, trimSpec.cyl && `${trimSpec.layout === "V" ? "V" : trimSpec.layout === "flat" ? "F" : "I"}${trimSpec.cyl}`, trimSpec.aspiration].filter(Boolean).join(" ")], ["Drive", trimSpec.drive ?? "—"], ...(trimSpec.trans ? [["Gearbox", trimSpec.trans.split(" / ")[0]]] : []), ...(trimSpec.zero60_s ? [["0–60 mph", `${trimSpec.zero60_s} s`]] : [])] : []),
             ["Generation", cfg?.gen ?? spec.spec.gen],
             ["Bolt pattern", spec.spec.bolt],
             ["Center bore", `${spec.spec.centerBore} mm`],
             ["Factory wheel", `${spec.spec.oe.dia}x${spec.spec.oe.width} ET${spec.spec.oe.offset}`],
             ["Factory tire", spec.spec.oe.tire],
           ].map(([k, v]) => (
-            <div key={k} className="flex justify-between border-b border-line py-1.5 last:border-0"><span className="text-muted">{k}</span><span className="tabular-nums">{v}</span></div>
+            <div key={k} className="flex justify-between gap-3 border-b border-line py-1.5 last:border-0"><span className="shrink-0 text-muted">{k}</span><span className="truncate text-right tabular-nums">{v}</span></div>
           ))}
         </motion.div>
       )}
 
       {/* my cars */}
-      {garage.length > 0 && (
+      {garage.length > 0 && !step && (
         <div className="absolute left-5 top-[52%] z-10 hidden flex-col gap-2 md:left-10 md:flex">
           <div className="hud-label">My cars</div>
           {garage.map((g) => (
@@ -195,7 +195,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
       {/* option sheet */}
       <AnimatePresence>
         {step && (
-          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }} className="glass absolute inset-x-3 bottom-[148px] z-20 mx-auto max-h-[46vh] max-w-5xl overflow-y-auto rounded-3xl p-4 md:inset-x-10">
+          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-x-3 bottom-[148px] z-20 border border-line bg-[#0c0d11]/[0.97] shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl mx-auto max-h-[46vh] max-w-5xl overflow-y-auto rounded-3xl p-4 md:inset-x-10">
             <div className="mb-3 flex items-center gap-2">
               {(step === "make" || step === "model") && (
                 <label className="flex flex-1 items-center gap-2 rounded-full bg-white/5 px-3 py-2">
