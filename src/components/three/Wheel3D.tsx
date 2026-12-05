@@ -49,67 +49,68 @@ function barrelGeometry(rimR: number, W: number) {
   return g;
 }
 
-// polar helper: point at radius r and angle a (0 = up)
-const P = (r: number, a: number) => new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r);
-
-function spokeShapes(design: RimDesign, r: number, hub: number): THREE.Shape[] {
-  const shapes: THREE.Shape[] = [];
-  const quad = (a0: number, a1: number, b0: number, b1: number, rIn = hub, rOut = r) => {
-    const s = new THREE.Shape();
-    const p = [P(rIn, a0), P(rOut, b0), P(rOut, b1), P(rIn, a1)];
-    s.moveTo(p[0].x, p[0].y);
-    p.slice(1).forEach((q) => s.lineTo(q.x, q.y));
-    s.closePath();
-    shapes.push(s);
-  };
-  const ang = (w: number, rr: number) => w / rr; // width → angle
-  const ring = (n: number, fn: (base: number) => void) => {
-    for (let i = 0; i < n; i++) fn((i / n) * Math.PI * 2);
-  };
-  switch (design) {
-    case "six":
-      ring(6, (b) => quad(b - ang(0.026, hub), b + ang(0.026, hub), b - ang(0.042, r), b + ang(0.042, r)));
-      break;
-    case "five":
-      ring(5, (b) => quad(b - ang(0.032, hub), b + ang(0.032, hub), b - ang(0.05, r), b + ang(0.05, r)));
-      break;
-    case "seven":
-      ring(7, (b) => quad(b - ang(0.022, hub), b + ang(0.022, hub), b - ang(0.032, r), b + ang(0.032, r)));
-      break;
-    case "multi10":
-      ring(10, (b) => quad(b - ang(0.011, hub), b + ang(0.011, hub), b - ang(0.016, r), b + ang(0.016, r)));
-      break;
-    case "twin5":
-      ring(5, (b) => {
-        quad(b - ang(0.028, hub), b - ang(0.006, hub), b - ang(0.05, r), b - ang(0.022, r));
-        quad(b + ang(0.006, hub), b + ang(0.028, hub), b + ang(0.022, r), b + ang(0.05, r));
-      });
-      break;
-    case "mesh":
-      ring(10, (b) => {
-        const t = 0.32;
-        quad(b - ang(0.008, hub), b + ang(0.008, hub), b + t - ang(0.011, r), b + t + ang(0.011, r));
-        quad(b - ang(0.008, hub), b + ang(0.008, hub), b - t - ang(0.011, r), b - t + ang(0.011, r));
-      });
-      break;
-    case "split5":
-      ring(5, (b) => {
-        const mid = r * 0.55;
-        quad(b - ang(0.02, hub), b + ang(0.02, hub), b - ang(0.02, mid), b + ang(0.02, mid), hub, mid + 0.004);
-        quad(b - ang(0.018, mid), b, b - 0.26 - ang(0.014, r), b - 0.26 + ang(0.014, r), mid, r);
-        quad(b, b + ang(0.018, mid), b + 0.26 - ang(0.014, r), b + 0.26 + ang(0.014, r), mid, r);
-      });
-      break;
-    case "y5":
-      ring(5, (b) => {
-        const mid = r * 0.45;
-        quad(b - ang(0.024, hub), b + ang(0.024, hub), b - ang(0.024, mid), b + ang(0.024, mid), hub, mid + 0.004);
-        quad(b - ang(0.022, mid), b, b - 0.36 - ang(0.016, r), b - 0.36 + ang(0.016, r), mid, r);
-        quad(b, b + ang(0.022, mid), b + 0.36 - ang(0.016, r), b + 0.36 + ang(0.016, r), mid, r);
-      });
-      break;
+/* Spokes are swept solids, not flat cut-outs: each one tapers from hub to rim, has a chamfered top face
+   and follows a concave profile (sunk at the hub, flush at the lip) like a real forged face. */
+type SpokePath = { th: (t: number) => number; w0: number; w1: number; r0: number; r1: number };
+function sweptSpoke(sp: SpokePath, concave: number, thick: number, steps = 18) {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const ring = 8; // cross-section points
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const r = sp.r0 + (sp.r1 - sp.r0) * t;
+    const th = sp.th(t);
+    const w = sp.w0 + (sp.w1 - sp.w0) * t;
+    // concave: hub end sits deeper (−X), rim end flush; slight crown in the middle
+    const x = -concave * Math.pow(1 - t, 1.6) + 0.004 * Math.sin(Math.PI * t);
+    const dir = new THREE.Vector2(Math.sin(th), Math.cos(th));
+    const nrm = new THREE.Vector2(dir.y, -dir.x);
+    const top = w * 0.36, bot = w * 0.5, ch = thick * 0.28;
+    // cross-section (u across spoke, v = depth): bottom-left → top chamfers → bottom-right
+    const sec: [number, number][] = [[-bot, -thick], [-bot, -ch * 1.5], [-top - ch * 0.6, -ch * 0.4], [-top, 0], [top, 0], [top + ch * 0.6, -ch * 0.4], [bot, -ch * 1.5], [bot, -thick]];
+    for (const [u, v] of sec) {
+      const px = dir.x * r + nrm.x * u, py = dir.y * r + nrm.y * u;
+      pos.push(x + v, py, px); // X = axle (outer face +X), Y up, Z
+    }
+    if (i < steps) for (let k = 0; k < ring; k++) {
+      const a = i * ring + k, b = i * ring + ((k + 1) % ring), c = (i + 1) * ring + k, d = (i + 1) * ring + ((k + 1) % ring);
+      idx.push(a, c, b, b, c, d);
+    }
   }
-  return shapes;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+function spokeGeometries(design: RimDesign, r: number, hub: number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const R1 = r, R0 = hub * 0.92;
+  const ring = (n: number, fn: (b: number) => void) => { for (let i = 0; i < n; i++) fn((i / n) * Math.PI * 2); };
+  const straight = (b: number) => () => b;
+  const add = (sp: SpokePath, concave = 0.034, thick = 0.03) => out.push(sweptSpoke(sp, concave, thick));
+  switch (design) {
+    case "six": ring(6, (b) => add({ th: straight(b), w0: 0.05, w1: 0.072, r0: R0, r1: R1 }, 0.045)); break;
+    case "five": ring(5, (b) => add({ th: straight(b), w0: 0.058, w1: 0.08, r0: R0, r1: R1 }, 0.03)); break;
+    case "seven": ring(7, (b) => add({ th: straight(b), w0: 0.042, w1: 0.06, r0: R0, r1: R1 }, 0.036)); break;
+    case "multi10": ring(10, (b) => add({ th: straight(b), w0: 0.022, w1: 0.03, r0: R0, r1: R1 }, 0.02, 0.026)); break;
+    case "twin5": ring(5, (b) => { add({ th: (t) => b - 0.07 - 0.07 * t, w0: 0.024, w1: 0.03, r0: R0, r1: R1 }, 0.03); add({ th: (t) => b + 0.07 + 0.07 * t, w0: 0.024, w1: 0.03, r0: R0, r1: R1 }, 0.03); }); break;
+    case "mesh": ring(10, (b) => { add({ th: (t) => b + 0.3 * t, w0: 0.018, w1: 0.022, r0: R0, r1: R1 }, 0.026, 0.024); add({ th: (t) => b - 0.3 * t, w0: 0.018, w1: 0.022, r0: R0, r1: R1 }, 0.026, 0.024); }); break;
+    case "split5": ring(5, (b) => {
+      const mid = R0 + (R1 - R0) * 0.42;
+      add({ th: straight(b), w0: 0.05, w1: 0.046, r0: R0, r1: mid + 0.01 }, 0.02);
+      add({ th: (t) => b - 0.02 - 0.2 * t, w0: 0.026, w1: 0.032, r0: mid, r1: R1 }, 0.012);
+      add({ th: (t) => b + 0.02 + 0.2 * t, w0: 0.026, w1: 0.032, r0: mid, r1: R1 }, 0.012);
+    }); break;
+    case "y5": ring(5, (b) => {
+      const mid = R0 + (R1 - R0) * 0.36;
+      add({ th: straight(b), w0: 0.054, w1: 0.05, r0: R0, r1: mid + 0.01 }, 0.025);
+      add({ th: (t) => b - 0.03 - 0.3 * t, w0: 0.03, w1: 0.034, r0: mid, r1: R1 }, 0.014);
+      add({ th: (t) => b + 0.03 + 0.3 * t, w0: 0.03, w1: 0.034, r0: mid, r1: R1 }, 0.014);
+    }); break;
+  }
+  return out;
 }
 
 export function Wheel3D({
@@ -155,13 +156,22 @@ export function Wheel3D({
   const geo = useMemo(() => {
     const tire = tireGeometry(rimR, W);
     const barrel = barrelGeometry(rimR, W);
-    const spokes = spokeShapes(design, rimR * 0.93, 0.07).map((s) => {
-      const g = new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.004, bevelSegments: 2, curveSegments: 2 });
-      g.rotateY(Math.PI / 2);
-      return g;
-    });
+    const spokes = spokeGeometries(design, rimR * 0.93, 0.07);
     const lip = new THREE.TorusGeometry(rimR * 0.985, 0.011, 12, 96);
     lip.rotateY(Math.PI / 2);
+    // stepped outer lip: machined ring + the spoke mounting ring just inside it
+    const lipRing = new THREE.RingGeometry(rimR * 0.9, rimR * 0.975, 96, 1);
+    lipRing.rotateY(Math.PI / 2);
+    const faceRing = new THREE.CylinderGeometry(rimR * 0.935, rimR * 0.935, 0.018, 96, 1, true);
+    faceRing.rotateZ(Math.PI / 2);
+    const capRing = new THREE.TorusGeometry(0.034, 0.004, 8, 48);
+    capRing.rotateY(Math.PI / 2);
+    const holes = new THREE.CylinderGeometry(0.0045, 0.0045, 0.03, 8);
+    holes.rotateZ(Math.PI / 2);
+    const hat = new THREE.CylinderGeometry(0.085, 0.085, 0.04, 48);
+    hat.rotateZ(Math.PI / 2);
+    const groove = new THREE.TorusGeometry(TIRE_R - 0.0015, 0.0035, 6, 120);
+    groove.rotateY(Math.PI / 2);
     const hub = new THREE.CylinderGeometry(0.075, 0.08, 0.05, 40);
     hub.rotateZ(Math.PI / 2);
     const cap = new THREE.CylinderGeometry(0.032, 0.032, 0.012, 32);
@@ -178,17 +188,20 @@ export function Wheel3D({
     caliperShape.absarc(0, 0, ri, Math.PI / 2 - a0, Math.PI / 2 - a1, true);
     const cal = new THREE.ExtrudeGeometry(caliperShape, { depth: bbk ? 0.07 : 0.055, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3 });
     cal.rotateY(Math.PI / 2);
-    return { tire, barrel, spokes, lip, hub, cap, nut, disc, cal, discR };
+    return { tire, barrel, spokes, lip, lipRing, faceRing, capRing, holes, hat, groove, hub, cap, nut, disc, cal, discR };
   }, [rimR, W, design, bbk]);
 
   const mats = useMemo(() => {
-    const face = new THREE.MeshPhysicalMaterial({ color: finish.hex, metalness: finish.metal, roughness: finish.rough, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+    const face = new THREE.MeshPhysicalMaterial({ color: finish.hex, metalness: finish.metal, roughness: finish.rough, clearcoat: 0.6, clearcoatRoughness: 0.15, side: THREE.DoubleSide });
     const lip = finish.lip ? new THREE.MeshPhysicalMaterial({ color: finish.lip, metalness: 1, roughness: 0.12 }) : face;
     return {
       face,
       lip,
       barrel: new THREE.MeshStandardMaterial({ color: new THREE.Color(finish.hex).multiplyScalar(0.55), metalness: 0.7, roughness: 0.5 }),
-      tire: new THREE.MeshStandardMaterial({ color: "#121214", roughness: 0.92, metalness: 0 }),
+      tire: new THREE.MeshStandardMaterial({ color: "#141416", roughness: 0.88, metalness: 0 }),
+      groove: new THREE.MeshStandardMaterial({ color: "#050506", roughness: 1 }),
+      machined: new THREE.MeshPhysicalMaterial({ color: finish.lip ?? "#cfd3d8", metalness: 1, roughness: finish.lip ? 0.12 : 0.28, clearcoat: 0.5 }),
+      dark: new THREE.MeshStandardMaterial({ color: "#0a0a0b", roughness: 0.7 }),
       disc: new THREE.MeshStandardMaterial({ color: "#7c7f86", metalness: 0.9, roughness: 0.38 }),
       cal: new THREE.MeshPhysicalMaterial({ color: caliper, metalness: 0.2, roughness: 0.3, clearcoat: 1 }),
       nut: new THREE.MeshStandardMaterial({ color: "#c9ccd1", metalness: 1, roughness: 0.2 }),
@@ -200,7 +213,10 @@ export function Wheel3D({
     <group>
       <mesh geometry={geo.barrel} material={mats.barrel} />
       <mesh geometry={geo.lip} material={mats.lip} position={[face + 0.012, 0, 0]} />
-      {geo.spokes.map((g, i) => <mesh key={i} geometry={g} material={mats.face} position={[face - 0.02, 0, 0]} castShadow />)}
+      <mesh geometry={geo.lipRing} material={finish.lip ? mats.lip : mats.face} position={[face + 0.006, 0, 0]} />
+      <mesh geometry={geo.faceRing} material={mats.face} position={[face - 0.004, 0, 0]} />
+      {geo.spokes.map((g, i) => <mesh key={i} geometry={g} material={mats.face} position={[face + 0.002, 0, 0]} castShadow />)}
+      <mesh geometry={geo.capRing} material={mats.machined} position={[face + 0.02, 0, 0]} />
       <mesh geometry={geo.hub} material={mats.face} position={[face - 0.01, 0, 0]} />
       <mesh geometry={geo.cap} material={mats.cap} position={[face + 0.018, 0, 0]} />
       {Array.from({ length: 5 }).map((_, i) => {
@@ -213,8 +229,11 @@ export function Wheel3D({
   return (
     <group>
       {!hideTire && <mesh geometry={geo.tire} material={mats.tire} castShadow />}
-      {/* brake (static, doesn't spin) */}
+      {!hideTire && [-0.32, -0.11, 0.11, 0.32].map((k) => <mesh key={k} geometry={geo.groove} material={mats.groove} position={[k * W, 0, 0]} />)}
+      {/* brake (static, doesn't spin): vented disc, hat, cross-drilling */}
       <mesh geometry={geo.disc} material={mats.disc} position={[-0.02, 0, 0]} />
+      <mesh geometry={geo.hat} material={mats.dark} position={[-0.005, 0, 0]} />
+      {Array.from({ length: 36 }).map((_, i) => { const a = (i / 36) * Math.PI * 2; const rr = geo.discR * (0.62 + 0.28 * ((i % 3) / 2)); return <mesh key={i} geometry={geo.holes} material={mats.dark} position={[-0.019, Math.cos(a) * rr, Math.sin(a) * rr]} />; })}
       <mesh geometry={geo.cal} material={mats.cal} position={[face - (bbk ? 0.11 : 0.095), 0, 0]} rotation={[0.9, 0, 0]} />
       <group ref={spinRef}>
         {rimModel ? (

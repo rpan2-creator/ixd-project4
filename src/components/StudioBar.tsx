@@ -4,7 +4,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Play, Sparkles, X } from "lucide-react";
-import { AERO_PRODUCTS, WHEELS, aeroFor, makePaints, PAINTS, type Category } from "@/lib/catalog";
+import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, type Category } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import { CARBON_PARTS } from "@/lib/power";
@@ -187,8 +187,10 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
         return {
           id: w.id, brand: w.brand, name: `${w.model} · ${w.construction}`, drawn: true,
           visual: <WheelThumb id={w.id} design={w.design} color={w.finishes[0].hex === "#0e0e10" || w.finishes[0].hex === "#141416" ? "#55575d" : w.finishes[0].hex} size={86} />,
-          low: Math.min(...Object.values(w.priceByDia)) * 4, high: Math.max(...Object.values(w.priceByDia)) * 4,
-          fit: f.status === "fits" ? "fits" : f.status === "nofit" ? "no" : "check", fitNote: f.reason, effect: `${w.sizes[0]}–${w.sizes[w.sizes.length - 1]}″ · ${w.finishes.length} finishes`, url: w.url ?? null,
+          high: Math.max(...Object.values(w.priceByDia)) * 4,
+          fit: f.status === "fits" ? "fits" : f.status === "nofit" ? "no" : "check", fitNote: f.reason, effect: (() => { const fm = spec ? w.fitments?.[spec.id]?.[0] : undefined; return fm ? `${fm.front.dia}/${fm.rear?.dia ?? fm.front.dia}″ staggered set · ${w.finishes.length} finish${w.finishes.length > 1 ? "es" : ""}` : `${w.sizes[0]}–${w.sizes[w.sizes.length - 1]}″ · ${w.finishes.length} finishes`; })(), url: w.url ?? null,
+          low: (() => { const fm = spec ? w.fitments?.[spec.id]?.[0] : undefined; return fm ? (fm.front.price ?? 0) * 2 + (fm.rear?.price ?? fm.front.price ?? 0) * 2 : Math.min(...Object.values(w.priceByDia)) * 4; })(),
+          ...(spec?.id && w.fitments?.[spec.id] ? { high: undefined } : {}),
           on: (c) => c.wheel?.id === w.id,
           apply: (c) => ({ ...c, wheel: { id: w.id, dia: c.wheel?.id === w.id ? c.wheel.dia : dia, finish: c.wheel?.id === w.id ? c.wheel.finish : w.finishes[0].id }, tire: c.tire ?? "michelin-psas4" }),
           remove: (c) => ({ ...c, wheel: null }),
@@ -202,7 +204,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
         const by = (d: string) => WHEELS.find((w) => w.design === d);
         return (/mesh|\blm\b|ch-r|ci-r|\brs\b|cross|lattice|y-spoke/.test(n) && by("mesh")) || (/te37|6-spoke|six|\b6\b/.test(n) && by("six")) || (/10-spoke|multi|ff04|ff10|sm-10|ten/.test(n) && by("multi10")) || (/split|twin|double/.test(n) && by("split5")) || (/7-spoke|seven|ec-7/.test(n) && by("seven")) || (/5-spoke|five|57/.test(n) && by("y5")) || WHEELS.find((w) => w.brand.toLowerCase() === brand.toLowerCase()) || by("split5") || WHEELS[0];
       };
-      const photo: Item[] = (parts ?? []).filter((p) => p.fit !== "no" && !p.universal && p.image).map((p) => {
+      const photo: Item[] = (parts ?? []).filter((p) => p.fit !== "no" && !p.universal && p.image && !/front only|rear only/i.test(p.name)).map((p) => {
         const w = nearest(p.name, p.brand);
         const dia = spec ? w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a)) : w.sizes[0];
         const key = `pick:wheels`;
@@ -306,29 +308,24 @@ const FIT_CLS: Record<Item["fit"], string> = { fits: "bg-ok/90 text-black", chec
 export function PartStrip({ tab, config, set, onPick, picked }: { tab: Tab; config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void; onPick: (i: Item) => void; picked: string | null }) {
   const { items, hidden } = useTabItems(tab);
   const car = useStore((s) => s.car);
-  const [scope, setScope] = useState<"mine" | "universal">("mine");
+  const scope = "mine" as const;
   const [brand, setBrand] = useState("All");
   const row = useRef<HTMLDivElement>(null);
-  useEffect(() => { setBrand("All"); setScope("mine"); row.current?.scrollTo({ left: 0 }); }, [tab.id]);
-  const base = (items ?? []).filter((i) => (scope === "mine" ? i.fit !== "universal" : i.fit === "universal"));
+  useEffect(() => { setBrand("All"); row.current?.scrollTo({ left: 0 }); }, [tab.id]);
+  // only parts made for this exact car are offered — nothing reaches the quote that doesn't fit
+  const base = (items ?? []).filter((i) => i.fit === "fits");
+  const notForCar = (items ?? []).filter((i) => i.fit !== "fits").length + hidden;
   const brands = [...new Set(base.map((i) => i.brand))].slice(0, 16);
   const list = base.filter((i) => brand === "All" || i.brand === brand).sort((a, b) => Number(b.on(config)) - Number(a.on(config)) || RANK[a.fit] - RANK[b.fit] || Number(!!(b.image || b.visual)) - Number(!!(a.image || a.visual)));
-  const nUniversal = (items ?? []).filter((i) => i.fit === "universal").length;
   const scroll = (d: number) => row.current?.scrollBy({ left: d * row.current.clientWidth * 0.8, behavior: "smooth" });
   return (
     <div className="pointer-events-auto">
       <div className="mb-2 flex flex-wrap items-center gap-2 px-1 text-[11px]">
-        <div className="flex rounded-full bg-black/60 p-0.5 backdrop-blur">
-          {(["mine", "universal"] as const).map((s) => (
-            <button key={s} onClick={() => { setScope(s); setBrand("All"); }} className={`rounded-full px-3 py-1 ${scope === s ? "bg-white text-black" : "text-white/60 hover:text-white"}`}>
-              {s === "mine" ? `For ${car ? `${car.year} ${car.model}${car.trim ? ` ${car.trim}` : ""}` : "my car"}` : `Universal${nUniversal ? ` · ${nUniversal}` : ""}`}
-            </button>
-          ))}
-        </div>
+        <span className="rounded-full bg-white px-3 py-1 text-black">{car ? `Fits your ${car.year} ${car.model}${car.trim ? ` ${car.trim}` : ""}` : "Add your car"} · {base.length}</span>
         <div className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
           {["All", ...brands].map((b) => <button key={b} onClick={() => setBrand(b)} className={`shrink-0 rounded-full px-2.5 py-1 backdrop-blur ${brand === b ? "bg-white/90 text-black" : "bg-black/50 text-white/60 hover:text-white"}`}>{b}</button>)}
         </div>
-        {hidden > 0 && <span className="text-white/40">{hidden} for other generations hidden</span>}
+        {notForCar > 0 && <span className="text-white/40">{notForCar} not made for your car — hidden</span>}
         <div className="hidden gap-1 md:flex">
           <button onClick={() => scroll(-1)} className="rounded-full bg-black/60 p-1.5 text-white/70 hover:text-white" aria-label="Scroll left"><ArrowLeft size={14} /></button>
           <button onClick={() => scroll(1)} className="rounded-full bg-black/60 p-1.5 text-white/70 hover:text-white" aria-label="Scroll right"><ArrowRight size={14} /></button>
@@ -338,7 +335,7 @@ export function PartStrip({ tab, config, set, onPick, picked }: { tab: Tab; conf
         {items === null && Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-[214px] w-[176px] shrink-0 animate-pulse rounded-2xl bg-white/[0.06]" />)}
         {items && !list.length && (
           <div className="flex h-[214px] w-full items-center justify-center rounded-2xl border border-dashed border-white/15 px-6 text-center text-[12px] text-white/55">
-            {scope === "mine" ? `No ${tab.label.toLowerCase()} in our library listed for this exact car yet — we've logged the request. Try “Universal”.` : "No universal parts in this category."}
+            {`No ${tab.label.toLowerCase()} in our library is listed for this exact car yet — we've logged the request.`}
           </div>
         )}
         {list.map((i) => {
@@ -439,6 +436,48 @@ function SoundClips({ urls, title }: { urls: string[]; title: string }) {
             <span className="absolute inset-0 m-auto flex h-11 w-11 items-center justify-center rounded-full bg-accent text-black"><Play size={18} /></span>
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Fitted sizes for the wheel on the car: only what is sold for this exact car can be chosen. */
+export function WheelSetPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+  const car = useStore((s) => s.car);
+  const spec = useSpec();
+  const w = config.wheel ? WHEELS.find((x) => x.id === config.wheel!.id) : undefined;
+  if (!w || !config.wheel) return <p className="text-[11.5px] text-white/55">This wheel is sold as a set for your car in the sizes shown above. Size and offset are fixed by the brand's fitment.</p>;
+  const fm = spec ? w.fitments?.[spec.id] : undefined;
+  const sizes = fm ? [] : w.sizes.filter((d) => wheelFit(w, d, spec, car?.trim).status === "fits");
+  const row = (k: string, a: { dia: number; width: number; offset: number; tire: string; pn?: string }) => (
+    <div key={k} className="flex items-center justify-between rounded-xl bg-white/[0.05] px-3 py-2 text-[11.5px]"><span className="text-white/45">{k}</span><span className="font-mono">{a.dia}x{a.width} ET{a.offset}</span><span className="text-white/60">{a.tire}</span></div>
+  );
+  return (
+    <div className="space-y-3">
+      {fm ? (
+        <div className="space-y-1.5">
+          <div className="text-[10px] uppercase tracking-[0.16em] text-white/45">Fitted set for your {spec!.make} {spec!.model}</div>
+          {row("Front ×2", fm[0].front)}
+          {fm[0].rear && row("Rear ×2", fm[0].rear)}
+          <a href={fm[0].source} target="_blank" rel="noreferrer" className="block text-[10.5px] text-white/40 underline-offset-2 hover:underline">Fitment source</a>
+        </div>
+      ) : (
+        <div>
+          <div className="mb-1.5 text-[10px] uppercase tracking-[0.16em] text-white/45">Diameter (sizes that fit your car)</div>
+          <div className="flex gap-1.5">{sizes.map((d) => <button key={d} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, dia: d } }))} className={`rounded-full px-3 py-1.5 text-[12px] ${config.wheel!.dia === d ? "bg-accent text-black" : "bg-white/[0.07] text-white/80"}`}>{d}″</button>)}</div>
+        </div>
+      )}
+      <div>
+        <div className="mb-1.5 text-[10px] uppercase tracking-[0.16em] text-white/45">Finish</div>
+        <div className="flex flex-wrap gap-2">{w.finishes.map((fi) => (
+          <button key={fi.id} onClick={() => set((c) => ({ ...c, wheel: { ...c.wheel!, finish: fi.id } }))} className="flex flex-col items-center gap-1 text-[10px] text-white/60">
+            <span className={`block h-8 w-8 rounded-full border-2 ${config.wheel!.finish === fi.id ? "border-accent" : "border-transparent"}`} style={{ background: `radial-gradient(circle at 30% 30%, #fff8, ${fi.hex} 55%)`, boxShadow: fi.lip ? `inset 0 0 0 3px ${fi.lip}` : undefined }} />{fi.name}
+          </button>))}</div>
+      </div>
+      <div>
+        <div className="mb-1.5 text-[10px] uppercase tracking-[0.16em] text-white/45">Tyres</div>
+        <div className="grid grid-cols-1 gap-1">{TIRES.slice(0, 5).map((t) => (
+          <button key={t.id} onClick={() => set((c) => ({ ...c, tire: t.id }))} className={`flex justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] ${config.tire === t.id ? "bg-accent/20 text-white" : "bg-white/[0.04] text-white/70"}`}><span>{t.brand} {t.model}</span><span className="text-white/45">{t.type}</span></button>))}</div>
       </div>
     </div>
   );

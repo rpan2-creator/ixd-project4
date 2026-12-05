@@ -20,7 +20,7 @@ import { CARBON_PARTS, EXHAUST_GAIN, POWER_MODS, engineFor, estimate, playExhaus
 import { GarageCarousel } from "@/components/BuildSwitcher";
 import { WheelThumb } from "@/components/RimIcon";
 import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
-import { PartSheet, PartStrip, TABS, TAB_GROUPS, type Item as BarItem, type Tab as BarTab } from "@/components/StudioBar";
+import { PartSheet, PartStrip, TABS, TAB_GROUPS, WheelSetPanel, type Item as BarItem, type Tab as BarTab } from "@/components/StudioBar";
 
 const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
@@ -302,7 +302,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
           <div className="pointer-events-none absolute bottom-[372px] right-3 top-[104px] md:bottom-[96px] z-30 flex w-[calc(100vw-24px)] items-start justify-end md:right-8 md:w-[340px]">
             {picked ? (
               <PartSheet key={picked.id} item={picked} tab={tab} config={config} set={set} onClose={() => setPicked(null)}>
-                {(tab.kind === "wheels" || tab.kind === "paint" || ["exhaust", "brakes", "lighting", "tint", "interior", "height"].includes(tab.cat)) ? <PanelInner cat={tab.cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} /> : null}
+                {tab.kind === "wheels" ? <WheelSetPanel config={config} set={set} /> : tab.kind === "paint" ? <PanelInner cat={tab.cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} /> : null}
               </PartSheet>
             ) : (
               <motion.aside initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }} className="glass pointer-events-auto max-h-full w-full overflow-y-auto rounded-3xl p-4">

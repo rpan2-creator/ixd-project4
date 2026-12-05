@@ -1,6 +1,6 @@
 import { CARBON_PARTS, POWER_MODS } from "./power";
 import { AERO, AERO_PRODUCTS, AeroSlot, BRAKES, CALIPERS, DATA_DATE, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, INTERIOR, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TINTS, WHEELS, WheelModel, tireById, wheelById, Category } from "./catalog";
-import type { VehicleSpec } from "./vehicles";
+import { findTrim, type VehicleSpec } from "./vehicles";
 
 /* ───────── Build configuration (what the 3D studio renders) ───────── */
 export type BuildConfig = {
@@ -63,6 +63,22 @@ export function bestVariant(w: WheelModel, dia: number, v?: VehicleSpec): WheelV
 
 export function wheelFit(w: WheelModel, dia: number, v?: VehicleSpec, trimName?: string, height = "stock"): FitResult & { variant: WheelVariant | null } {
   if (!v) return { status: "nodata", checks: [], questions: ["Add your car to check fitment"], reason: "No vehicle data", variant: bestVariant(w, dia) };
+  // brand-published fitment for this exact car wins: those sizes are what the brand sells for it
+  const fits = w.fitments?.[v.id]?.filter((f) => !f.trims || !trimName || f.trims.some((t) => findTrim({ ...v, trims: [{ name: t, minWheelDia: 0, brake: "" }] }, trimName)));
+  if (fits?.length) {
+    const f = fits.find((x) => x.front.dia === dia || x.rear?.dia === dia) ?? fits[0];
+    const fr = f.front, re = f.rear;
+    const checks: Check[] = [
+      { label: "Bolt pattern", ok: true, mine: v.bolt, part: v.bolt, term: "bolt" },
+      { label: "Front", ok: true, mine: `${v.oe.dia}x${v.oe.width} ET${v.oe.offset}`, part: `${fr.dia}x${fr.width} ET${fr.offset}`, term: "offset" },
+      ...(re ? [{ label: "Rear", ok: true, mine: v.oeRear ? `${v.oeRear.dia}x${v.oeRear.width} ET${v.oeRear.offset}` : "—", part: `${re.dia}x${re.width} ET${re.offset}`, term: "offset" } as Check] : []),
+    ];
+    return { status: "fits", checks, questions: f.note ? [f.note] : [], reason: `${w.brand} ${f.label}: ${fr.dia}x${fr.width} ET${fr.offset}${re ? ` / ${re.dia}x${re.width} ET${re.offset}` : ""}`, variant: { dia: fr.dia, width: fr.width, offset: fr.offset, bolt: v.bolt, cb: v.centerBore } };
+  }
+  if (v.oeRear && (v.oeRear.width - v.oe.width >= 1 || v.oeRear.dia !== v.oe.dia)) {
+    // staggered cars need a matched front/rear set made for them — a generic size never fits
+    return { status: "nofit", checks: [{ label: "Staggered set", ok: false, mine: `${v.oe.dia}x${v.oe.width} / ${v.oeRear.dia}x${v.oeRear.width}`, part: "Not made for this car" }], questions: [], reason: `${w.brand} doesn't list a ${v.make} ${v.model} ${v.gen} set`, variant: null };
+  }
   const variant = bestVariant(w, dia, v);
   const checks: Check[] = [];
   const questions: string[] = [];
@@ -77,7 +93,7 @@ export function wheelFit(w: WheelModel, dia: number, v?: VehicleSpec, trimName?:
   if (cbOk && Math.abs(variant.cb - v.centerBore) > 0.2) questions.push(`Order hub-centric rings ${variant.cb} → ${v.centerBore} mm`);
   const diaOk = dia >= v.diaRange[0] && dia <= v.diaRange[1];
   checks.push({ label: "Diameter", ok: diaOk, mine: `${v.diaRange[0]}–${v.diaRange[1]} in`, part: `${dia} in`, term: "diameter" });
-  const trim = v.trims.find((t) => t.name === trimName);
+  const trim = findTrim(v, trimName);
   let brakeOk: boolean | null = null;
   if (trim) {
     brakeOk = dia >= trim.minWheelDia;
@@ -131,12 +147,26 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     const w = wheelById(c.wheel.id)!;
     const f = wheelFit(w, c.wheel.dia, v, trim, c.height);
     const vr = f.variant;
+    const fm = v ? w.fitments?.[v.id]?.[0] : undefined;
     const p = w.priceByDia[c.wheel.dia] ?? 500;
-    L.push({ cat: "wheels", name: `${w.brand} ${w.model}`, detail: vr ? `${vr.dia}x${vr.width} ET${vr.offset} · ${vr.bolt} · ${w.finishes.find((x) => x.id === c.wheel!.finish)?.name}` : `${c.wheel.dia} in`, qty: 4, low: p * 4, high: Math.round(p * 4 * 1.08), install: [100, 180], fit: f.status, reason: f.reason, source: "Est. retail", buy: `${w.brand} ${w.model} ${c.wheel.dia}`, partId: w.id });
+    const fin = w.finishes.find((x) => x.id === c.wheel!.finish)?.name;
     const t = tireById(c.tire ?? "michelin-psas4")!;
+    if (fm) {
+      // staggered set the brand sells for this car: 2 front + 2 rear, factory tyre sizes
+      const pf = fm.front.price ?? p, pr = fm.rear?.price ?? pf;
+      L.push({ cat: "wheels", name: `${w.brand} ${w.model}`, detail: `${fm.front.dia}x${fm.front.width} ET${fm.front.offset}${fm.rear ? ` / ${fm.rear.dia}x${fm.rear.width} ET${fm.rear.offset}` : ""} · ${v!.bolt} · ${fin}`, qty: 4, low: pf * 2 + pr * 2, high: Math.round((pf * 2 + pr * 2) * 1.05), install: [100, 180], fit: "fits", reason: f.reason, source: "Retailer price", buy: `${w.brand} ${w.model} ${v!.make} ${v!.model} ${v!.gen}`, partId: w.id });
+      const tf = t.base + t.pricePerInch * fm.front.dia, tr = t.base + t.pricePerInch * (fm.rear?.dia ?? fm.front.dia);
+      L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${fm.front.tire}${fm.rear ? ` / ${fm.rear.tire}` : ""} · factory sizes`, qty: 4, low: tf * 2 + tr * 2, high: Math.round((tf * 2 + tr * 2) * 1.12), install: [0, 0], fit: "fits", reason: "Factory tyre sizes for this set", source: "Est. retail", buy: `${t.brand} ${t.model} ${fm.front.tire}`, partId: t.id });
+    } else {
+    L.push({ cat: "wheels", name: `${w.brand} ${w.model}`, detail: vr ? `${vr.dia}x${vr.width} ET${vr.offset} · ${vr.bolt} · ${fin}` : `${c.wheel.dia} in`, qty: 4, low: p * 4, high: Math.round(p * 4 * 1.08), install: [100, 180], fit: f.status, reason: f.reason, source: "Est. retail", buy: `${w.brand} ${w.model} ${c.wheel.dia}`, partId: w.id });
     const rec = recommendTire(v, c.wheel.dia, vr?.width ?? 9);
     const tp = t.base + t.pricePerInch * c.wheel.dia;
+    if (c.partMeta?.["pick:wheels"] && v?.oeRear) {
+      const tf = t.base + t.pricePerInch * v.oe.dia, tr = t.base + t.pricePerInch * v.oeRear.dia;
+      L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${v.oe.tire} / ${v.oeRear.tire} · factory sizes`, qty: 4, low: tf * 2 + tr * 2, high: Math.round((tf * 2 + tr * 2) * 1.12), install: [0, 0], fit: "fits", reason: "Wheel set is made in the factory sizes", source: "Est. retail", buy: `${t.brand} ${t.model} ${v.oe.tire}`, partId: t.id });
+    } else
     L.push({ cat: "tires", name: `${t.brand} ${t.model}`, detail: `${rec.size} · ${rec.diffPct >= 0 ? "+" : ""}${rec.diffPct}% vs factory`, qty: 4, low: tp * 4, high: Math.round(tp * 4 * 1.12), install: [0, 0], fit: Math.abs(rec.diffPct) <= 3 ? (v ? "fits" : "nodata") : "confirm", reason: `Overall diameter ${rec.diffPct >= 0 ? "+" : ""}${rec.diffPct}%`, source: "Est. retail", buy: `${t.brand} ${t.model} ${rec.size}`, partId: t.id });
+    }
     L.push({ cat: "wheels", name: "Lug nuts / bolts (conical seat)", detail: "Aftermarket wheels usually need 60° seat hardware", qty: 1, low: 70, high: 110, install: [0, 0], fit: v ? "fits" : "nodata", reason: "Shop matches thread size to your hubs", source: "Est. retail", buy: "conical seat lug nuts kit" });
     if (vr && v && vr.cb - v.centerBore > 0.2) L.push({ cat: "wheels", name: "Hub-centric rings", detail: `${vr.cb} → ${v.centerBore} mm`, qty: 4, low: 20, high: 35, install: [0, 0], fit: "fits", reason: "Matches center bore", source: "Est. retail", buy: `hub centric rings ${vr.cb} ${v.centerBore}` });
     L.push({ cat: "wheels", name: "TPMS transfer & relearn", detail: "Move factory sensors to new wheels", qty: 1, low: 40, high: 100, install: [0, 0], fit: v ? "fits" : "nodata", reason: "Service", source: "Shop average" });
