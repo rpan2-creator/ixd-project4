@@ -183,25 +183,24 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
   return (
     <>
       <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive || path === "/" ? "py-2" : "py-4"}`}>
-        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" && !scrolled ? "py-3" : scrolled || immersive || path === "/" ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
-          <Link href="/" className="flex items-center gap-2 pl-1" data-cursor="hover" aria-label="OFFSET home">
-            <Wordmark tone="dark" />
+        <div className={`mx-auto grid max-w-[1500px] grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${scrolled || immersive ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
+          <div className="hidden min-w-0 md:block"><HubNav /></div>
+          <div className="md:hidden"><CarChip /></div>
+          <Link href="/" className="flex justify-center" data-cursor="hover" aria-label="OFFSET home">
+            <Wordmark tone="dark" stacked />
           </Link>
-          <div className="hidden md:block">
-            <HubNav />
-          </div>
-          <div className="flex items-center gap-2">
-            <CarChip />
+          <div className="flex items-center justify-end gap-2">
+            <div className="hidden md:block"><CarChip /></div>
             <button onClick={onAdvisor} className="group hidden items-center gap-2 rounded-full border border-line2 px-3 py-2 text-xs text-muted transition hover:border-fuchsia-400/50 hover:text-ink lg:flex" data-cursor="hover">
               <Sparkles size={14} className="text-fuchsia-300 transition group-hover:rotate-12" />
-              Advisor
+              Ask AI
               <kbd className="rounded bg-white/10 px-1.5 font-mono text-[10px]">⌘K</kbd>
             </button>
-            <Link href="/plan" className="hidden rounded-full bg-white/5 px-3 py-2 text-xs hairline hover:bg-white/10 sm:block" data-cursor="hover">
+            <Link href="/plan" className="hidden rounded-full bg-white/5 px-3 py-2 text-xs hairline hover:bg-white/10 xl:block" data-cursor="hover">
               My plan{h && saved > 0 && <span className="ml-1 font-mono text-accent">{saved}</span>}
             </Link>
-            <button onClick={() => setOpen(true)} className="rounded-full p-2 hairline md:hidden" aria-label="Open menu">
-              <Menu size={16} />
+            <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-full px-2 py-2 text-[10px] uppercase tracking-[0.25em] text-white/80 hover:text-white" aria-label="Open menu">
+              <span className="hidden sm:inline">Menu</span><Menu size={16} />
             </button>
           </div>
         </div>
@@ -214,18 +213,21 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
                 <X />
               </button>
             </div>
-            <div className="mt-8 flex flex-col gap-2">
-              {[...HUB, { href: "/plan", label: "My builds" }].map((n, i) => ({ ...n, k: `0${i + 1}` })).map((n, i) => (
-                <motion.div key={n.href} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + i * 0.06 }}>
-                  <Link href={n.href} className="flex items-baseline justify-between border-b border-line py-4">
-                    <span className="font-display text-2xl">{n.label}</span>
-                    <span className="font-mono text-sm text-muted">{n.k}</span>
-                  </Link>
-                </motion.div>
-              ))}
-              <button onClick={() => { setOpen(false); onAdvisor(); }} className="mt-6 flex items-center gap-2 text-fuchsia-300">
-                <Sparkles size={16} /> Advisor
-              </button>
+            <div className="mx-auto mt-4 grid max-w-[1400px] gap-10 md:mt-10 md:grid-cols-[1.4fr_1fr]">
+              <div className="flex flex-col">
+                {[{ href: "/garage", label: "My garage", sub: "Your cars, exact spec" }, { href: "/preview?tab=configure", label: "Studio", sub: "Fit real parts in 3D" }, { href: "/inspiration", label: "Real builds", sub: "Inspiration for your car" }, { href: "/parts", label: "Parts", sub: "Library, fitment, prices" }, { href: "/cost", label: "Quote & shops", sub: "Budget, labour, installers" }, { href: "/plan", label: "My plan", sub: "Saved builds & status" }].map((n, i) => (
+                  <motion.div key={n.href} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 + i * 0.06, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
+                    <Link href={n.href} className="group flex items-baseline justify-between gap-4 border-b border-white/10 py-3 md:py-4">
+                      <span className="font-editorial text-[38px] leading-none transition group-hover:translate-x-3 group-hover:italic md:text-[64px]">{n.label}</span>
+                      <span className="hidden text-[11px] uppercase tracking-[0.2em] text-white/40 sm:block">{String(i + 1).padStart(2, "0")} · {n.sub}</span>
+                    </Link>
+                  </motion.div>
+                ))}
+              </div>
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="flex flex-col justify-end gap-4 text-[13px] text-white/60">
+                <button onClick={() => { setOpen(false); onAdvisor(); }} className="flex items-center gap-3 rounded-2xl border border-fuchsia-400/30 bg-fuchsia-500/10 p-4 text-left text-fuchsia-100"><Sparkles size={18} /><span><span className="block font-semibold">Ask OFFSET AI</span>Find builds, compare parts, plan to a budget</span></button>
+                <p>Every car in your garage keeps its own builds. Parts are filtered to your exact generation and trim.</p>
+              </motion.div>
             </div>
           </motion.div>
         )}
@@ -277,21 +279,29 @@ function BuildBar() {
   );
 }
 
-/** Mark: two slanted bars, the second dropped — a stance "offset". */
+/** Mark: a sharp peak whose right flank is stepped down — the "offset". */
 export function Logo({ size = 22, tone = "dark" }: { size?: number; tone?: "dark" | "light" }) {
   const ink = tone === "light" ? "#17171c" : "var(--text)";
   return (
-    <svg width={size * 1.25} height={size} viewBox="0 0 35 28" aria-hidden>
-      <polygon points="10,0 19,0 12,22 3,22" fill={ink} />
-      <polygon points="23,6 32,6 25,28 16,28" fill="var(--accent)" />
+    <svg width={size * 1.5} height={size} viewBox="0 0 36 24" aria-hidden>
+      <path d="M1 23 L13.5 1.5 L16.6 1.5 L5.2 23 Z" fill={ink} />
+      <path d="M17.6 6.5 L20.7 6.5 L35 23 L30.6 23 Z" fill="var(--accent)" />
     </svg>
   );
 }
-export function Wordmark({ tone = "dark", size = 22 }: { tone?: "dark" | "light"; size?: number }) {
+export function Wordmark({ tone = "dark", size = 22, stacked = false }: { tone?: "dark" | "light"; size?: number; stacked?: boolean }) {
+  const txt = tone === "light" ? "text-[#17171c]" : "text-ink";
+  if (stacked)
+    return (
+      <span className="flex flex-col items-center gap-1">
+        <Logo size={size * 0.72} tone={tone} />
+        <span className={`text-[9.5px] font-medium tracking-[0.55em] ${txt}`} style={{ marginRight: "-0.55em" }}>OFFSET</span>
+      </span>
+    );
   return (
     <span className="flex items-center gap-2.5">
-      <Logo size={size * 0.8} tone={tone} />
-      <span className={`text-[15px] font-black italic tracking-[0.22em] ${tone === "light" ? "text-[#17171c]" : "text-ink"}`} style={{ fontStretch: "125%" }}>OFFSET</span>
+      <Logo size={size * 0.72} tone={tone} />
+      <span className={`text-[12px] font-medium tracking-[0.5em] ${txt}`}>OFFSET</span>
     </span>
   );
 }
