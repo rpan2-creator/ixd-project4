@@ -364,8 +364,21 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   }
   const mats: CarAnalysis["mats"] = { paint: [], glass: [], tails: [], heads: [], interior: [], exhaust: [], trim: [] };
   const by = (names?: string[]) => (mt: THREE.Material) => !!names?.includes(mt.name);
+  // some exports mark EVERY material as alpha-blended/transmissive; when most of the car is like that,
+  // everything that isn't named glass/lamp is really opaque
+  const seeThrough = (mt: THREE.Material) => { const x = mt as THREE.MeshPhysicalMaterial; return (x.transparent && x.opacity < 0.9) || (x.transmission ?? 0) > 0; };
+  let blendTris = 0, allTris = 0;
+  for (const [mt, u] of usage) { allTris += u.tris; if (seeThrough(mt) && !GLASS_RE.test(cn(mt))) blendTris += u.tris; }
+  const allBlend = allTris > 0 && blendTris / allTris > 0.6;
   for (const [mt, u] of usage) {
     const s = mt as THREE.MeshPhysicalMaterial;
+    if (allBlend && seeThrough(mt) && !GLASS_RE.test(cn(mt)) && !TAIL_RE.test(cn(mt)) && !HEAD_RE.test(cn(mt))) {
+      s.transparent = false;
+      s.opacity = 1;
+      s.transmission = 0;
+      s.depthWrite = true;
+      s.needsUpdate = true;
+    }
     // broken exports: everything alpha-blended. Opaque-named materials become opaque again.
     if ((s.transparent || (s.transmission ?? 0) > 0) && !GLASS_RE.test(cn(mt)) && OPAQUE_RE.test(cn(mt)) && !TAIL_RE.test(cn(mt))) {
       s.transparent = false;
