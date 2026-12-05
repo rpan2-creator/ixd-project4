@@ -14,7 +14,7 @@ import { useHydrated } from "@/components/ui";
    prices, what they do, and one tap to see them on your car. */
 
 const ASK: Record<string, string[]> = {
-  wheels: ["Which front and rear sizes and offsets are you selling for my car?", "Do I need hub-centric rings or new lug bolts?", "Will it clear my brakes (Z51 / big brake kit)?"],
+  wheels: ["Which front and rear sizes and offsets are you selling for my car?", "Do I need hub-centric rings or new lug bolts?", "Will it clear my factory brakes — and a big brake kit if I add one later?"],
   height: ["How much drop, and do I need an alignment or camber kit?", "Is the ride OK for daily driving?"],
   brakes: ["Minimum wheel size for this kit?", "Street or track pad compound?"],
   aero: ["Is this made for my exact year and bumper?", "Bolt-on, or drilling / adhesive?", "Pre-preg carbon, wet carbon or ABS?"],
@@ -83,7 +83,7 @@ function Inner() {
         </div>
       </section>
 
-      <div className="sticky top-[78px] z-30 px-3 md:px-10">
+      <div className="sticky top-[64px] z-30 px-3 pt-2 md:px-10">
         <div className="mx-auto max-w-[1500px] space-y-2 rounded-[22px] border border-line bg-[#0e0f12] p-2 shadow-[0_12px_40px_rgba(0,0,0,.5)]">
           <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
             {tabs.map((t) => (

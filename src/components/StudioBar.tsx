@@ -162,6 +162,12 @@ export function effectLine(tab: Tab, name: string, wing?: string): string | null
   return null;
 }
 
+/** Card thumbnails: show the lightest finish so dark wheels don't read as a black disc on the white card. */
+function thumbHex(fs: { hex: string }[]) {
+  const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+  const best = [...fs].sort((a, b) => lum(b.hex) - lum(a.hex))[0]?.hex ?? "#8a8d93";
+  return lum(best) < 0.32 ? "#6a6d73" : best;
+}
 const LOGO_IMG = /logo|placeholder|no[-_]?image|favicon|icon|badge|banner|bogo|_W_|\.svg(\?|$)/i;
 function useParts(cat: Category | null) {
   const car = useStore((s) => s.car);
@@ -191,7 +197,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
         const f = wheelFit(w, dia, spec, car?.trim);
         return {
           id: w.id, brand: w.brand, name: `${w.model} · ${w.construction}`, drawn: true,
-          visual: <WheelThumb id={w.id} design={w.design} color={w.finishes[0].hex === "#0e0e10" || w.finishes[0].hex === "#141416" ? "#55575d" : w.finishes[0].hex} size={86} />,
+          visual: <WheelThumb id={w.id} design={w.design} color={thumbHex(w.finishes)} size={86} />,
           high: Math.max(...Object.values(w.priceByDia)) * 4,
           fit: f.status === "fits" ? "fits" : f.status === "nofit" ? "no" : "check", fitNote: f.reason, effect: (() => { const fm = spec ? w.fitments?.[spec.id]?.[0] : undefined; return fm ? `${fm.front.dia}/${fm.rear?.dia ?? fm.front.dia}″ staggered set · ${w.finishes.length} finish${w.finishes.length > 1 ? "es" : ""}` : `${w.sizes[0]}–${w.sizes[w.sizes.length - 1]}″ · ${w.finishes.length} finishes`; })(), url: w.url ?? null,
           low: (() => { const fm = spec ? w.fitments?.[spec.id]?.[0] : undefined; return fm ? (fm.front.price ?? 0) * 2 + (fm.rear?.price ?? fm.front.price ?? 0) * 2 : Math.min(...Object.values(w.priceByDia)) * 4; })(),
