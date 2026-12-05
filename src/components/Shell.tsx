@@ -22,10 +22,10 @@ export const STEPS = [
 
 /* Hub navigation: every area is reachable from anywhere — no forced sequence. */
 export const HUB = [
-  { n: "01", href: "/preview?tab=configure", label: "My garage", match: ["/preview", "/studio", "/garage"] },
-  { n: "02", href: "/inspiration", label: "Real builds", match: ["/inspiration"] },
-  { n: "03", href: "/parts", label: "Parts", match: ["/parts"] },
-  { n: "04", href: "/cost", label: "Quote & shops", match: ["/cost", "/shops", "/plan"] },
+  { n: "01", href: "/garage", label: "My garage", match: ["/garage"] },
+  { n: "02", href: "/preview?tab=configure", label: "Studio", match: ["/preview", "/studio"] },
+  { n: "03", href: "/inspiration", label: "Builds", match: ["/inspiration"] },
+  { n: "04", href: "/parts", label: "Parts", match: ["/parts"] },
 ];
 
 export function nextFor(path: string, hasCar: boolean): { href: string; label: string } {
@@ -183,21 +183,13 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
   return (
     <>
       <motion.header initial={{ y: -80 }} animate={{ y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled || immersive || path === "/" ? "py-2" : "py-4"}`}>
-        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" && !scrolled ? "home-light !max-w-none py-2 !px-[4.5vw]" : scrolled || immersive || path === "/" ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
+        <div className={`mx-auto flex max-w-[1500px] items-center justify-between gap-3 rounded-full px-3 transition-all duration-500 md:px-4 ${path === "/" && !scrolled ? "py-3" : scrolled || immersive || path === "/" ? "glass mx-3 py-1.5 md:mx-6" : "py-2"}`}>
           <Link href="/" className="flex items-center gap-2 pl-1" data-cursor="hover" aria-label="OFFSET home">
-            {path === "/" && !scrolled ? <Logo size={30} tone="light" /> : <Wordmark tone="dark" />}
+            <Wordmark tone="dark" />
           </Link>
           <div className="hidden md:block">
-            <HubNav light={path === "/" && !scrolled} />
+            <HubNav />
           </div>
-          {path === "/" && !scrolled ? (
-            <div className="flex items-center gap-1.5">
-              <RoundIcon href="/garage" label={h && car ? `${car.year} ${car.make} ${car.model}` : "Add your car"} icon={<CarIcon size={14} strokeWidth={1.8} />} />
-              <RoundIcon onClick={onAdvisor} label="Ask the advisor (⌘K)" icon={<Search size={14} strokeWidth={1.8} />} />
-              <RoundIcon href="/cost" label="Quote & shops" icon={<ShoppingCart size={14} strokeWidth={1.8} />} />
-              <RoundIcon href="/plan" label={h && saved ? `My builds (${saved})` : "My builds"} icon={<User size={14} strokeWidth={1.8} />} />
-            </div>
-          ) : (
           <div className="flex items-center gap-2">
             <CarChip />
             <button onClick={onAdvisor} className="group hidden items-center gap-2 rounded-full border border-line2 px-3 py-2 text-xs text-muted transition hover:border-fuchsia-400/50 hover:text-ink lg:flex" data-cursor="hover">
@@ -206,13 +198,12 @@ function Nav({ onAdvisor, immersive }: { onAdvisor: () => void; immersive: boole
               <kbd className="rounded bg-white/10 px-1.5 font-mono text-[10px]">⌘K</kbd>
             </button>
             <Link href="/plan" className="hidden rounded-full bg-white/5 px-3 py-2 text-xs hairline hover:bg-white/10 sm:block" data-cursor="hover">
-              Plans{h && saved > 0 && <span className="ml-1 font-mono text-accent">{saved}</span>}
+              My plan{h && saved > 0 && <span className="ml-1 font-mono text-accent">{saved}</span>}
             </Link>
             <button onClick={() => setOpen(true)} className="rounded-full p-2 hairline md:hidden" aria-label="Open menu">
               <Menu size={16} />
             </button>
           </div>
-          )}
         </div>
       </motion.header>
       <AnimatePresence>

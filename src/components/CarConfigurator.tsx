@@ -11,7 +11,8 @@ import type { VehicleConfig } from "@/app/api/vehicle/config/route";
 import { MyCarScene } from "@/components/MyCarScene";
 
 const YEARS = Array.from({ length: 27 }, (_, i) => 2026 - i);
-type Step = "make" | "model" | "year" | "trim" | "color" | null;
+type Step = "make" | "model" | "gen" | "year" | "trim" | "color" | null;
+type GenRow = { gen: string; chassis?: string | null; year_from: number; year_to: number; body?: string | null; trims: string[]; colours: number; hasModel?: boolean };
 const GENERIC_COLORS: CarColor[] = [
   { name: "Black", hex: "#0b0c0e", finish: "metallic" },
   { name: "White", hex: "#eeeeea" },
@@ -52,6 +53,22 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
   const [saving, setSaving] = useState(false);
   const [vinOpen, setVinOpen] = useState(false);
   const [vcfg, setVcfg] = useState<VehicleConfig | null | "loading">(null);
+  const [ourModels, setOurModels] = useState<string[]>([]);
+  const [gens, setGens] = useState<GenRow[] | null>(null);
+  useEffect(() => {
+    if (!make) return setOurModels([]);
+    let off = false;
+    fetch(`/api/vehicle/gens?make=${encodeURIComponent(make)}`).then((r) => r.json()).then((j) => !off && setOurModels(j.models ?? [])).catch(() => {});
+    return () => { off = true; };
+  }, [make]);
+  useEffect(() => {
+    if (!make || !model) return setGens(null);
+    let off = false;
+    setGens(null);
+    fetch(`/api/vehicle/gens?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}`).then((r) => r.json()).then((j) => !off && setGens(j.gens ?? [])).catch(() => !off && setGens([]));
+    return () => { off = true; };
+  }, [make, model]);
+  const curGen = gens?.find((g) => year >= g.year_from && year <= g.year_to);
 
   const loadCar = (c?: MyCar) => {
     setEditingId(c?.id);
@@ -108,7 +125,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
   const paints = cfgColours.length ? cfgColours : makePaints(make);
   const trims = cfg?.trims.length ? cfg.trims.filter((t) => !t.years?.length || t.years.includes(year)).map((t) => t.name) : spec?.spec?.trims?.map((t) => t.name) ?? [];
   const makes = POPULAR_MAKES.filter((m) => m.toLowerCase().includes(q.toLowerCase()));
-  const modelList = (models ?? []).filter((m) => m.toLowerCase().includes(q.toLowerCase()));
+  const modelList = [...ourModels, ...(models ?? []).filter((m) => !ourModels.some((o) => o.toLowerCase().replace(/[^a-z0-9]/g, "") === m.toLowerCase().replace(/[^a-z0-9]/g, "")))].filter((m) => m.toLowerCase().includes(q.toLowerCase()));
   const preview = useMemo(() => STOCK, []);
 
   const save = () => {
@@ -208,7 +225,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
                   <input ref={(el) => el?.focus({ preventScroll: true })} value={q} onChange={(e) => setQ(e.target.value)} placeholder={step === "make" ? "Search makes" : `Search ${make} models`} className="w-full bg-transparent text-sm outline-none placeholder:text-dim" />
                 </label>
               )}
-              {step !== "make" && step !== "model" && <div className="hud-label flex-1">{step === "year" ? "Model year" : step === "trim" ? `${model} trims${cfg?.gen ? ` · ${cfg.gen}` : ""}` : cfgColours.length ? `${year} ${model} factory colours · ${cfgColours.length}` : `${make} colours`}</div>}
+              {step !== "make" && step !== "model" && <div className="hud-label flex-1">{step === "gen" ? `${make} ${model} · generation` : step === "year" ? `Model year${curGen ? ` · ${curGen.gen}` : ""}` : step === "trim" ? `${model} trims${cfg?.gen ? ` · ${cfg.gen}` : ""}` : cfgColours.length ? `${year} ${model} factory colours · ${cfgColours.length}` : `${make} colours`}</div>}
               <button onClick={() => setStep(null)} className="rounded-full p-2 text-muted hover:text-ink" aria-label="Close"><X size={15} /></button>
             </div>
             {step === "make" && (
@@ -224,48 +241,85 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
               ) : (
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
                   {modelList.map((m) => (
-                    <button key={m} onClick={() => { setModel(m); setTrim(""); setQ(""); setStep("year"); }} className={`rounded-xl px-3 py-3 text-left text-sm transition ${model === m ? "bg-white text-black" : "bg-white/5 hover:bg-white/10"}`}>{m}</button>
+                    <button key={m} onClick={() => { setModel(m); setTrim(""); setColor(undefined); setQ(""); setStep("gen"); }} className={`flex flex-col items-start rounded-xl px-3 py-3 text-left text-sm transition ${model === m ? "bg-white text-black" : "bg-white/5 hover:bg-white/10"}`}>{m}{ourModels.includes(m) && <span className={`mt-0.5 text-[9.5px] ${model === m ? "text-black/50" : "text-accent"}`}>All generations · trims · colours</span>}</button>
                   ))}
                   {!modelList.length && <div className="col-span-full p-3 text-sm text-muted">No {year} {make} models match. Try another year.</div>}
                 </div>
               )
             )}
+            {step === "gen" && (
+              gens === null ? (
+                <div className="flex items-center gap-2 p-4 text-sm text-muted"><Loader2 size={14} className="animate-spin" /> Loading {model} generations…</div>
+              ) : gens.length ? (
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {gens.map((g) => {
+                    const on = curGen?.year_from === g.year_from;
+                    return (
+                      <button key={g.year_from} onClick={() => { setYear(Math.min(g.year_to, Math.max(g.year_from, Math.min(2026, g.year_to)))); setTrim(""); setColor(undefined); setStep("year"); }} className={`rounded-2xl border p-4 text-left transition ${on ? "border-accent bg-accent/10" : "border-line bg-white/[0.03] hover:border-line2"}`}>
+                        <div className="flex items-baseline justify-between gap-3"><span className="font-display text-xl">{g.gen}</span><span className="text-[12px] tabular-nums text-white/60">{g.year_from}–{g.year_to >= 2026 ? "today" : g.year_to}</span></div>
+                        <div className="mt-1 text-[11.5px] text-white/50">{[g.chassis && g.chassis !== g.gen ? g.chassis : null, g.body].filter(Boolean).join(" · ")}</div>
+                        <div className="mt-3 line-clamp-2 text-[11.5px] text-white/70">{g.trims.join(" · ")}</div>
+                        <div className="mt-3 flex gap-3 text-[10.5px] text-white/45"><span>{g.trims.length} trims</span><span>{g.colours} colours</span><span className={g.hasModel ? "text-ok" : "text-warn"}>{g.hasModel ? "3D ready" : "3D coming"}</span></div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-3 text-sm text-muted">We don't hold generation data for the {make} {model} yet — we've noted it. <button onClick={() => setStep("year")} className="text-accent underline">Pick the model year instead</button></div>
+              )
+            )}
             {step === "year" && (
               <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-9">
-                {YEARS.map((y) => (
+                {(curGen ? YEARS.filter((y) => y >= curGen.year_from && y <= curGen.year_to) : YEARS).map((y) => (
                   <button key={y} onClick={() => { setYear(y); setStep(trims.length ? "trim" : "color"); }} className={`rounded-xl py-3 text-sm tabular-nums transition ${year === y ? "bg-accent text-black" : "bg-white/5 hover:bg-white/10"}`}>{y}</button>
                 ))}
               </div>
             )}
             {step === "trim" && (
-              <div className="flex flex-wrap gap-1.5">
-                {trims.map((t) => {
-                  const r = cfg?.trims.find((x) => x.name === t);
-                  return (
-                    <button key={t} onClick={() => { setTrim(t); setStep("color"); }} className={`flex flex-col items-start rounded-2xl px-4 py-2.5 text-left text-sm transition ${trim === t ? "bg-white text-black" : "bg-white/5 hover:bg-white/10"}`}>
-                      <span className="font-semibold">{t}</span>
-                      {r && <span className={`text-[10.5px] ${trim === t ? "text-black/55" : "text-white/45"}`}>{[r.engine?.hp && `${r.engine.hp} hp`, r.drive, r.distinct_body && "own bodywork"].filter(Boolean).join(" · ")}</span>}
-                    </button>
-                  );
-                })}
+              <div className="space-y-2">
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {trims.map((t) => {
+                    const r = cfg?.trims.find((x) => x.name === t);
+                    const on = trim === t;
+                    return (
+                      <button key={t} onClick={() => { setTrim(t); setStep("color"); }} className={`rounded-2xl border p-4 text-left transition ${on ? "border-accent bg-accent/10" : "border-line bg-white/[0.03] hover:border-line2"}`}>
+                        <div className="flex items-baseline justify-between gap-2"><span className="text-[15px] font-semibold">{t}</span>{r?.distinct_body && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9.5px] uppercase tracking-wider text-white/70">Own bodywork</span>}</div>
+                        {r?.price_usd ? <div className="mt-0.5 text-[11.5px] text-white/55">From ${r.price_usd.toLocaleString()}</div> : null}
+                        <div className="mt-2 flex flex-wrap gap-1">{[r?.drive, r?.engine?.aspiration, r?.trans?.split(" / ")[0]].filter(Boolean).map((c) => <span key={c} className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] text-white/70">{c}</span>)}</div>
+                        <div className="mt-3 grid grid-cols-3 gap-2">
+                          {[[r?.engine?.hp, "hp"], [r?.zero60_s, "s 0–60"], [r?.engine?.tq_lbft, "lb-ft"]].map(([v, l]) => <div key={String(l)}><div className="text-[17px] font-semibold tabular-nums">{v ?? "—"}</div><div className="text-[9.5px] text-white/45">{l}</div></div>)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
                 <input placeholder="Other trim…" defaultValue={trims.includes(trim) ? "" : trim} onBlur={(e) => e.target.value && setTrim(e.target.value)} className="rounded-full bg-white/5 px-4 py-2.5 text-sm outline-none placeholder:text-dim" />
                 {vcfg === "loading" && <span className="flex items-center gap-2 px-2 text-xs text-muted"><Loader2 size={12} className="animate-spin" /> Loading every {model} trim…</span>}
               </div>
             )}
             {step === "color" && (
               <div className="space-y-3">
-                <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-9">
-                  {(paints.length ? paints : GENERIC_COLORS).map((p) => {
-                    const on = color?.hex === p.hex;
-                    return (
-                      <button key={p.name} onClick={() => setColor(p)} className="flex flex-col items-center gap-1.5" aria-pressed={on}>
-                        <motion.span animate={{ scale: on ? 1.12 : 1 }} className={`block h-12 w-12 rounded-full border-2 ${on ? "border-accent" : "border-white/15"}`} style={{ background: `radial-gradient(circle at 30% 25%, #ffffff70, ${p.hex} 50%, #000 125%)` }} />
-                        <span className="text-center text-[10px] leading-tight text-white/70">{p.name}</span>
-                        {"extra" in p && (p as { extra?: number }).extra ? <span className="text-[9px] text-white/40">+${(p as { extra?: number }).extra!.toLocaleString()}</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
+                {(() => {
+                  const list = (paints.length ? paints : GENERIC_COLORS) as (CarColor & { extra?: number })[];
+                  const groups: [string, (CarColor & { extra?: number })[]][] = [["Solid", list.filter((p) => p.finish === "gloss")], ["Metallic & pearl", list.filter((p) => p.finish === "metallic" || !p.finish)], ["Matte", list.filter((p) => p.finish === "matte")]].filter(([, l]) => (l as unknown[]).length) as [string, (CarColor & { extra?: number })[]][];
+                  return groups.map(([g, l]) => (
+                    <div key={g}>
+                      <div className="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-white/50">{g} <span className="rounded-full bg-white/10 px-1.5 text-[10px]">{l.length}</span></div>
+                      <div className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-9">
+                        {l.map((p) => {
+                          const on = color?.hex === p.hex && color?.name === p.name;
+                          return (
+                            <button key={p.name} onClick={() => setColor(p)} className="flex flex-col items-center gap-1.5" aria-pressed={on}>
+                              <motion.span animate={{ scale: on ? 1.12 : 1 }} className={`block h-12 w-12 rounded-full border-2 ${on ? "border-accent" : "border-white/15"}`} style={{ background: p.finish === "matte" ? p.hex : `radial-gradient(circle at 30% 25%, #ffffff70, ${p.hex} 50%, #000 125%)` }} />
+                              <span className="text-center text-[10px] leading-tight text-white/70">{p.name}</span>
+                              <span className="text-[9px] text-white/40">{p.extra ? `+$${p.extra.toLocaleString()}` : "$0"}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ));
+                })()}
                 <label className="flex items-center gap-3 text-xs text-muted">
                   Not listed? <input type="color" value={color?.hex ?? "#333333"} onChange={(e) => setColor({ name: "Custom", hex: e.target.value, finish: "metallic" })} className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent" />
                 </label>
@@ -281,6 +335,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
           <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto">
             <Card id="make" label="Make" value={make || "Choose"} />
             <Card id="model" label="Model" value={model || "Choose"} disabled={!make} />
+            <Card id="gen" label="Generation" value={curGen?.gen ?? (gens?.length ? "Choose" : "—")} disabled={!model} />
             <Card id="year" label="Year" value={year} disabled={!model} />
             <Card id="trim" label="Trim" value={trim || "Optional"} disabled={!model} />
             <Card id="color" label="Colour" value={<span className="flex items-center gap-2">{color && <span className="h-3.5 w-3.5 rounded-full border border-white/30" style={{ background: color.hex }} />}{color?.name ?? "Choose"}</span>} disabled={!model} />
