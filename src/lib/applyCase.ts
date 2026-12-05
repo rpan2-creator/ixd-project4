@@ -5,6 +5,8 @@ export type ApplyResult = {
   wheel?: { id: string; dia: number; finish: string } | null;
   paint?: { hex: string; name: string; finish: BuildConfig["paint"]["finish"] } | null;
   aero?: { lip?: string | null; skirts?: string | null; diffuser?: string | null; wing?: string | null };
+  /** generic fitted aero (shaped to the user's car) when the build's exact kit isn't in the library */
+  aeroOn?: { lip?: boolean; skirts?: boolean; diffuser?: boolean; wing?: BuildConfig["aero"]["wing"] };
   height?: string | null; tint?: string | null; exhaust?: string | null; tips?: string | null; caliper?: string | null; tails?: string | null;
   matched?: { part: string; as: string }[];
   unmatched?: string[];
@@ -28,6 +30,11 @@ export function applyMapping(base: BuildConfig, m: ApplyResult, fresh = true): B
     picks[slot] = p.id;
     if (slot === "wing") c.aero.wing = p.wing ?? "gtwing";
     else c.aero[slot] = true;
+  }
+  if (m.aeroOn) {
+    for (const slot of ["lip", "skirts", "diffuser"] as const) if (m.aeroOn[slot] && !picks[slot]) c.aero[slot] = true;
+    if (m.aeroOn.wing && m.aeroOn.wing !== "none" && !picks.wing) c.aero.wing = m.aeroOn.wing;
+    c.aero.trim = "carbon";
   }
   if (Object.keys(picks).length) {
     c.aero.picks = picks;

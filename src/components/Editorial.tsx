@@ -8,7 +8,7 @@ import type { MyCar } from "@/lib/store";
 import { useStore } from "@/lib/store";
 import { MyCarScene } from "@/components/MyCarScene";
 import { AnyCar } from "@/components/three/AnyCar";
-import { HeadlightsOn, NeonTubes } from "@/components/three/Reveal";
+import { HeadlightsOn } from "@/components/three/Reveal";
 import { Logo } from "@/components/Shell";
 import { useHydrated } from "@/components/ui";
 import { proxied } from "@/lib/img";
@@ -18,12 +18,14 @@ import { proxied } from "@/lib/img";
    "our approach" full-bleed → stacked category screens → top-down "Ordinary ends here" →
    horizontal "previous builds" → line-up marquee → "Are you ready to refuse". */
 
-const HERO: MyCar = { year: 2020, make: "Nissan", model: "GT-R", trim: "NISMO", specSource: "curated", location: "", mods: [], modelId: "3ed145f2-2363-44cd-9875-49c2217cf674", color: { name: "Solid Red", hex: "#b3121b", finish: "gloss" } };
+// The demo car: a 2022 Corvette Stingray in Torch Red on its C8 fitment wheels, lowered, with a fitted carbon aero kit.
+const HERO: MyCar = { year: 2022, make: "Chevrolet", model: "Corvette", trim: "Stingray 2LT", specSource: "curated", location: "", mods: [], specId: "chevy-corvette-c8", modelId: "60ee2f5a-e60c-4881-ad6e-dc9ea457952a", color: { name: "Torch Red", hex: "#b5121b", finish: "gloss" } };
+const CDN = "https://gduhdsoenywxlcmefueb.supabase.co/storage/v1/object/public/car-models/sketchfab/";
 const SIDE = {
-  left: "https://gduhdsoenywxlcmefueb.supabase.co/storage/v1/object/public/car-models/sketchfab/980a52a5031a4b07a0f206b82ebb1275.glb",
-  right: "https://gduhdsoenywxlcmefueb.supabase.co/storage/v1/object/public/car-models/sketchfab/7d3b9ae0f8014d58a9e8547b5c29aef9.glb",
+  left: { url: `${CDN}7d3b9ae0f8014d58a9e8547b5c29aef9.glb`, hex: "#a9adb3", hints: undefined },
+  right: { url: `${CDN}ab5cb316fba1425ab5ed38661ecb0c27.glb`, hex: "#14161a", hints: { paint: ["m4car_body1.006", "m4car_bodykit1.006", "m4car_hood1.006"] } },
 };
-const HERO_CFG: BuildConfig = { ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, height: "coilovers", aero: { ...STOCK.aero, lip: true, trim: "carbon", picks: { lip: "adro-lip" } } };
+const HERO_CFG: BuildConfig = { ...STOCK, wheel: { id: "vossen-hf5", dia: 19, finish: "black" }, height: "springs", aero: { ...STOCK.aero, lip: true, skirts: true, diffuser: true, trim: "carbon" } };
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /** Hand-picked real build photos from the cases library. */
@@ -82,13 +84,13 @@ function ScrollWord({ w, p, a, b }: { w: string; p: MotionValue<number>; a: numb
 function Img({ src, className = "" }: { src: string; className?: string }) {
   return <img src={proxied(src)} alt="" loading="lazy" draggable={false} className={`h-full w-full object-cover ${className}`} />;
 }
-function SideCar({ url, x, z, ry, hex }: { url: string; x: number; z: number; ry: number; hex: string }) {
+function SideCar({ url, x, z, ry, hex, hints }: { url: string; x: number; z: number; ry: number; hex: string; hints?: { paint: string[] } }) {
   const [go, setGo] = useState(false);
   useEffect(() => { const t = setTimeout(() => setGo(true), 1800); return () => clearTimeout(t); }, []);
   if (!go) return null;
   return (
     <group position={[x, 0, z]} rotation={[0, ry, 0]}>
-      <Suspense fallback={null}><AnyCar url={url} config={STOCK} baseColor={hex} baseFinish="metallic" /></Suspense>
+      <Suspense fallback={null}><AnyCar url={url} hints={hints} config={STOCK} baseColor={hex} baseFinish="metallic" /></Suspense>
     </group>
   );
 }
@@ -152,11 +154,10 @@ function Hero({ start }: { start: { href: string; label: string } }) {
     <section ref={ref} className="relative h-[230svh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <motion.div className="absolute inset-0">
-          <MyCarScene sceneRef={cam} forCar={HERO} config={HERO_CFG} className="h-full w-full" mode="reveal" initial="heroLine" fov={30} scrollZoom={false} interactive={false}>
-            <NeonTubes />
+          <MyCarScene sceneRef={cam} forCar={HERO} config={HERO_CFG} className="h-full w-full" mode="hero" initial="heroLine" fov={30} scrollZoom={false} interactive={false}>
             <HeadlightsOn />
-            <SideCar url={SIDE.left} x={-3.05} z={1.1} ry={0.18} hex="#141518" />
-            <SideCar url={SIDE.right} x={3.05} z={1.1} ry={-0.18} hex="#8c8f94" />
+            <SideCar {...SIDE.left} x={-3.05} z={1.1} ry={0.18} />
+            <SideCar {...SIDE.right} x={3.05} z={1.1} ry={-0.18} />
           </MyCarScene>
         </motion.div>
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_60%,transparent_30%,rgba(7,7,8,.85)_100%)]" />

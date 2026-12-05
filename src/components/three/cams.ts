@@ -1,4 +1,4 @@
-export type SceneMode = "studio" | "showroom" | "night" | "paper" | "garage" | "reveal";
+export type SceneMode = "studio" | "showroom" | "night" | "paper" | "garage" | "reveal" | "hero";
 export type CamPreset = "front" | "side" | "rear" | "wheel" | "top" | "hero" | "profile" | "showcase" | "profileLow" | "config" | "gt" | "exhaust" | "engine" | "revealFar" | "revealLow" | "heroLine" | "heroIn" | "rvFront" | "rvSide" | "rvRear" | "rvHigh" | "rvFlare" | "rvEnd";
 
 export const CAMS: Record<CamPreset, { pos: [number, number, number]; target: [number, number, number]; label: string }> = {

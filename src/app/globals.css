@@ -53,7 +53,9 @@ body {
 }
 
 .font-display { font-family: var(--font-display); font-stretch: 125%; font-weight: 700; letter-spacing: -0.01em; text-transform: uppercase; line-height: 0.95; }
-.font-editorial { font-family: "Instrument Serif", "Times New Roman", serif; font-weight: 400; letter-spacing: -0.015em; line-height: 0.98; }
+.font-editorial { font-family: var(--font-display); font-weight: 600; font-stretch: 110%; letter-spacing: -0.04em; line-height: 0.94; }
+/* the "second voice" of a headline: same family, lighter and quieter instead of serif italics */
+.font-editorial .italic, .font-editorial.italic, .font-editorial i { font-style: normal; font-weight: 300; color: color-mix(in srgb, currentColor 62%, transparent); }
 .font-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; letter-spacing: 0; }
 .font-cond { font-stretch: 75%; }
 body { font-stretch: 100%; font-feature-settings: "ss01"; }

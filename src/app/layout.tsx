@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Shell } from "@/components/Shell";
-import "@fontsource/instrument-serif/400.css";
-import "@fontsource/instrument-serif/400-italic.css";
 
 export const metadata: Metadata = {
   title: "OFFSET — See it on your car. Know it fits. Know what it costs.",

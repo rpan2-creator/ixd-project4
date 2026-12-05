@@ -1,9 +1,11 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Bookmark, BookmarkCheck, Box, Check, ExternalLink, Loader2, Search, Sparkles, X } from "lucide-react";
 import { applyMapping, type ApplyResult } from "@/lib/applyCase";
+import { STOCK, lineItems, totals, usd } from "@/lib/build";
+import { useSpec } from "@/lib/store";
 import { CATEGORIES } from "@/lib/catalog";
 import { useStore } from "@/lib/store";
 import { proxied } from "@/lib/img";
@@ -27,6 +29,9 @@ export type CaseItem = {
   categories?: string[];
   styles?: string[];
   vehicle?: string | null;
+  /** precomputed mapping onto our 3D catalog (curated builds) — applies instantly, no AI call */
+  config?: ApplyResult | null;
+  source?: string | null;
 };
 
 export const caseCost = (c: CaseItem) => {
@@ -105,6 +110,7 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
       router.push("/garage");
       return;
     }
+    if (c.config) return setState({ busy: false, res: c.config });
     setState({ busy: true });
     try {
       const r = await fetch("/api/ai/apply", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ case: c, car }) });
@@ -128,6 +134,16 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
     router.push("/preview?tab=configure");
   };
   const sameCar = !!car && !!c?.model && c.model.toLowerCase() === car.model.toLowerCase();
+  const spec = useSpec();
+  // what this look costs on the user's own car, priced from our parts data (parts + labour + alignment)
+  const est = useMemo(() => {
+    if (!c?.config || !spec) return null;
+    const t = totals(lineItems(applyMapping(STOCK, c.config, true), spec, car?.trim));
+    return t.high > 0 ? t : null;
+  }, [c?.config, spec, car?.trim]);
+  const sk = c ? sourceKind(c.url) : "other";
+  const srcLabel = { maker: "Maker / tuner gallery", forum: "Owner forum", editorial: "Editorial feature", video: "Video", other: "Web" }[sk];
+  const sizes = !!c?.parts?.some((p) => /\d{2}x\d|\d{3}\/\d{2}/.test(p));
 
   return (
     <AnimatePresence>
@@ -174,15 +190,31 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div className="rounded-2xl p-4 hairline">
                   <div className="hud-label">Parts listed</div>
                   <div className="mt-1 text-2xl font-semibold tabular-nums">{c.parts?.length ?? 0}</div>
                 </div>
                 <div className="rounded-2xl p-4 hairline">
                   <div className="hud-label">Reported cost</div>
-                  <div className="mt-1 text-2xl font-semibold tabular-nums">{c.cost_text ?? "—"}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{c.cost_text ?? <span className="text-base text-muted">Not reported</span>}</div>
                 </div>
+                <div className="rounded-2xl p-4 hairline">
+                  <div className="hud-label">This look on {car ? `your ${car.model}` : "your car"}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums text-accent2">{est ? `${usd(est.low)}–${usd(est.high)}` : <span className="text-base text-muted">{car ? "—" : "Add your car"}</span>}</div>
+                  {est && <div className="mt-0.5 text-[10px] text-dim">est. parts + labour</div>}
+                </div>
+              </div>
+
+              {/* how complete and trustworthy this build's data is */}
+              <div className="rounded-2xl p-4 hairline">
+                <div className="hud-label mb-2">Build data</div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12px]">
+                  {[[pics.length > 0 || !!c.video_id, `${pics.length || (c.video_id ? 1 : 0)} photo${pics.length === 1 ? "" : "s"}${c.video_id ? " + video" : ""}`], [(c.parts?.length ?? 0) > 0, "Part list"], [sizes, "Wheel / tyre sizes"], [!!c.cost_text, "Cost reported"], [!!c.config, "Mapped to the 3D Studio"]].map(([ok, l]) => (
+                    <span key={String(l)} className={`flex items-center gap-1.5 ${ok ? "text-ink" : "text-dim"}`}>{ok ? <Check size={12} className="text-ok" /> : <X size={12} />} {l}</span>
+                  ))}
+                </div>
+                <div className="mt-2 text-[11px] text-muted">Source: {srcLabel} · {c.site}{c.source === "curated" ? " · reviewed by OFFSET" : " · not reviewed"}. Same model doesn&apos;t guarantee fitment on your trim — we check every part against your car in the Studio.</div>
               </div>
 
               {c.parts?.length ? (
@@ -207,7 +239,7 @@ export function CaseDrawer({ c, onClose }: { c: CaseItem | null; onClose: () => 
                     <div className="font-semibold">Put this build on {car ? `your ${car.model}` : "your car"}</div>
                     <p className="mt-1 text-xs text-muted">
                       {car ? (sameCar ? "Same model as yours — " : `This build is on a ${c.model ?? "different car"}. `) : ""}
-                      AI matches each part to our catalog (wheel brand and size, colour, aero, ride height) and loads it onto your 3D model. Fitment is then checked against your car.
+                      {c.config ? "Each part is already matched to the closest version made for your car — colour, wheels, aero, ride height, exhaust." : "We match each part to our catalog (wheel brand and size, colour, aero, ride height) and load it onto your 3D model."} Only parts that fit your car are used.
                     </p>
                     {state.err && <div className="mt-2 text-xs text-bad">{state.err}</div>}
                     {state.res && (

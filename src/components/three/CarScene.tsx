@@ -46,6 +46,8 @@ const SCENES: Record<SceneMode, { bg: string; floor: string; mix: number; strips
   paper: { bg: "#dedde5", floor: "#dedde5", mix: 0, strips: "#ffffff", ambient: 0.3 },
   garage: { bg: "#0b0b0d", floor: "#101012", mix: 6, strips: "#ffffff", ambient: 0.12 },
   reveal: { bg: "#050506", floor: "#0a0a0b", mix: 9, strips: "#ffffff", ambient: 0.04 },
+  // home hero: dark photo studio — real HDRI reflections, overhead softbox strips, polished floor
+  hero: { bg: "#0c0c0e", floor: "#0d0d0f", mix: 5, strips: "#ffffff", ambient: 0.1 },
 };
 
 export type SceneHandle = { goto: (p: CamPreset) => void; rotate: (deg: number) => void; cine: (p: CamPreset, seconds: number, rotateDeg?: number) => void; jump: (p: CamPreset) => void; blend: (a: CamPreset, b: CamPreset, t: number) => void };
@@ -88,7 +90,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     document.addEventListener("visibilitychange", upd);
     return () => { io.disconnect(); document.removeEventListener("visibilitychange", upd); };
   }, []);
-  const hdri = useStudioHdri(mode === "garage" || mode === "showroom" || mode === "studio" || mode === "paper");
+  const hdri = useStudioHdri(mode === "hero" || mode === "garage" || mode === "showroom" || mode === "studio" || mode === "paper");
   const shadowKey = useMemo(() => JSON.stringify([config?.height, config?.wheel, config?.aero, car?.url]) + (autoRotate ? "|spin" : ""), [config?.height, config?.wheel, config?.aero, car?.url, autoRotate]);
   // close-ups aimed from the measured car (wheel position differs per model), the rest from the presets
   const sceneObj = useRef<THREE.Scene | null>(null);
@@ -135,7 +137,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
   return (
     <div className={className} ref={wrap}>
       <div className="relative h-full w-full">
-      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.AgXToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : 1.25 }}>
+      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.AgXToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : mode === "hero" ? 1.1 : 1.25 }}>
         <AspectFov base={fov} />
         <GrabScene into={sceneObj} />
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
@@ -147,7 +149,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           <Suspense fallback={null}>
             <Car config={config} autoRotate={autoRotate} car={car} noDemo={noDemo} />
           </Suspense>
-          {mode === "paper" ? <PaperFloor shadowKey={shadowKey} /> : <Floor color={s.floor} mix={s.mix} wet={mode === "reveal"} shadowKey={shadowKey} />}
+          {mode === "paper" ? <PaperFloor shadowKey={shadowKey} /> : <Floor color={s.floor} mix={s.mix} wet={mode === "reveal" || mode === "hero"} shadowKey={shadowKey} />}
           {!bare && !light && mode !== "reveal" && <Strips color={s.strips} mode={mode} />}
           {!bare && mode !== "paper" && mode !== "reveal" && <Backdrop mode={mode} />}
           {children}
@@ -180,7 +182,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           smoothTime={0.6}
           dollySpeed={0.5}
         />
-        <EnvK k={mode === "reveal" ? 0.3 : mode === "garage" ? 0.55 : mode === "showroom" ? 0.75 : 0.9} />
+        <EnvK k={mode === "hero" ? 0.8 : mode === "reveal" ? 0.3 : mode === "garage" ? 0.55 : mode === "showroom" ? 0.75 : 0.9} />
         {fx && fxOk && (
           <EffectComposer multisampling={0} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.6} distanceFalloff={0.8} intensity={2.2} />
@@ -286,7 +288,7 @@ function Strips({ color, mode }: { color: string; mode: SceneMode }) {
     <group>
       {[-1.8, 0, 1.8].map((z, i) => (
         <mesh key={z} position={[0, 5.2, z]} rotation={[Math.PI / 2, 0, i === 1 ? 0.2 : -0.15]}>
-          <planeGeometry args={[7, 0.09]} />
+          <planeGeometry args={[mode === "hero" ? 13 : 7, mode === "hero" ? 0.12 : 0.09]} />
           <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
       ))}
