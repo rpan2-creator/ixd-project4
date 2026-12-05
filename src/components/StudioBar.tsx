@@ -162,7 +162,7 @@ export function effectLine(tab: Tab, name: string, wing?: string): string | null
   return null;
 }
 
-const LOGO_IMG = /logo|placeholder|no[-_]?image|favicon|icon|badge|banner|\.svg(\?|$)/i;
+const LOGO_IMG = /logo|placeholder|no[-_]?image|favicon|icon|badge|banner|bogo|_W_|\.svg(\?|$)/i;
 function useParts(cat: Category | null) {
   const car = useStore((s) => s.car);
   const [state, set] = useState<{ cat: Category | null; items: Part[] | null }>({ cat: null, items: null });
