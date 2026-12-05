@@ -39,8 +39,27 @@ export async function GET(req: Request) {
     if (dmin && sizes.length && !sizes.some((d) => d >= dmin && d <= dmax)) return "no";
     return patterns.length ? "fits" : "check";
   };
+  // exact fitment table: make + model + generation years (+ trims) — the source of truth when a part has rows there
+  const cMake = u.searchParams.get("make")?.toLowerCase(), cModel = u.searchParams.get("model")?.toLowerCase();
+  const cYear = Number(u.searchParams.get("year")) || 0, cTrim = (u.searchParams.get("trim") ?? "").toLowerCase();
+  type Fm = { part_id: string; make: string; model: string; gen: string | null; year_from: number | null; year_to: number | null; trims: string[] | null; note: string | null };
+  const ids = (raw ?? []).map((r) => r.id);
+  const fm = new Map<string, Fm[]>();
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data: rows } = await db.from("part_fitments").select("part_id,make,model,gen,year_from,year_to,trims,note").in("part_id", ids.slice(i, i + 300));
+    for (const r of (rows ?? []) as Fm[]) fm.set(r.part_id, [...(fm.get(r.part_id) ?? []), r]);
+  }
+  const exact = (id: string): { fit: "fits" | "check" | "no"; note?: string | null; gen?: string | null } | null => {
+    const rows = fm.get(id);
+    if (!rows?.length || !cMake || !cModel) return null;
+    const car = rows.filter((r) => r.make.toLowerCase() === cMake && r.model.toLowerCase() === cModel && (!cYear || ((r.year_from ?? 0) <= cYear && (r.year_to ?? 9999) >= cYear)));
+    if (!car.length) return { fit: "no", gen: rows[0].gen };
+    const t = car.find((r) => !r.trims?.length || !cTrim || r.trims.some((x) => cTrim.includes(x.toLowerCase()) || x.toLowerCase().includes(cTrim)));
+    if (!t) return { fit: "no", note: `For ${car[0].trims!.join(", ")} only`, gen: car[0].gen };
+    return { fit: t.note ? "check" : "fits", note: t.note, gen: t.gen };
+  };
   const showAll = u.searchParams.get("all") === "1";
-  const data = (raw ?? []).map((r) => ({ ...r, fit: fit(r as Row) })).filter((r) => showAll || !vk || r.fit !== "no").sort((a, b) => (a.fit === "fits" ? 0 : 1) - (b.fit === "fits" ? 0 : 1)).slice(0, lim);
+  const data = (raw ?? []).map((r) => { const e = exact(r.id); return e ? { ...r, fit: e.fit, fit_note: e.note ?? null, fit_gen: e.gen ?? null, universal: false } : { ...r, fit: fit(r as Row), universal: !r.vehicle }; }).filter((r) => showAll || !vk || r.fit !== "no").sort((a, b) => (a.fit === "fits" ? 0 : 1) - (b.fit === "fits" ? 0 : 1)).slice(0, lim);
   const hidden = (raw ?? []).length - data.length;
   const { count } = await db.from("parts").select("id", { count: "exact", head: true });
   return NextResponse.json({ items: data ?? [], total: count ?? 0, hidden: Math.max(0, hidden), error: error?.message });

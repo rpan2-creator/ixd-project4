@@ -20,6 +20,7 @@ import { CARBON_PARTS, EXHAUST_GAIN, POWER_MODS, engineFor, estimate, playExhaus
 import { GarageCarousel } from "@/components/BuildSwitcher";
 import { WheelThumb } from "@/components/RimIcon";
 import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
+import { PartSheet, PartStrip, TABS, TAB_GROUPS, type Item as BarItem, type Tab as BarTab } from "@/components/StudioBar";
 
 const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
@@ -53,8 +54,12 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const spec = useSpec();
   const [cat, setCat] = useState<Category>((sp.get("cat") as Category) ?? "wheels");
   const [panel, setPanel] = useState(!!sp.get("cat"));
+  const [tabId, setTabId] = useState<string>(sp.get("cat") === "aero" ? "lip" : (sp.get("cat") ?? "wheels"));
+  const tab: BarTab = TABS.find((x) => x.id === tabId) ?? TABS[0];
+  const [picked, setPicked] = useState<BarItem | null>(null);
+  const openTab = (id: string) => { const tb = TABS.find((x) => x.id === id)!; setTabId(id); setCat(tb.cat); setPanel(true); setPicked(null); goto(tb.cam); };
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setPicked(null); setPanel(false); } };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
@@ -178,8 +183,8 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   return (
     <div className="relative h-[100svh] overflow-hidden bg-[#0b0b0d]">
       {/* 3D viewport — slides out / in when switching car or build (GT7 carousel) */}
-      <div ref={stageRef} className="absolute inset-y-0 left-0 right-0" style={wide && panel ? { right: 440 } : undefined}>
-        <CarScene ref={scene} config={peek ? { ...STOCK } : config} mode={mode} hotspots={hot && !panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide || panel ? 0 : -0.7} car={sceneCar} noDemo={noDemo} />
+      <div ref={stageRef} className="absolute inset-y-0 left-0 right-0" style={wide && panel && (picked || tab.kind === "fine") ? { right: 380 } : undefined}>
+        <CarScene ref={scene} config={peek ? { ...STOCK } : config} mode={mode} hotspots={hot && !panel} onHotspot={pickCat} className="absolute inset-0" initial="gt" focalX={!wide || (panel && (picked || tab.kind === "fine")) ? 0 : panel ? 0 : -0.7} car={sceneCar} noDemo={noDemo} />
       </div>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(0,0,0,.6)_100%)]" />
       <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
@@ -270,40 +275,35 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
         </div>
       </div>
 
-      {/* option panel — opens from the dock; the car steps aside */}
+      {/* detail sheet for the picked part (or the options of tyres) — the car steps aside */}
       <AnimatePresence>
-        {panel && (
-          <motion.aside
-            key={group.id}
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 30 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="glass absolute bottom-[132px] right-3 z-20 flex max-h-[52svh] w-[calc(100vw-24px)] flex-col overflow-hidden rounded-3xl md:bottom-[150px] md:right-8 md:top-[160px] md:max-h-none md:w-[400px]"
-          >
-            <div className="border-b border-line px-4 pb-2.5 pt-3.5">
-              <div className="flex items-center justify-between">
-                <div className="text-[15px] font-bold" style={{ fontStretch: "112%" }}>{group.label}</div>
-                <button onClick={() => { setPanel(false); goto("gt"); }} className="rounded-full p-1.5 text-muted hover:text-ink" aria-label="Close panel"><X size={16} /></button>
-              </div>
-              <div className="no-scrollbar mt-2 flex gap-1 overflow-x-auto">
-                {group.cats.map((c) => (
-                  <button key={c} onClick={() => pickCat(c)} className={`relative shrink-0 rounded-full px-3 py-1.5 text-[11.5px] ${cat === c ? "text-black" : "text-white/60 hover:text-white"}`}>
-                    {cat === c && <motion.span layoutId="subcat" className="absolute inset-0 rounded-full bg-white" />}
-                    <span className="relative">{CATEGORIES.find((x) => x.id === c)!.label}{lines.some((l) => l.cat === c) && <span className="ml-1 inline-block h-1.5 w-1.5 -translate-y-0.5 rounded-full bg-accent" />}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <Panel cat={cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} />
-            </div>
-          </motion.aside>
+        {panel && (picked || tab.kind === "fine") && (
+          <div className="pointer-events-none absolute bottom-[318px] right-3 top-[112px] z-30 flex w-[calc(100vw-24px)] items-start justify-end md:right-8 md:w-[340px]">
+            {picked ? (
+              <PartSheet key={picked.id} item={picked} tab={tab} config={config} set={set} onClose={() => setPicked(null)}>
+                {(tab.kind === "wheels" || tab.kind === "paint" || ["exhaust", "brakes", "lighting", "tint", "interior", "height"].includes(tab.cat)) ? <PanelInner cat={tab.cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} /> : null}
+              </PartSheet>
+            ) : (
+              <motion.aside initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }} className="glass pointer-events-auto max-h-full w-full overflow-y-auto rounded-3xl p-4">
+                <div className="mb-3 flex items-center justify-between"><div className="text-[15px] font-semibold">{tab.label}</div><button onClick={() => setPanel(false)} className="rounded-full p-1 text-white/60 hover:text-white" aria-label="Close"><X size={15} /></button></div>
+                <PanelInner cat={tab.cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} />
+              </motion.aside>
+            )}
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* product strip for the active category */}
+      <AnimatePresence>
+        {panel && tab.kind !== "fine" && (
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} className="pointer-events-none absolute inset-x-0 bottom-[92px] z-30 px-3 md:px-8">
+            <PartStrip key={tab.id} tab={tab} config={config} set={set} picked={picked?.id ?? null} onPick={(i) => setPicked(i)} />
+          </motion.div>
         )}
       </AnimatePresence>
 
       {/* GT7 carousel: every car in the garage and every build of it */}
-      {car && <GarageCarousel onSwitch={slide} />}
+      {car && !panel && <GarageCarousel onSwitch={slide} />}
 
       {/* CC-BY credit for the 3D model on screen */}
       {ms.status === "ready" && ms.model?.author && (
@@ -312,22 +312,31 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
           {ms.model.license ? <> · {ms.model.license_url ? <a href={ms.model.license_url} target="_blank" rel="noreferrer" className="underline hover:text-white/70">{ms.model.license}</a> : ms.model.license}</> : null}
         </div>
       )}
-      {/* bottom dock — six entries */}
-      <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent pb-2 pt-8 md:pb-3">
-        <div className="no-scrollbar mx-auto flex max-w-[860px] items-end justify-between gap-1 overflow-x-auto px-3">
-          <Link href="/garage" className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Car size={22} strokeWidth={1.4} /><span>Change car</span></Link>
-          {GROUPS.map((g) => {
-            const on = panel && group.id === g.id;
-            const n = lines.filter((l) => g.cats.includes(l.cat as Category)).length;
-            return (
-              <button key={g.id} onClick={() => (on ? (setPanel(false), goto("gt")) : pickCat(g.cats[0]))} aria-pressed={on} className={`${dockBtn} ${on ? "bg-white text-black" : "text-white/60 hover:bg-white/5 hover:text-white"}`} data-cursor="hover">
-                {g.icon}<span>{g.label}</span>
-                {n > 0 && <span className={`absolute right-2 top-1.5 rounded-full px-1.5 text-[9px] font-bold ${on ? "bg-black text-white" : "bg-accent text-black"}`}>{n}</span>}
-              </button>
-            );
-          })}
-          {car && <button onClick={() => setShowcase(true)} className={`${dockBtn} text-white/60 hover:bg-white/5 hover:text-white`} data-cursor="hover"><Sparkles size={22} strokeWidth={1.4} /><span>Reveal</span></button>}
-          <button onClick={() => router.push("/cost")} className={`${dockBtn} bg-accent font-semibold text-black`} data-cursor="hover"><Receipt size={22} strokeWidth={1.4} /><span>Quote</span></button>
+      {/* bottom bar — every category, grouped; Change car · Reveal · Quote at the ends */}
+      <div className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/90 to-transparent pb-2.5 pt-10">
+        <div className="no-scrollbar mx-auto flex max-w-[1500px] items-stretch gap-1 overflow-x-auto px-3 md:px-8">
+          <Link href="/garage" className="flex shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-white/60 hover:bg-white/5 hover:text-white"><Car size={18} strokeWidth={1.5} />Change car</Link>
+          {TAB_GROUPS.map((g) => (
+            <div key={g} className="flex shrink-0 flex-col border-l border-white/10 pl-1.5">
+              <div className="px-2 text-[9px] uppercase tracking-[0.18em] text-white/35">{g}</div>
+              <div className="flex gap-0.5">
+                {TABS.filter((x) => x.group === g).map((x) => {
+                  const on = panel && tab.id === x.id;
+                  const used = x.kind === "aero" ? (x.slot === "wing" ? config.aero.wing !== "none" : !!config.aero[x.slot!]) : x.kind === "carbon" ? !!config.carbon?.length : lines.some((l) => l.cat === x.cat);
+                  return (
+                    <button key={x.id} onClick={() => (on ? (setPanel(false), setPicked(null), goto("gt")) : openTab(x.id))} aria-pressed={on} className={`relative shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] transition ${on ? "bg-white font-semibold text-black" : "text-white/70 hover:bg-white/10 hover:text-white"}`}>
+                      {x.label}{used && <span className={`ml-1 inline-block h-1.5 w-1.5 -translate-y-0.5 rounded-full ${on ? "bg-accent" : "bg-accent"}`} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 border-l border-white/10 pl-2">
+            <button onClick={() => { (window as unknown as { __advisorQ?: string }).__advisorQ = undefined; window.dispatchEvent(new Event("open-advisor")); }} className="flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-fuchsia-200/80 hover:bg-white/5 hover:text-white"><Sparkles size={18} strokeWidth={1.5} />Ask AI</button>
+            {car && <button onClick={() => setShowcase(true)} className="flex flex-col items-center gap-1 rounded-xl px-3 py-2 text-[10.5px] text-white/60 hover:bg-white/5 hover:text-white"><Camera size={18} strokeWidth={1.5} />Reveal</button>}
+            <button onClick={() => router.push("/cost")} className="flex flex-col items-center gap-1 rounded-xl bg-accent px-4 py-2 text-[10.5px] font-semibold text-black"><Receipt size={18} strokeWidth={1.5} />Quote {usd(t.low)}</button>
+          </div>
         </div>
       </div>
 

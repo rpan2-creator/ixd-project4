@@ -24,7 +24,13 @@ export function Advisor({ open, onClose }: { open: boolean; onClose: () => void 
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 300);
+    if (open) {
+      const w = window as unknown as { __advisorQ?: string };
+      const pre = w.__advisorQ;
+      w.__advisorQ = undefined;
+      if (pre) { setQ(pre); setTimeout(() => ask(pre), 150); }
+      else setTimeout(() => inputRef.current?.focus(), 300);
+    }
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);

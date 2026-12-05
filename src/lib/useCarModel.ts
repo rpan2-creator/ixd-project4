@@ -58,7 +58,10 @@ export function useCarModel(car: { make: string; model: string; year: number; mo
         mem.set(key, d);
       }
       if (off) return;
-      const chosen = (car.modelId && d.library.find((m) => m.id === car.modelId)) || d.model;
+      // a pinned model only counts while it is the same generation as the car (a 2022 C8 never keeps a C7 body)
+      const pinned = car.modelId ? d.library.find((m) => m.id === car.modelId) : undefined;
+      const sameGen = (m: { year_from: number | null; year_to: number | null }) => !m.year_from || !d!.model?.year_from || ((m.year_from ?? 0) <= (d!.model.year_to ?? d!.model.year_from ?? 0) && (m.year_to ?? m.year_from ?? 0) >= (d!.model.year_from ?? 0));
+      const chosen = (pinned && sameGen(pinned) ? pinned : null) || d.model;
       if (chosen) return setState({ status: "ready", model: chosen, library: d.library, candidates: d.candidates });
       if (!d.candidates.length || !d.canImport) {
         if (d.nearest) return setState({ status: "ready", model: d.nearest, library: d.library, candidates: d.candidates });
