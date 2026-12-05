@@ -169,7 +169,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
         },
       });
       const fromLib = lib.filter((p) => p.fit !== "no").map((p) => mk(p.id, p.brand, p.name, p.price_from, p.price_to, fitOf(p), p.render?.wing, { image: p.image, url: p.url, fitNote: p.fit_note }, p));
-      const builtIn = aeroFor(car?.make, car?.model).filter((p) => p.slot === slot).map((p) => mk(p.id, p.brand, p.name, p.price[0], p.price[1], p.listed ? "fits" : "universal", p.wing, { url: p.url, fitNote: p.note ?? (p.listed ? null : "Not listed for your model — needs a custom-fit version") }));
+      const builtIn = aeroFor(car?.make, car?.model).filter((p) => p.slot === slot).map((p) => mk(p.id, p.brand, p.name, p.price[0], p.price[1], p.listed && !/universal/i.test(p.name) ? "fits" : "universal", p.wing, { url: p.url, fitNote: p.note ?? (p.listed ? null : "Not listed for your model — needs a custom-fit version") }));
       return { items: [...fromLib, ...builtIn], hidden };
     }
     // library categories

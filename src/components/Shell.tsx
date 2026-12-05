@@ -128,7 +128,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main id="main" className={immersive ? "" : "pb-24"}>{children}</main>
       {!immersive && (path.startsWith("/parts") || path.startsWith("/inspiration")) && <><div className="h-24" /><BuildBar /></>}
       {!immersive && <Footer />}
-      <Cursor />
+      {null /* custom cursor removed: the trailing ring read as input lag */}
       <Toast />
       <Advisor open={advisor} onClose={() => setAdvisor(false)} />
     </div>
