@@ -137,7 +137,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
   return (
     <div className={className} ref={wrap}>
       <div className="relative h-full w-full">
-      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.AgXToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : mode === "hero" ? 1.1 : 1.25 }}>
+      <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.AgXToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : mode === "hero" ? 1.0 : 1.25 }}>
         <AspectFov base={fov} />
         <GrabScene into={sceneObj} />
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
@@ -182,7 +182,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           smoothTime={0.6}
           dollySpeed={0.5}
         />
-        <EnvK k={mode === "hero" ? 0.8 : mode === "reveal" ? 0.3 : mode === "garage" ? 0.55 : mode === "showroom" ? 0.75 : 0.9} />
+        <EnvK k={mode === "hero" ? 0.62 : mode === "reveal" ? 0.3 : mode === "garage" ? 0.55 : mode === "showroom" ? 0.75 : 0.9} />
         {fx && fxOk && (
           <EffectComposer multisampling={0} enableNormalPass={false}>
             <N8AO halfRes aoRadius={0.6} distanceFalloff={0.8} intensity={2.2} />

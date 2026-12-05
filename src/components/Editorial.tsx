@@ -156,8 +156,8 @@ function Hero({ start }: { start: { href: string; label: string } }) {
         <motion.div className="absolute inset-0">
           <MyCarScene sceneRef={cam} forCar={HERO} config={HERO_CFG} className="h-full w-full" mode="hero" initial="heroLine" fov={30} scrollZoom={false} interactive={false}>
             <HeadlightsOn />
-            <SideCar {...SIDE.left} x={-3.05} z={1.1} ry={0.18} />
-            <SideCar {...SIDE.right} x={3.05} z={1.1} ry={-0.18} />
+            <SideCar {...SIDE.left} x={-3.3} z={-0.5} ry={0.22} />
+            <SideCar {...SIDE.right} x={3.3} z={-0.5} ry={-0.22} />
           </MyCarScene>
         </motion.div>
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_60%,transparent_30%,rgba(7,7,8,.85)_100%)]" />
@@ -170,8 +170,8 @@ function Hero({ start }: { start: { href: string; label: string } }) {
             </motion.div>
           ))}
         </motion.div>
-        <motion.div style={{ opacity: titleO, filter: titleBlur, scale: titleScale }} className="absolute inset-x-0 top-[15vh] text-center">
-          <h1 className="font-editorial text-[clamp(46px,7.4vw,132px)] leading-[0.95]">
+        <motion.div style={{ opacity: titleO, filter: titleBlur, scale: titleScale }} className="absolute inset-x-0 top-[11vh] text-center">
+          <h1 className="font-editorial text-[clamp(44px,6.6vw,116px)] leading-[0.95]">
             <Words now delay={0.3} text="For those who" /><br /><Words now text="refuse ordinary" delay={0.55} className="italic" />
           </h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mx-auto mt-5 max-w-md px-6 text-[11px] uppercase tracking-[0.18em] text-white/55 md:text-[12px] md:tracking-[0.3em]">Your exact car · real parts in 3D · real prices</motion.p>
