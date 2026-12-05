@@ -1,3 +1,4 @@
+import { CARBON_PARTS, POWER_MODS } from "./power";
 import { AERO, AERO_PRODUCTS, AeroSlot, BRAKES, CALIPERS, DATA_DATE, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, INTERIOR, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TINTS, WHEELS, WheelModel, tireById, wheelById, Category } from "./catalog";
 import type { VehicleSpec } from "./vehicles";
 
@@ -13,6 +14,8 @@ export type BuildConfig = {
   exhaust: { system: "stock" | "axleback" | "catback" | "titanium"; tips: string };
   lighting: { tails: string; heads: "stock" | "tinted" };
   interior: { leather: string };
+  power?: string[]; // engine / performance parts (POWER_MODS ids)
+  carbon?: string[]; // carbon body panels (CARBON_PARTS ids)
 };
 
 export const STOCK: BuildConfig = {
@@ -178,6 +181,14 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
   if (c.exhaust.system !== "stock") {
     const e = EXHAUSTS.find((x) => x.id === c.exhaust.system)!;
     L.push({ cat: "exhaust", name: e.name, detail: `${EXHAUST_TIPS.find((x) => x.id === c.exhaust.tips)?.name ?? "Factory tips"} · ${e.note}`, qty: 1, low: e.price[0], high: e.price[1], install: e.install, fit: genericConfirm, reason: v ? `Needs a ${v.make} ${v.model}-specific system` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${e.name}` });
+  }
+  for (const id of c.power ?? []) {
+    const m = POWER_MODS.find((x) => x.id === id);
+    if (m) L.push({ cat: "engine", name: m.name, detail: `${m.what} · install ${m.hours}`, qty: 1, low: m.price[0], high: m.price[1], install: m.install, fit: genericConfirm, reason: m.needs === "tune" && !(c.power ?? []).includes("tune") ? "Needs an ECU tune to run properly — add one" : m.note, source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${m.name}` });
+  }
+  for (const id of c.carbon ?? []) {
+    const m = CARBON_PARTS.find((x) => x.id === id);
+    if (m) L.push({ cat: "aero", name: m.name, detail: `Weight ${m.weight}`, qty: 1, low: m.price[0], high: m.price[1], install: m.install, fit: genericConfirm, reason: m.note, source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${m.name}` });
   }
   if (c.lighting.tails !== "stock") {
     const o = LIGHTING.find((x) => x.id === "tails")!;

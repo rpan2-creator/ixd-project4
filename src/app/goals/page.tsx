@@ -9,7 +9,7 @@ import { usd } from "@/lib/build";
 import { useStore } from "@/lib/store";
 import { PageHero, Ticker, useHydrated } from "@/components/ui";
 
-const ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", exhaust: "≋", lighting: "✦", interior: "▣", brakes: "◍", tint: "▤" };
+const ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", exhaust: "≋", lighting: "✦", interior: "▣", brakes: "◍", tint: "▤", engine: "⚡" };
 const DESC: Record<Category, string> = {
   wheels: "Rims — design, size, finish",
   tires: "Grip, comfort, seasons",
@@ -21,6 +21,7 @@ const DESC: Record<Category, string> = {
   interior: "Seats, wheel, trim",
   brakes: "Big brakes, caliper colour",
   tint: "Window film",
+  engine: "Intake, tune, downpipe and turbo upgrades with estimated gains",
 };
 const PURPOSES = [
   { id: "sporty", l: "More sporty" },

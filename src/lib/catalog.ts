@@ -4,7 +4,7 @@
 
 export const DATA_DATE = "2026-11-28";
 
-export type Category = "wheels" | "tires" | "aero" | "paint" | "height" | "exhaust" | "lighting" | "interior" | "brakes" | "tint";
+export type Category = "wheels" | "tires" | "aero" | "paint" | "height" | "exhaust" | "lighting" | "interior" | "brakes" | "tint" | "engine";
 
 export const CATEGORIES: { id: Category; label: string; short: string; hint: string }[] = [
   { id: "wheels", label: "Wheels", short: "WHL", hint: "Design, diameter and finish" },
@@ -17,6 +17,7 @@ export const CATEGORIES: { id: Category; label: string; short: string; hint: str
   { id: "interior", label: "Interior", short: "INT", hint: "Leather colour and trim" },
   { id: "brakes", label: "Brakes", short: "BRK", hint: "Calipers and big-brake kits" },
   { id: "tint", label: "Window Tint", short: "TNT", hint: "Visible light transmission" },
+  { id: "engine", label: "Engine & Power", short: "PWR", hint: "Intake, tune, downpipe, turbo — with estimated gains" },
 ];
 
 export type RimDesign = "six" | "twin5" | "mesh" | "multi10" | "split5" | "five" | "y5" | "seven";

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Image as ImageIcon, Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
+import { Gauge, Play, Square, Image as ImageIcon, Armchair, ArrowDownToLine, Ban, Box, Circle, CircleDot, Disc, Lightbulb, Paintbrush, Receipt, ShieldCheck, SunDim, TriangleAlert, Volume2, Wind, ArrowRight, Camera, Car, Check, ChevronLeft, Columns2, Download, Info, Moon, Redo2, RotateCcw, Save, Share2, Sparkles, Sun, Undo2, Warehouse, X } from "lucide-react";
 import { AERO, AERO_PRODUCTS, BRAKES, aeroFor, makePaints, CALIPERS, CATEGORIES, Category, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, LEATHERS, LIGHTING, PAINTS, PAINT_FINISHES, PAINT_METHODS, TAILS, TIRES, TINTS, WHEELS } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, paintName, decodeConfig, encodeConfig, fitSummary, lineItems, recommendTire, totals, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
@@ -15,12 +15,13 @@ import { useWheelModels } from "@/components/three/WheelRim";
 import { Showcase } from "@/components/Showcase";
 import { useSceneFor } from "@/lib/useMyScene";
 import { CAMS, type CamPreset, type SceneMode } from "@/components/three/cams";
+import { CARBON_PARTS, EXHAUST_GAIN, POWER_MODS, engineFor, estimate, playExhaust, stopExhaust } from "@/lib/power";
 import { WheelThumb } from "@/components/RimIcon";
 import { FitBadge, Term, Ticker, useHydrated } from "@/components/ui";
 
 const CarScene = dynamic(() => import("@/components/three/CarScene").then((m) => m.CarScene), { ssr: false, loading: () => <div className="h-full w-full bg-[#060608]" /> });
 
-const CAT_ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", exhaust: "≋", lighting: "✦", interior: "▣", brakes: "◍", tint: "▤" };
+const CAT_ICON: Record<Category, string> = { wheels: "◎", tires: "◉", aero: "◢", paint: "◐", height: "↧", exhaust: "≋", lighting: "✦", interior: "▣", brakes: "◍", tint: "▤", engine: "⚡" };
 
 export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const carForModel = useStore((s) => s.car);
@@ -83,7 +84,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const pickCat = (c: Category) => {
     setCat(c);
     setPanel(true);
-    const camFor: Partial<Record<Category, CamPreset>> = { wheels: "wheel", tires: "wheel", brakes: "wheel", aero: "rear", paint: "gt", height: "side", tint: "front", exhaust: "rear", lighting: "rear", interior: "top" };
+    const camFor: Partial<Record<Category, CamPreset>> = { wheels: "wheel", tires: "wheel", brakes: "wheel", aero: "rear", paint: "gt", height: "side", tint: "front", exhaust: "exhaust", engine: "engine", lighting: "rear", interior: "top" };
     if (camFor[c]) goto(camFor[c]!);
   };
 
@@ -105,12 +106,15 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const wheelM = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : null;
   const drop = HEIGHTS.find((x) => x.id === config.height)?.inches ?? 0;
   const aeroN = (["lip", "skirts", "diffuser"] as const).filter((k) => config.aero[k]).length + (config.aero.wing !== "none" && config.aero.wing ? 1 : 0);
+  const eng = engineFor(car?.make, car?.model);
+  const pw = estimate(eng, config.power ?? [], config.exhaust.system);
   const sheet: [string, string, boolean][] = [
     ["Wheels", wheelM ? `${wheelM.brand} ${wheelM.model} ${config.wheel!.dia}″` : spec ? `Factory ${spec.oe.dia}×${spec.oe.width}` : "Factory", !!wheelM],
     ["Tyres", config.tire ? TIRES.find((x) => x.id === config.tire)?.model ?? "—" : spec?.oe.tire ?? "Factory", !!config.tire],
     ["Stance", drop ? `−${drop.toFixed(1)} in` : "Factory height", !!drop],
     ["Aero", aeroN ? `${aeroN} part${aeroN > 1 ? "s" : ""}` : "Factory", !!aeroN],
     ["Paint", config.paint.color === "stock" ? car?.color?.name ?? "Factory" : paintName(config), config.paint.color !== "stock"],
+    ["Power", pw.hp ? `${pw.hp} hp${pw.pct[1] > 0 ? ` (+${pw.addHp![0]}–${pw.addHp![1]})` : ""}` : pw.pct[1] > 0 ? `+${pw.pct[0]}–${pw.pct[1]}%` : eng?.ev ? "Electric" : "Factory", pw.pct[1] > 0],
     ["Bolt pattern", spec?.bolt ?? "—", false],
   ];
   const DOCK: { id: Category; label: string; icon: React.ReactNode }[] = [
@@ -123,6 +127,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
     { id: "lighting", label: "Lights", icon: <Lightbulb size={20} strokeWidth={1.5} /> },
     { id: "tint", label: "Tint", icon: <SunDim size={20} strokeWidth={1.5} /> },
     { id: "exhaust", label: "Exhaust", icon: <Volume2 size={20} strokeWidth={1.5} /> },
+    { id: "engine", label: "Power", icon: <Gauge size={20} strokeWidth={1.5} /> },
     { id: "interior", label: "Interior", icon: <Armchair size={20} strokeWidth={1.5} /> },
   ];
   const dockBtn = "group flex w-[68px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-[10.5px] transition md:w-[78px]";
@@ -344,7 +349,8 @@ function Panel({ cat, config, set, canSwap = true }: { cat: Category; config: Bu
       </div>
     );
   }
-  if (cat === "aero") return <AeroPanel config={config} set={set} />;
+  if (cat === "aero") return <div className="space-y-6"><AeroPanel config={config} set={set} /><CarbonPanel config={config} set={set} /></div>;
+  if (cat === "engine") return <PowerPanel config={config} set={set} />;
   if (cat === "paint") {
     const oem = makePaints(car?.make);
     const custom = config.paint.color.startsWith("hex:") ? config.paint.color.slice(4, 11) : "#3a4a6a";
@@ -453,7 +459,8 @@ function Panel({ cat, config, set, canSwap = true }: { cat: Category; config: Bu
             ))}
           </div>
         </div>
-        <Link href="/inspiration?cat=exhaust" className="block rounded-xl bg-white/[0.04] p-3 text-xs text-accent">▶ Hear it: sound clips for your car →</Link>
+        <SoundCheck system={config.exhaust.system} />
+        <Link href="/inspiration?cat=exhaust" className="block rounded-xl bg-white/[0.04] p-3 text-xs text-accent">▶ Real clips: exhaust videos for your car →</Link>
       </div>
     );
   }
@@ -827,6 +834,107 @@ function AeroPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildCo
         <Seg value={config.aero.trim} options={[{ v: "stock", l: "Factory" }, { v: "carbon", l: "Carbon" }, { v: "black", l: "Gloss black" }]} onChange={(v) => set((c) => ({ ...c, aero: { ...c.aero, trim: v as BuildConfig["aero"]["trim"] } }))} />
       </div>
       <Note>Shapes are fitted to your car&rsquo;s measured body. Brand parts are platform-specific — &ldquo;lists your car&rdquo; means the brand sells one for your model; confirm the part number for your year.</Note>
+    </div>
+  );
+}
+
+
+/* ── exhaust: simulated note + what changes ── */
+function SoundCheck({ system }: { system: string }) {
+  const car = useStore((s) => s.car);
+  const eng = engineFor(car?.make, car?.model);
+  const [playing, setPlaying] = useState<string | null>(null);
+  useEffect(() => () => stopExhaust(), []);
+  const play = (sys: string) => { if (playing === sys) { stopExhaust(); return; } setPlaying(sys); playExhaust(sys, eng, () => setPlaying(null)); };
+  const g = EXHAUST_GAIN[system] ?? EXHAUST_GAIN.stock;
+  const gain = eng?.turbo === false ? g.na : g.turbo;
+  if (eng?.ev) return <div className="rounded-xl bg-white/[0.04] p-3 text-xs text-muted">Electric car — no exhaust note to simulate.</div>;
+  return (
+    <div className="rounded-2xl border border-line p-3.5">
+      <div className="flex items-center justify-between"><div className="hud-label">Sound check · simulated</div><span className="text-[10px] text-muted">{eng ? `${eng.cyl}-cyl ${eng.turbo ? "turbo" : "NA"}` : "generic 4-cyl"}</span></div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {(["stock", system] as string[]).filter((x, i, a) => a.indexOf(x) === i).map((sys) => (
+          <button key={sys} onClick={() => play(sys)} className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs transition ${playing === sys ? "bg-accent text-black" : "bg-white/[0.06] hover:bg-white/10"}`}>
+            {playing === sys ? <Square size={13} /> : <Play size={13} />}
+            <span><span className="block font-semibold">{sys === "stock" ? "Factory" : "This system"}</span><span className="opacity-70">Rev to redline</span></span>
+          </button>
+        ))}
+      </div>
+      {playing && (
+        <div className="mt-3 flex h-8 items-end gap-[3px]">
+          {Array.from({ length: 36 }).map((_, i) => (
+            <motion.span key={i} className="w-full rounded-sm bg-accent" animate={{ height: ["15%", `${30 + ((i * 37) % 70)}%`, "20%"] }} transition={{ repeat: Infinity, duration: 0.35 + ((i * 13) % 10) / 25, ease: "easeInOut" }} />
+          ))}
+        </div>
+      )}
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        {[["Loudness", g.db ? `+${g.db} dB` : "Factory"], ["Power", gain[1] ? `+${gain[0]}–${gain[1]}%` : "—"], ["Weight", system === "titanium" ? "−8 to −14 kg" : system === "catback" ? "−2 to −6 kg" : "—"]].map(([k, v]) => (
+          <div key={k} className="rounded-lg bg-white/[0.04] px-1 py-2"><div className="font-mono text-[13px]">{v}</div><div className="text-[9.5px] text-muted">{k}</div></div>
+        ))}
+      </div>
+      <p className="mt-2.5 text-[10.5px] leading-relaxed text-muted">A synthesised note based on your engine layout and the system type — it shows the character (deeper, louder, raspier), not a recording of a specific brand. Use the real clips below before you buy.</p>
+    </div>
+  );
+}
+
+/* ── engine & power: bolt-ons with estimated gains ── */
+function PowerPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+  const car = useStore((s) => s.car);
+  const eng = engineFor(car?.make, car?.model);
+  const mods = config.power ?? [];
+  const est = estimate(eng, mods, config.exhaust.system);
+  const toggle = (id: string) => set((c) => ({ ...c, power: (c.power ?? []).includes(id) ? (c.power ?? []).filter((x) => x !== id) : [...(c.power ?? []), id] }));
+  if (eng?.ev) return <div className="rounded-xl bg-white/[0.04] p-4 text-sm text-muted">Electric drivetrain — bolt-on engine parts don&rsquo;t apply. Look at wheels, tyres, suspension and brakes instead.</div>;
+  const max = eng ? eng.hp * 1.75 : 175;
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-line p-3.5">
+        <div className="flex items-center justify-between"><div className="hud-label">Estimated output</div><span className="text-[10px] text-muted">{eng ? `${eng.cyl}-cyl ${eng.turbo ? "turbo" : "naturally aspirated"}` : "add a supported car for hp figures"}</span></div>
+        {[["Factory", eng?.hp ?? 100, eng ? `${eng.hp} hp · ${eng.tq} lb-ft` : "100%"], ["This build", est.hp ?? 100 + (est.pct[0] + est.pct[1]) / 2, eng ? `${est.hp} hp · ${est.tq} lb-ft` : `+${est.pct[0]}–${est.pct[1]}%`]].map(([k, v, label], i) => (
+          <div key={k as string} className="mt-3">
+            <div className="flex justify-between text-[11px]"><span className="text-muted">{k}</span><span className={`font-mono ${i ? "text-accent" : ""}`}>{label}</span></div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/[0.06]"><motion.div className={`h-full rounded-full ${i ? "bg-accent" : "bg-white/40"}`} animate={{ width: `${Math.min(100, ((v as number) / max) * 100)}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} /></div>
+          </div>
+        ))}
+        <p className="mt-3 text-[10.5px] leading-relaxed text-muted">{est.pct[1] > 0 ? `About +${est.pct[0]}–${est.pct[1]}% at the crank${est.addHp ? ` (+${est.addHp[0]}–${est.addHp[1]} hp)` : ""}. ` : ""}Typical dyno ranges for these parts on {eng?.turbo === false ? "naturally aspirated" : "turbocharged"} engines — real results depend on the exact product, fuel and tune.</p>
+      </div>
+      <div className="space-y-2">
+        {POWER_MODS.filter((m) => !(m.turboOnly && eng && !eng.turbo)).map((m) => {
+          const g = eng?.turbo === false ? m.na : m.turbo;
+          const on = mods.includes(m.id);
+          const needsTune = m.needs === "tune" && on && !mods.includes("tune");
+          return (
+            <button key={m.id} onClick={() => toggle(m.id)} aria-pressed={on} className={`w-full rounded-2xl border p-3 text-left transition ${on ? "border-accent bg-accent/10" : "border-line hover:border-line2"}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div><div className="text-[13px] font-semibold">{m.name}</div><div className="mt-0.5 text-[11px] text-muted">{m.what}</div></div>
+                <span className="shrink-0 rounded-md bg-white/[0.07] px-2 py-1 font-mono text-[11px] text-accent">{g[1] ? `+${g[0]}–${g[1]}%` : "support"}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-muted"><span>{usd(m.price[0])}–{usd(m.price[1])}</span><span>Install {m.hours} · {usd(m.install[0])}–{usd(m.install[1])}</span></div>
+              <div className="mt-1 text-[10.5px] text-white/45">{m.brands}</div>
+              <div className={`mt-1 text-[10.5px] ${needsTune ? "text-warn" : "text-white/45"}`}>{needsTune ? "Needs an ECU tune to run properly — add one above." : m.note}</div>
+            </button>
+          );
+        })}
+      </div>
+      <Link href="/parts?cat=engine" className="block rounded-xl bg-white/[0.04] p-3 text-xs text-accent">Find exact products for your car, with live specs →</Link>
+    </div>
+  );
+}
+
+/* ── carbon body panels ── */
+function CarbonPanel({ config, set }: { config: BuildConfig; set: (fn: (c: BuildConfig) => BuildConfig) => void }) {
+  const on = config.carbon ?? [];
+  const [avail, setAvail] = useState<string[] | null>(null);
+  useEffect(() => { const t = setInterval(() => { const p = (window as unknown as { __panels?: string[] }).__panels; if (p) setAvail(p); }, 800); return () => clearInterval(t); }, []);
+  return (
+    <div>
+      <div className="hud-label mb-2">Carbon body panels</div>
+      <div className="space-y-2">
+        {CARBON_PARTS.map((c) => {
+          const shown = !avail || avail.includes(c.id);
+          return <Toggle key={c.id} on={on.includes(c.id)} title={c.name} sub={`${usd(c.price[0])}–${usd(c.price[1])} · ${c.weight}${shown ? "" : " · priced, not drawn on this 3D model"}`} onClick={() => set((x) => ({ ...x, carbon: on.includes(c.id) ? on.filter((y) => y !== c.id) : [...on, c.id] }))} />;
+        })}
+      </div>
     </div>
   );
 }

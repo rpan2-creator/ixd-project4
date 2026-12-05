@@ -21,6 +21,12 @@ import { useHydrated } from "@/components/ui";
 
 const DEMO_CAR: MyCar = { year: 2024, make: "BMW", model: "M4", trim: "Competition", specSource: "curated", location: "", mods: [], color: { name: "Brooklyn Grey", hex: "#8c9091", finish: "metallic" } };
 const DEMO_CFG: BuildConfig = { ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, tire: "michelin-ps4s", height: "springs" };
+// the showcase fleet — the home page always demonstrates the product on these, never on the visitor's own car
+const FLEET: { car: MyCar; cfg: BuildConfig }[] = [
+  { car: DEMO_CAR, cfg: { ...DEMO_CFG, paint: { color: "hex:#0f5e48|Isle of Man Green", finish: "metallic", method: "paint" }, aero: { ...STOCK.aero, lip: true, wing: "ducktail", trim: "carbon", picks: { lip: "adro-lip", wing: "adro-ducktail" } } } },
+  { car: { year: 2022, make: "Porsche", model: "911", trim: "Carrera S", specSource: "curated", location: "", mods: [], color: { name: "GT Silver", hex: "#a6a9ad", finish: "metallic" } }, cfg: { ...STOCK, wheel: { id: "hre-522m", dia: 20, finish: "brushed" }, height: "springs", paint: { color: "hex:#1d5fb3|Shark Blue", finish: "gloss", method: "paint" } } },
+  { car: { year: 2023, make: "Toyota", model: "Supra", trim: "3.0 Premium", specSource: "curated", location: "", mods: [], color: { name: "Renaissance Red", hex: "#b3121b", finish: "gloss" } }, cfg: { ...STOCK, wheel: { id: "bbs-lm", dia: 19, finish: "gold" }, height: "coilovers", aero: { ...STOCK.aero, lip: true, skirts: true, wing: "swan", trim: "carbon", picks: { lip: "adro-lip", skirts: "adro-skirts", wing: "adro-swan" } } } },
+];
 
 type AeroOpt = { id: string; label: string; aero: BuildConfig["aero"] };
 const AERO_OPTS: AeroOpt[] = [
@@ -69,7 +75,9 @@ export function HomeStage() {
   const switchCar = useStore((s) => s.switchCar);
   const mySpec = useSpec();
   const router = useRouter();
-  const [demo, setDemo] = useState<BuildConfig>({ ...DEMO_CFG, paint: { color: "hex:#0f5e48|Isle of Man Green", finish: "metallic", method: "paint" }, aero: AERO_OPTS[2].aero });
+  const [fi, setFi] = useState(0);
+  const [cfgs, setCfgs] = useState<BuildConfig[]>(() => FLEET.map((f) => f.cfg));
+  const [intro, setIntro] = useState(true);
   const [spin, setSpin] = useState(false);
   const [view, setView] = useState(0);
   const [show, setShow] = useState(false);
@@ -84,13 +92,20 @@ export function HomeStage() {
   }, []);
 
   const owner = h && !!myCar;
-  const car = owner ? myCar! : DEMO_CAR;
-  const cfg = owner ? storeCfg : demo;
-  const update = (fn: (c: BuildConfig) => BuildConfig) => (owner ? storeSet(fn) : setDemo(fn));
-  const spec = owner ? mySpec : matchSpec("BMW", "M4", 2024);
+  const car = FLEET[fi].car;
+  const cfg = cfgs[fi];
+  const update = (fn: (c: BuildConfig) => BuildConfig) => setCfgs((all) => all.map((c, i) => (i === fi ? fn(c) : c)));
+  const spec = matchSpec(car.make, car.model, car.year);
+  // entrance: the car arrives three-quarter on, then the camera settles into the configurator profile
+  useEffect(() => {
+    setView(0);
+    const a = setTimeout(() => scene.current?.goto("config"), 2600);
+    const b = setTimeout(() => setIntro(false), 2600);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [fi]);
+  const go = (d: number) => { setIntro(true); setPPage(0); setFi((i) => (i + d + FLEET.length) % FLEET.length); };
   const t = totals(lineItems(cfg, spec, car.trim));
-  const builds = owner ? buildsFor(saved, car) : [];
-  const buildName = builds.find((b) => b.id === activeBuild)?.name;
+  const buildName: string | undefined = undefined;
 
   // colours: the make's factory palette (falls back to the generic palette)
   const paints = useMemo(() => {
@@ -129,42 +144,38 @@ export function HomeStage() {
     <section className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#dedde5] text-[#17171c]">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,#ecebf2_0%,#dedde5_55%,#cfcdd9_100%)]" />
       {/* the car */}
-      <motion.div key={car.id ?? "demo"} initial={{ opacity: 0, x: 120 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-x-0 bottom-[150px] top-[70px] md:bottom-[170px]">
-        <MyCarScene key={fov} sceneRef={scene} forCar={car} config={cfg} className="h-full w-full" mode="paper" initial="config" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader />
+      {/* giant model name behind the car */}
+      <div className="pointer-events-none absolute inset-x-0 top-[17%] flex justify-center overflow-hidden" aria-hidden>
+        <AnimatePresence mode="wait">
+          <motion.div key={fi} initial={{ opacity: 0, y: 80, letterSpacing: "0.2em" }} animate={{ opacity: 1, y: 0, letterSpacing: "-0.02em" }} exit={{ opacity: 0, y: -60 }} transition={{ duration: 1.3, ease: [0.16, 1, 0.3, 1] }} className="font-display whitespace-nowrap text-[clamp(120px,27vw,430px)] leading-none text-white/70 mix-blend-soft-light" style={{ WebkitTextStroke: "1px rgba(23,23,28,.10)" }}>{car.model.toUpperCase()}</motion.div>
+        </AnimatePresence>
+      </div>
+      <motion.div key={fi} initial={{ opacity: 0, x: 260 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-x-0 bottom-[150px] top-[70px] md:bottom-[170px]">
+        <MyCarScene key={`${fov}-${fi}`} sceneRef={scene} forCar={car} config={cfg} className="h-full w-full" mode="paper" initial="gt" fov={fov} scrollZoom={false} autoRotate={spin} lightLoader />
       </motion.div>
 
       {/* top-left: make / model */}
       <div className="pointer-events-none absolute left-5 top-[92px] z-10 md:left-12 md:top-[112px]">
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.8 }}>
-          {!owner && <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#17171c] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"><span className="h-1.5 w-1.5 rounded-full bg-accent" /> Demo car</div>}
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#17171c] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"><span className="h-1.5 w-1.5 rounded-full bg-accent" /> Live demo · try it</div>
           <h1 className="font-display text-[clamp(34px,4.4vw,64px)] leading-none">{car.make}</h1>
-          <div className="mt-1.5 text-[13px] text-black/55">{car.model}{car.trim ? ` ${car.trim}` : ""} · {car.year}{owner && buildName ? ` · “${buildName}”` : ""}</div>
+          <div className="mt-1.5 text-[13px] text-black/55">{car.model}{car.trim ? ` ${car.trim}` : ""} · {car.year}</div>
         </motion.div>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="pointer-events-auto mt-5 flex flex-wrap items-center gap-2">
           {owner ? (
-            <>
-              <Link href="/preview?tab=configure" className="group flex items-center gap-2 rounded-full bg-[#17171c] px-5 py-2.5 text-[13px] font-semibold text-white transition hover:bg-accent hover:text-black">Open my studio <ArrowRight size={14} className="transition group-hover:translate-x-0.5" /></Link>
-              <button onClick={() => setShow(true)} className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-[13px] font-medium shadow-[0_4px_18px_rgba(40,38,70,.10)] transition hover:bg-black/5"><Sparkles size={13} /> Reveal</button>
-            </>
+            <Link href="/preview?tab=configure" className="group flex items-center gap-2 rounded-full bg-[#17171c] px-5 py-3 text-[13px] font-semibold text-white transition hover:bg-accent hover:text-black">Enter my garage · {myCar!.make} {myCar!.model} <ArrowRight size={14} className="transition group-hover:translate-x-0.5" /></Link>
           ) : (
             <Link href="/garage" className="group flex items-center gap-2 rounded-full bg-[#17171c] px-5 py-3 text-[13px] font-semibold text-white transition hover:bg-accent hover:text-black">Start with your car <ArrowRight size={14} className="transition group-hover:translate-x-0.5" /></Link>
           )}
+          <button onClick={() => setShow(true)} className="flex items-center gap-1.5 rounded-full bg-white px-4 py-3 text-[13px] font-medium shadow-[0_4px_18px_rgba(40,38,70,.10)] transition hover:bg-black/5"><Sparkles size={13} /> Watch the reveal</button>
         </motion.div>
-        {!owner && <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} className="mt-3 max-w-[260px] text-[12px] leading-relaxed text-black/50">Try colours, wheels and aero on this M4 — then pick your own make, model, year and colour.</motion.p>}
-        {owner && garage.length > 1 && (
-          <div className="pointer-events-auto mt-3 flex flex-wrap gap-1">
-            {garage.map((g) => (
-              <button key={g.id} onClick={() => switchCar(g.id!)} className={`rounded-full px-2.5 py-1 text-[11px] transition ${g.id === car.id ? "bg-[#17171c] text-white" : "bg-white/70 text-black/60 hover:bg-white"}`}>{g.make} {g.model}</button>
-            ))}
-            <Link href="/garage" className="rounded-full bg-white/70 px-2.5 py-1 text-[11px] text-black/60 hover:bg-white">+ Add car</Link>
-          </div>
-        )}
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} className="mt-3 max-w-[280px] text-[12px] leading-relaxed text-black/50">See any colour, wheel or aero part on the car before you buy it — with fitment checked and the price worked out. Try it here, then do it on your own car.</motion.p>
       </div>
 
       {/* top-right: price */}
       <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.8 }} className="absolute right-5 top-[92px] z-10 text-right md:right-12 md:top-[116px]">
         <div className="text-[clamp(18px,1.9vw,26px)] font-bold tabular-nums" style={{ fontStretch: "110%" }}>{t.low > 0 ? usd(t.low) : "$0"}{t.high > t.low && <span className="text-black/35"> – {usd(t.high)}</span>}</div>
-        <Link href={owner ? "/cost" : "/garage"} className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] text-black/50 hover:text-black">{t.low > 0 ? "Parts + install · all prices" : "Factory spec · nothing changed yet"} <ChevronRight size={11} /></Link>
+        <Link href={owner ? "/preview?tab=configure" : "/garage"} className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] text-black/50 hover:text-black">{t.low > 0 ? "Parts + install · all prices" : "Factory spec · nothing changed yet"} <ChevronRight size={11} /></Link>
       </motion.div>
 
       {/* right rail */}
@@ -185,7 +196,13 @@ export function HomeStage() {
           <span className="px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-black/40">Drag to rotate</span>
           <button onClick={() => scene.current?.rotate(45)} aria-label="Rotate right" className="flex h-6 w-6 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronRight size={13} /></button>
         </div>
-        {owner && <BuildSwitcher tone="light" />}
+        <div className="flex items-center gap-2 rounded-full bg-white px-2 py-1.5 shadow-[0_4px_18px_rgba(40,38,70,.12)]">
+          <button onClick={() => go(-1)} aria-label="Previous car" className="flex h-6 w-6 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronLeft size={13} /></button>
+          {FLEET.map((f, i) => (
+            <button key={f.car.model} onClick={() => { if (i !== fi) { setIntro(true); setPPage(0); setFi(i); } }} className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${i === fi ? "bg-[#17171c] text-white" : "text-black/55 hover:bg-black/5"}`}>{f.car.make} {f.car.model}</button>
+          ))}
+          <button onClick={() => go(1)} aria-label="Next car" className="flex h-6 w-6 items-center justify-center rounded-full text-black/60 hover:bg-black/5"><ChevronRight size={13} /></button>
+        </div>
       </div>
 
       {/* bottom: three option cards */}
@@ -194,7 +211,7 @@ export function HomeStage() {
           {paints.slice(pPage * perPage, pPage * perPage + perPage).map((p) => {
             const on = curHex?.toLowerCase() === p.hex.toLowerCase();
             return (
-              <button key={p.name} title={p.name} aria-label={p.name} onClick={() => update((c) => ({ ...c, paint: owner && car.color?.hex === p.hex ? { ...STOCK.paint } : { color: `hex:${p.hex}|${p.name}`, finish: p.finish ?? "gloss", method: c.paint.method ?? "wrap" } }))} className={`relative h-10 w-10 shrink-0 rounded-full transition hover:scale-110 ${on ? "ring-2 ring-[#17171c] ring-offset-2 ring-offset-white" : ""}`} style={{ background: `radial-gradient(circle at 32% 28%, #ffffff90, ${p.hex} 46%, ${p.hex} 70%, #00000055 130%)`, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.08)" }} />
+              <button key={p.name} title={p.name} aria-label={p.name} onClick={() => update((c) => ({ ...c, paint: car.color?.hex === p.hex ? { ...STOCK.paint } : { color: `hex:${p.hex}|${p.name}`, finish: p.finish ?? "gloss", method: c.paint.method ?? "wrap" } }))} className={`relative h-10 w-10 shrink-0 rounded-full transition hover:scale-110 ${on ? "ring-2 ring-[#17171c] ring-offset-2 ring-offset-white" : ""}`} style={{ background: `radial-gradient(circle at 32% 28%, #ffffff90, ${p.hex} 46%, ${p.hex} 70%, #00000055 130%)`, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.08)" }} />
             );
           })}
         </Card>
@@ -224,7 +241,7 @@ export function HomeStage() {
       <div className="pointer-events-none absolute inset-x-0 bottom-[104px] z-10 hidden text-center text-[11px] text-black/45 md:bottom-[124px] sm:block">
         {cfg.wheel ? `${WHEELS.find((w) => w.id === cfg.wheel!.id)?.brand} ${WHEELS.find((w) => w.id === cfg.wheel!.id)?.model} ${cfg.wheel.dia}″` : "Factory wheels"}
       </div>
-      <AnimatePresence>{show && owner && <Showcase car={car} config={cfg} name={buildName} onClose={() => setShow(false)} onStudio={() => router.push("/preview?tab=configure")} />}</AnimatePresence>
+      <AnimatePresence>{show && <Showcase car={car} config={cfg} name={buildName} onClose={() => setShow(false)} onStudio={() => router.push(owner ? "/preview?tab=configure" : "/garage")} />}</AnimatePresence>
     </section>
   );
 }

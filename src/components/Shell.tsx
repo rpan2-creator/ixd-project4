@@ -22,11 +22,10 @@ export const STEPS = [
 
 /* Hub navigation: every area is reachable from anywhere — no forced sequence. */
 export const HUB = [
-  { n: "01", href: "/garage", label: "My car", match: ["/garage"] },
-  { n: "02", href: "/preview?tab=configure", label: "Studio", match: ["/preview", "/studio"] },
-  { n: "03", href: "/inspiration", label: "Real builds", match: ["/inspiration"] },
-  { n: "04", href: "/parts", label: "Parts", match: ["/parts"] },
-  { n: "05", href: "/cost", label: "Quote & shops", match: ["/cost", "/shops", "/plan"] },
+  { n: "01", href: "/preview?tab=configure", label: "My garage", match: ["/preview", "/studio", "/garage"] },
+  { n: "02", href: "/inspiration", label: "Real builds", match: ["/inspiration"] },
+  { n: "03", href: "/parts", label: "Parts", match: ["/parts"] },
+  { n: "04", href: "/cost", label: "Quote & shops", match: ["/cost", "/shops", "/plan"] },
 ];
 
 export function nextFor(path: string, hasCar: boolean): { href: string; label: string } {

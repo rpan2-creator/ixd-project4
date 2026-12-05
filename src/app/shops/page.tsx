@@ -11,7 +11,7 @@ import { useAi } from "@/lib/useAi";
 import { ErrorBox, KeyNotice, Searching, SourceLink } from "@/components/LiveBits";
 import { Chip, PageHero, SectionHead, useHydrated } from "@/components/ui";
 
-const SERVICE: Record<Category, string> = { wheels: "wheels & tires", tires: "tires & alignment", aero: "body kit / aero install", paint: "vinyl wrap & PPF", height: "suspension install & alignment", exhaust: "exhaust install", lighting: "lighting / tint", interior: "auto upholstery", brakes: "brake upgrades", tint: "window tint" };
+const SERVICE: Record<Category, string> = { wheels: "wheels & tires", tires: "tires & alignment", aero: "body kit / aero install", paint: "vinyl wrap & PPF", height: "suspension install & alignment", exhaust: "exhaust install", lighting: "lighting / tint", interior: "auto upholstery", brakes: "brake upgrades", tint: "window tint", engine: "performance tuning & dyno" };
 type LiveShop = { name: string; url: string; address: string | null; phone: string | null; services: string[]; rating_text: string | null; note: string };
 
 export default function Shops() {

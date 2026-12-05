@@ -10,6 +10,7 @@ export const CATEGORY_QUERY: Record<string, string> = {
   interior: "interior upgrades: steering wheel, seats, shift knob, carbon trim, floor mats",
   brakes: "big brake kits, performance pads/rotors, caliper covers",
   tint: "window tint film options and typical installed prices",
+  engine: "engine and power upgrades: cold-air intake, ECU tune, downpipe, intercooler, turbo or supercharger upgrade, headers (note claimed hp/tq gains and whether a tune is required)",
 };
 
 export const SYS_PARTS = `You research aftermarket car parts for one exact vehicle. Use web search. Prefer manufacturer pages and major US retailers that state fitment for this vehicle (e.g. Tire Rack, ECS Tuning, FCP Euro, Turn 14 dealers, Summit Racing, AmericanMuscle, CJ Pony Parts, Fitment Industries, eBay Motors listings with compatibility).

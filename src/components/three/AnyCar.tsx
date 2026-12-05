@@ -1,4 +1,5 @@
 "use client";
+import { CARBON_PARTS } from "@/lib/power";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -120,7 +121,16 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       if (/carbon/i.test(nm) && !/carbon/i.test(mt.name) && !/brake|disc|seat|steer|console|dash|door|int/i.test(nm)) mesh.material = carbon;
       else if (/mirror_[LR]?_?mirror|_mirror_\d/i.test(nm) && !/mirror/i.test(mt.name)) mesh.material = mirror;
     });
-    return { paint, glass, tails, heads, interior, exhaust, carbon, black: gloss("#08080a") };
+    // painted body panels that can be swapped to carbon (only when the model names them)
+    const paintSet = new Set<THREE.Material>(paint.map((x) => x.mat));
+    const panels: Record<string, { mesh: THREE.Mesh; orig: THREE.Material }[]> = {};
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material) || !paintSet.has(mesh.material)) return;
+      const nm = `${mesh.name} ${mesh.parent?.name ?? ""}`;
+      for (const c of CARBON_PARTS) if (c.re.test(nm)) { (panels[c.id] ??= []).push({ mesh, orig: mesh.material }); break; }
+    });
+    return { paint, glass, tails, heads, interior, exhaust, carbon, panels, black: gloss("#08080a") };
   }, [a, root]);
 
   // stock wheels live outside the body group so lowering moves the body only
@@ -134,6 +144,13 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
     if (typeof window !== "undefined") (window as unknown as { __offset: unknown }).__offset = { a, root, THREE };
     onReady?.(a);
   }, [a, onReady]);
+
+  const carbonKey = (config.carbon ?? []).join(",");
+  useEffect(() => {
+    const on = new Set(carbonKey ? carbonKey.split(",") : []);
+    for (const [id, list] of Object.entries(mats.panels)) for (const p of list) p.mesh.material = on.has(id) ? mats.carbon : p.orig;
+    if (typeof window !== "undefined") (window as unknown as { __panels: string[] }).__panels = Object.keys(mats.panels);
+  }, [mats, carbonKey]);
 
   const wheel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
   const wheelModels = useWheelModels();

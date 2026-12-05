@@ -1,5 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
+import { PartSheet } from "@/components/PartSheet";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -322,6 +323,7 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
   const [d, setD] = useState<{ items: DbPart[]; total: number } | null>(null);
   const [brand, setBrand] = useState("All");
   const [more, setMore] = useState(false);
+  const [open, setOpen] = useState<DbPart | null>(null);
   const addPlan = useStore((s) => s.addItem);
   const notify = useStore((s) => s.notify);
   const set = useStore((s) => s.set);
@@ -358,7 +360,7 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {list.slice(0, more ? 400 : 48).map((p) => (
-          <div key={p.id} className="flex flex-col rounded-2xl border border-line p-3">
+          <div key={p.id} onClick={() => setOpen(p)} className="flex cursor-pointer flex-col rounded-2xl border border-line p-3 transition hover:border-accent/60 hover:bg-white/[0.03]">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-wider text-muted">{p.brand}</div>
@@ -368,13 +370,15 @@ function DbParts({ cat, vehicle }: { cat: Category; vehicle: string }) {
             </div>
             <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `$${Math.round(p.price_from).toLocaleString()}${p.price_to && p.price_to !== p.price_from ? `–$${Math.round(p.price_to).toLocaleString()}` : ""}` : "See retailer"} <span className="text-dim">{p.price_note}</span></div>
             <div className="mt-auto flex gap-3 pt-2 text-[11px]">
-              {(p.render?.design || p.render?.slot) && <button onClick={() => try3d(p)} className="text-accent">Try in 3D →</button>}
-              <button onClick={() => { addPlan({ category: cat, brand: p.brand, name: p.name, price_usd: p.price_from, price_text: p.price_note, url: p.url ?? undefined, retailer: p.brand, image: p.image, fitment: p.vehicle ? "listed" : "unclear", fitment_note: p.vehicle ? `Made for ${p.vehicle}` : "Check the maker's fitment for your car", source: "web" } as Parameters<typeof addPlan>[0]); notify(`${p.brand} ${p.name} added to your plan`); }} className="text-ink hover:text-accent">+ Add to plan</button>
+              {(p.render?.design || p.render?.slot) && <button onClick={(e) => { e.stopPropagation(); try3d(p); }} className="text-accent">Try in 3D →</button>}
+              <span className="text-muted">Specs &amp; install →</span>
+              <button onClick={(e) => { e.stopPropagation(); addPlan({ category: cat, brand: p.brand, name: p.name, price_usd: p.price_from, price_text: p.price_note, url: p.url ?? undefined, retailer: p.brand, image: p.image, fitment: p.vehicle ? "listed" : "unclear", fitment_note: p.vehicle ? `Made for ${p.vehicle}` : "Check the maker's fitment for your car", source: "web" } as Parameters<typeof addPlan>[0]); notify(`${p.brand} ${p.name} added to your plan`); }} className="text-ink hover:text-accent">+ Add to plan</button>
               {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-ink">Maker ↗</a>}
             </div>
           </div>
         ))}
       </div>
+      <AnimatePresence>{open && <PartSheet part={open} cat={cat} onClose={() => setOpen(null)} onAdd={(price, url) => { addPlan({ category: cat, brand: open.brand, name: open.name, price_usd: price ?? open.price_from, price_text: open.price_note, url: url ?? open.url ?? undefined, retailer: open.brand, image: open.image, fitment: "unclear", fitment_note: "See the spec sheet", source: "web" } as Parameters<typeof addPlan>[0]); notify(`${open.brand} ${open.name} added to your plan`); setOpen(null); }} />}</AnimatePresence>
       {list.length > 48 && !more && <button onClick={() => setMore(true)} className="mt-3 rounded-full px-4 py-2 text-xs hairline hover:bg-white/5">Show all {list.length}</button>}
     </section>
   );
