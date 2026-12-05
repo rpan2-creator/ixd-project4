@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { cached } from "@/lib/cache";
 import { searchJSON, vehicleLabel, youtubeId } from "@/lib/ai";
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 type V = { title: string; url: string; about: string };
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/videos", 60); if (g) return g; }
   const { car, topic } = await req.json();
   if (!car?.make) return NextResponse.json({ error: "car required" }, { status: 400 });
   const t = topic || "exhaust sound clip";

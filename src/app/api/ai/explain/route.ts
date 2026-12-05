@@ -1,9 +1,11 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 
 // AI term explainer (no web search). Falls back to the built-in glossary on the client.
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/explain", 60); if (g) return g; }
   const { term, context } = await req.json();
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return NextResponse.json({ needsKey: true });

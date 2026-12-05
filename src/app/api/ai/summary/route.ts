@@ -1,9 +1,11 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 
 // AI plan summary — only rephrases the plan data it is given.
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/summary", 40); if (g) return g; }
   const { plan } = await req.json();
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return NextResponse.json({ needsKey: true });

@@ -1,3 +1,4 @@
+import { adminOnly } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
 import { optimizeGlb } from "@/lib/optimize";
@@ -6,6 +7,7 @@ export const maxDuration = 300;
 
 // POST { id, kind?: "car" | "wheel" } → re-encode an existing library model for the web.
 export async function POST(req: Request) {
+  { const g = adminOnly(req); if (g) return g; }
   const { id, kind } = await req.json();
   const db = serverSupabase();
   if (!db || !id) return NextResponse.json({ error: "bad request" }, { status: 400 });

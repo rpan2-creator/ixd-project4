@@ -1,3 +1,4 @@
+import { adminOnly } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
 import { matchSpec } from "@/lib/vehicles";
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 // POST { offset, limit } → looks at each library model's picture against the model year it is filed under.
 // Wrong generation → re-filed under the years actually shown. Police / race / toy / low quality → retired.
 export async function POST(req: Request) {
+  { const g = adminOnly(req); if (g) return g; }
   const { offset = 0, limit = 4 } = await req.json().catch(() => ({}));
   const db = serverSupabase();
   if (!db || !process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "not configured" }, { status: 500 });

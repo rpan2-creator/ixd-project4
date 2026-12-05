@@ -1,9 +1,11 @@
+import { adminOnly } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
 import { WHEELS } from "@/lib/catalog";
 
 // POST { id, png } → stores a rendered wheel thumbnail once (first write wins; never overwrites).
 export async function POST(req: Request) {
+  { const g = adminOnly(req); if (g) return g; }
   const { id, png } = await req.json();
   const db = serverSupabase();
   if (!db || !WHEELS.some((w) => w.id === id) || typeof png !== "string" || !png.startsWith("data:image/png;base64,")) return NextResponse.json({ error: "bad request" }, { status: 400 });

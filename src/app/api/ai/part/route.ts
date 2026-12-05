@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { cached, serverSupabase } from "@/lib/cache";
 import { pageImages, searchJSON } from "@/lib/ai";
@@ -20,6 +21,7 @@ Return JSON only:
 
 // POST { id?, brand, name, category, car } → live spec sheet (cached 30 days per part + car)
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/part", 80); if (g) return g; }
   const { id, brand, name, category, car } = await req.json();
   if (!brand || !name) return NextResponse.json({ error: "brand and name required" }, { status: 400 });
   const label = car?.make ? `${car.year} ${car.make} ${car.model}${car.trim ? ` ${car.trim}` : ""}` : "";

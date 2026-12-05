@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { cached } from "@/lib/cache";
 import { searchJSON, vehicleLabel } from "@/lib/ai";
@@ -8,6 +9,7 @@ export const maxDuration = 60;
 type R = { bolt: string; center_bore_mm: number; oe_front: { dia: number; width: number; offset: number; tire: string }; oe_rear: { dia: number; width: number; offset: number; tire: string } | null; brake_note: string | null; source_url: string };
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/specs", 60); if (g) return g; }
   const { car } = await req.json();
   if (!car?.make) return NextResponse.json({ error: "car required" }, { status: 400 });
   const label = vehicleLabel({ ...car, trim: "" });

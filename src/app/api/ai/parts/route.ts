@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { cached, serverSupabase } from "@/lib/cache";
 import { enrichImages, grounded, searchJSON, vehicleLabel } from "@/lib/ai";
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 type Product = { brand: string; name: string; subcategory: string; price_usd: number | null; price_text: string | null; retailer: string; url: string; fitment: string; fitment_note: string; specs: Record<string, string>; highlight: string; image?: string | null };
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/parts", 60); if (g) return g; }
   const { car, category, refresh } = await req.json();
   if (!car?.make || !category) return NextResponse.json({ error: "car and category required" }, { status: 400 });
   const label = vehicleLabel(car);

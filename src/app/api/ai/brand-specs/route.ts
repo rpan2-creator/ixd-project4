@@ -1,3 +1,4 @@
+import { adminOnly } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
 import { pageImages, searchJSON } from "@/lib/ai";
@@ -23,6 +24,7 @@ const strip = <T,>(v: T): T => {
 // POST { brand, category } → researches every product of that brand + category in the parts table in one pass
 // and stores a spec sheet (sizes, materials, weight, gains, install, price, source) on each row.
 export async function POST(req: Request) {
+  { const g = adminOnly(req); if (g) return g; }
   const { brand, category } = await req.json();
   const db = serverSupabase();
   if (!db || !brand || !category) return NextResponse.json({ error: "bad request" }, { status: 400 });

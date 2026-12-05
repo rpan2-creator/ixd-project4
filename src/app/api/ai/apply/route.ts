@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { AERO_PRODUCTS, CALIPERS, EXHAUSTS, EXHAUST_TIPS, HEIGHTS, TAILS, TINTS, WHEELS } from "@/lib/catalog";
 import { extractJSON } from "@/lib/ai";
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 // POST { case: {title, summary, parts[], url}, car: {make, model, year} }
 // → { delta: Partial<BuildConfig>, matched: [{part, as}], unmatched: [string] }
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/apply", 60); if (g) return g; }
   const { case: c, car } = await req.json();
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return NextResponse.json({ needsKey: true });

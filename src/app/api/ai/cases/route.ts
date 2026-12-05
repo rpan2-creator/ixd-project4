@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { cached, serverSupabase } from "@/lib/cache";
 import { enrichImages, grounded, searchJSON, vehicleLabel, youtubeId } from "@/lib/ai";
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 type Case = { images?: string[]; title: string; url: string; site: string; kind: string; summary: string; parts: string[]; cost_text: string | null; image?: string | null; video_id?: string | null; categories?: string[]; styles?: string[]; year?: number | null };
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/cases", 60); if (g) return g; }
   const { car, category } = await req.json();
   if (!car?.make) return NextResponse.json({ error: "car required" }, { status: 400 });
   const label = `${car.make} ${car.model}${car.gen ? ` ${car.gen}` : ""}`;

@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { parseIntent, type Intent } from "@/lib/advisor";
 import { STYLES } from "@/lib/inspiration";
@@ -7,6 +8,7 @@ import { STYLES } from "@/lib/inspiration";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "advisor", 60); if (g) return g; }
   const { q = "" } = await req.json().catch(() => ({}));
   let intent: Intent = parseIntent(String(q));
   let engine: "rules" | "llm" = "rules";

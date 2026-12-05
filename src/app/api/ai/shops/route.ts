@@ -1,3 +1,4 @@
+import { guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { cached } from "@/lib/cache";
 import { grounded, searchJSON } from "@/lib/ai";
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 type S = { name: string; url: string; address: string | null; phone: string | null; services: string[]; rating_text: string | null; note: string };
 
 export async function POST(req: Request) {
+  { const g = await guard(req, "ai/shops", 40); if (g) return g; }
   const { location = "Brooklyn, NY", services = [], car } = await req.json();
   const svc = (services as string[]).join(", ") || "wheels, exhaust, wraps, aero install";
   const key = `shops|${location}|${svc}`.toLowerCase();
