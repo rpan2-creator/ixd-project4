@@ -99,8 +99,10 @@ export function wheelFit(w: WheelModel, dia: number, v?: VehicleSpec, trimName?:
     brakeOk = dia >= trim.minWheelDia;
     checks.push({ label: "Brake clearance", ok: brakeOk, mine: `${trim.brake}: ≥ ${trim.minWheelDia} in`, part: `${dia} in`, term: "diameter" });
   } else {
-    checks.push({ label: "Brake clearance", ok: null, mine: "Trim not set", part: `${dia} in` });
-    questions.push("Select your trim — brake packages change the minimum wheel size");
+    // trim unknown: only pass if the wheel clears the biggest brake package offered on this car
+    const need = Math.max(...v.trims.map((t) => t.minWheelDia));
+    brakeOk = dia >= need;
+    checks.push({ label: "Brake clearance", ok: brakeOk, mine: `All ${v.model} brake packages: ≥ ${need} in`, part: `${dia} in`, term: "diameter" });
   }
   const wOk = variant.width >= v.widthRange[0] && variant.width <= v.widthRange[1];
   checks.push({ label: "Width", ok: wOk ? true : null, mine: `${v.widthRange[0]}–${v.widthRange[1]} in`, part: `${variant.width} in`, term: "width" });
@@ -112,7 +114,7 @@ export function wheelFit(w: WheelModel, dia: number, v?: VehicleSpec, trimName?:
   questions.push("Confirm clearance with a test fit before tires are mounted");
   let status: FitStatus = "fits";
   if (!diaOk || brakeOk === false || (!oOk && !oNear) || !cbOk) status = "nofit";
-  else if (!trim || oNear || !wOk || height !== "stock") status = "confirm";
+  else if (oNear || !wOk) status = "confirm";
   const reason = status === "fits" ? "All checks pass on reference data" : status === "confirm" ? "Passes, with items to confirm" : checks.find((c) => c.ok === false)?.label + " out of range";
   return { status, checks, questions, reason, variant };
 }
