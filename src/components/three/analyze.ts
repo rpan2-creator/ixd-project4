@@ -372,6 +372,11 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   let blendTris = 0, allTris = 0;
   for (const [mt, u] of usage) { allTris += u.tris; if (seeThrough(mt) && !GLASS_RE.test(cn(mt))) blendTris += u.tris; }
   const allBlend = allTris > 0 && blendTris / allTris > 0.6;
+  if (allBlend) for (const m of meshes) for (const mt of matsOf(m)) {
+    // wheels aren't in `usage`; fix their tyres/rims too
+    const x = mt as THREE.MeshPhysicalMaterial;
+    if (!usage.has(mt) && seeThrough(mt) && !GLASS_RE.test(cn(mt))) { x.transparent = false; x.opacity = 1; x.transmission = 0; x.depthWrite = true; x.needsUpdate = true; }
+  }
   for (const [mt, u] of usage) {
     const s = mt as THREE.MeshPhysicalMaterial;
     if (allBlend && seeThrough(mt) && !GLASS_RE.test(cn(mt)) && !TAIL_RE.test(cn(mt)) && !HEAD_RE.test(cn(mt))) {
