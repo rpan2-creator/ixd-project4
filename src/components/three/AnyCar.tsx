@@ -164,9 +164,31 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   const rimModel = wheel ? wheelModels[wheel.id] : undefined;
   const swap = !!wheel && a.canSwap;
 
+  // Paint "brush": a new colour sweeps from the nose to the tail with a glowing edge.
+  const sweepU = useMemo(() => ({ uOld: { value: new THREE.Color() }, uT: { value: 1 }, uInv: { value: new THREE.Matrix4() } }), []);
+  const sweepT = useRef(1);
+  const lastPaint = useRef<string | null>(null);
+  useEffect(() => {
+    for (const p of mats.paint) {
+      const m = p.mat as THREE.MeshPhysicalMaterial & { userData: { sweep?: boolean } };
+      if (m.userData.sweep) continue;
+      m.userData.sweep = true;
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, sweepU);
+        sh.vertexShader = "uniform mat4 uInv;\nvarying float vSz;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  vSz = (uInv * modelMatrix * vec4(transformed, 1.0)).z;");
+        sh.fragmentShader = "uniform vec3 uOld;\nuniform float uT;\nvarying float vSz;\n" + sh.fragmentShader
+          .replace("vec4 diffuseColor = vec4( diffuse, opacity );", "vec4 diffuseColor = vec4( diffuse, opacity );\n  float sOn = step(0.001, uT) * step(uT, 0.999);\n  float sF = mix(-3.0, 3.0, uT);\n  diffuseColor.rgb = mix(diffuseColor.rgb, uOld, smoothstep(sF - 0.12, sF + 0.12, vSz) * step(uT, 0.999));")
+          .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.5, 0.2) * 1.2 * (1.0 - smoothstep(0.0, 0.1, abs(vSz - sF))) * sOn;");
+      };
+      m.customProgramCacheKey = () => "paint-sweep-1";
+      m.needsUpdate = true;
+    }
+  }, [mats, sweepU]);
+
   useEffect(() => {
     const pf = paintFinish(config);
     const custom = config.paint.color !== "stock";
+    const before = mats.paint[0]?.mat.color.clone();
     for (const p of mats.paint) {
       if (custom) {
         p.mat.color.set(paintHex(config, a.factoryHex));
@@ -188,6 +210,14 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       }
       p.mat.needsUpdate = true;
     }
+    const after = mats.paint[0]?.mat.color;
+    const sig = after ? `#${after.getHexString()}` : null;
+    if (before && after && lastPaint.current !== null && sig !== lastPaint.current) {
+      sweepU.uOld.value.copy(before);
+      sweepT.current = 0;
+      sweepU.uT.value = 0.0011;
+    }
+    lastPaint.current = sig;
     const vlt = tintVlt(config);
     for (const g of mats.glass) {
       if (vlt === null) {
@@ -234,9 +264,19 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   // animated ride height
   const target = heightDrop(config);
   const cur = useRef(0);
+  const vel = useRef(0);
   useFrame((_, dt) => {
-    cur.current += (target - cur.current) * Math.min(1, dt * 5);
+    // a damped spring, so lowering the car settles with a small bounce
+    const d = Math.min(dt, 1 / 30);
+    vel.current += ((target - cur.current) * 90 - vel.current * 11) * d;
+    cur.current += vel.current * d;
     if (bodyRef.current) bodyRef.current.position.y = -cur.current;
+    if (sweepT.current < 1) {
+      sweepT.current = Math.min(1, sweepT.current + d / 0.85);
+      const e = 1 - Math.pow(1 - sweepT.current, 3);
+      sweepU.uT.value = sweepT.current >= 1 ? 1 : Math.max(0.0011, e);
+      if (bodyRef.current) sweepU.uInv.value.copy(bodyRef.current.matrixWorld).invert();
+    }
   });
 
   const finish = wheel?.finishes.find((f) => f.id === config.wheel?.finish) ?? wheel?.finishes[0];
