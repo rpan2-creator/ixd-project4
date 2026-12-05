@@ -42,8 +42,8 @@ Return ONLY JSON: {"bolt":string,"center_bore_mm":number,"oe_front":{"dia":numbe
 
 /* Where live builds come from: wheel / aero makers' own galleries, tuner shops, the fitment galleries,
    editorial features, and the owner forum for the make. The live search is restricted to these. */
-const MAKER_SITES = ["fitmentindustries.com", "customwheeloffset.com", "apexwheels.com", "hrewheels.com", "vossenwheels.com", "bbs.com", "rotiform.com", "titan7.com", "adro.com", "vorsteiner.com", "verusengineering.com", "aprperformance.com", "streethunterdesigns.com", "libertywalk.co.jp", "kwsuspensions.com", "bcracing-na.com", "airliftperformance.com", "akrapovic.com", "awe-tuning.com", "tagmotorsports.com", "bulletproof-automotive.com", "evasivemotorsports.com", "ind-distribution.com", "vividracing.com", "unpluggedperformance.com", "velosdesignwerks.com", "martiniworks.com"];
-const EDITORIAL_SITES = ["speedhunters.com", "stancenation.com", "superstreetonline.com", "motortrend.com", "thedrive.com", "carscoops.com", "motor1.com", "hagerty.com"];
+const MAKER_SITES = ["forgeline.com", "boostdistrict.com", "vividracing.com", "fitmentindustries.com", "customwheeloffset.com", "apexwheels.com", "hrewheels.com", "vossenwheels.com", "bbs.com", "rotiform.com", "titan7.com", "adro.com", "vorsteiner.com", "verusengineering.com", "aprperformance.com", "streethunterdesigns.com", "libertywalk.co.jp", "kwsuspensions.com", "bcracing-na.com", "airliftperformance.com", "akrapovic.com", "awe-tuning.com", "tagmotorsports.com", "bulletproof-automotive.com", "evasivemotorsports.com", "ind-distribution.com", "vividracing.com", "unpluggedperformance.com", "velosdesignwerks.com", "martiniworks.com"];
+const EDITORIAL_SITES = ["wheelfront.com", "gmauthority.com", "corvetteblogger.com", "reflowster.com", "speedhunters.com", "stancenation.com", "superstreetonline.com", "motortrend.com", "thedrive.com", "carscoops.com", "motor1.com", "hagerty.com"];
 const FORUMS: Record<string, string[]> = {
   bmw: ["bimmerpost.com", "bimmerforums.com", "m3post.com"],
   porsche: ["rennlist.com", "6speedonline.com", "planet-9.com"],

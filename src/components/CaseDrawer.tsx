@@ -46,6 +46,7 @@ const hostOf = (u: string) => { try { return new URL(u).hostname; } catch { retu
 export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen: (c: CaseItem) => void }) {
   const saved = useStore((s) => s.cases.some((x) => x.url === c.url));
   const [bad, setBad] = useState(false);
+  const [alt, setAlt] = useState(false); // the page photo failed: fall back to the video thumbnail
   const sk = sourceKind(c.url);
   const SK = { maker: "Maker gallery", forum: "Owner forum", editorial: "Feature", video: "Video", other: c.kind ?? "Web" }[sk];
   const pic = !bad && (c.image || c.video_id);
@@ -59,9 +60,9 @@ export function CaseCard({ c, i = 0, onOpen }: { c: CaseItem; i?: number; onOpen
       className="group relative flex w-full flex-col overflow-hidden rounded-[22px] border border-line bg-bg2 text-left transition hover:border-line2"
       data-cursor="hover"
     >
-      <div className={`relative overflow-hidden bg-black ${pic ? "aspect-[4/5]" : "aspect-[4/3]"}`}>
+      <div className={`relative overflow-hidden bg-black ${pic ? "aspect-[4/3]" : "aspect-[4/3]"}`}>
         {pic ? (
-          <img src={proxied(c.image ?? `https://i.ytimg.com/vi/${c.video_id}/hqdefault.jpg`)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-[1.2s] ease-out group-hover:scale-[1.06]" onError={() => setBad(true)} />
+          <img src={alt || !c.image ? `https://i.ytimg.com/vi/${c.video_id}/hqdefault.jpg` : proxied(c.image)} alt={c.title} loading="lazy" className="h-full w-full object-cover transition duration-[1.2s] ease-out group-hover:scale-[1.06]" onError={() => (c.video_id && !alt && c.image ? setAlt(true) : setBad(true))} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_35%,rgba(255,90,31,0.14),transparent_65%)]">
             <img src={`https://www.google.com/s2/favicons?domain=${c.site}&sz=64`} alt="" className="h-8 w-8 rounded-md opacity-80" />
