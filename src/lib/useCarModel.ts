@@ -14,7 +14,7 @@ const mem = new Map<string, { model: CarModelRow | null; nearest?: CarModelRow |
 /** Resolve (and if needed import) the 3D model for a car. */
 export function useCarModel(car: { make: string; model: string; year: number; modelId?: string; trim?: string; distinctTrim?: boolean } | null | undefined, opts: { modded?: boolean; auto?: boolean } = {}) {
   const [state, setState] = useState<ModelState>({ status: "idle" });
-  const key = car ? `${car.make}|${car.model}|${car.year}|${opts.modded ? 1 : 0}${car.distinctTrim ? `|${car.trim}` : ""}` : "";
+  const key = car ? `${car.make}|${car.model}|${car.year}|${opts.modded ? 1 : 0}|${car.trim ?? ""}` : "";
   const busy = useRef("");
   const carRef = useRef(car);
   carRef.current = car;
@@ -52,7 +52,7 @@ export function useCarModel(car: { make: string; model: string; year: number; mo
       setState({ status: "loading" });
       let d = mem.get(key);
       if (!d) {
-        const q = new URLSearchParams({ make: car.make, model: car.model, year: String(car.year), ...(opts.modded ? { modded: "1" } : {}), ...(car.distinctTrim && car.trim ? { trim: car.trim, distinct: "1" } : {}) });
+        const q = new URLSearchParams({ make: car.make, model: car.model, year: String(car.year), ...(opts.modded ? { modded: "1" } : {}), ...(car.trim ? { trim: car.trim } : {}), ...(car.distinctTrim && car.trim ? { distinct: "1" } : {}) });
         d = await fetch(`/api/models?${q}`).then((r) => r.json()).catch(() => null);
         if (!d) return !off && setState({ status: "missing", candidates: [], reason: "error" });
         mem.set(key, d);

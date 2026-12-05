@@ -114,11 +114,27 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
           remove: (c) => ({ ...c, wheel: null }),
         };
       });
-      const photo: Item[] = (parts ?? []).filter((p) => p.fit !== "no" && !p.universal && p.image).map((p) => ({
-        id: p.id, brand: p.brand, name: p.name, image: p.image, low: p.price_from, high: p.price_to, fit: fitOf(p), fitNote: p.fit_note, effect: "Priced into the build · 3D shows the closest design", url: p.url, drawn: false,
-        on: (c) => !!c.partMeta?.[`extra:wheels:${p.id}`], apply: (c) => ({ ...c, partMeta: { ...(c.partMeta ?? {}), [`extra:wheels:${p.id}`]: meta(p) } }),
-        remove: (c) => { const pm = { ...(c.partMeta ?? {}) }; delete pm[`extra:wheels:${p.id}`]; return { ...c, partMeta: pm }; },
-      }));
+      // brand wheels we only have photos of: draw the closest spoke design so the car visibly changes
+      const nearest = (name: string, brand: string) => {
+        const n = `${brand} ${name}`.toLowerCase();
+        const exact = WHEELS.find((w) => n.includes(w.model.toLowerCase().split(" ")[0]) && n.includes(w.brand.toLowerCase().split(" ")[0]));
+        if (exact) return exact;
+        const by = (d: string) => WHEELS.find((w) => w.design === d);
+        return (/mesh|\blm\b|ch-r|ci-r|\brs\b|cross|lattice|y-spoke/.test(n) && by("mesh")) || (/te37|6-spoke|six|\b6\b/.test(n) && by("six")) || (/10-spoke|multi|ff04|ff10|sm-10|ten/.test(n) && by("multi10")) || (/split|twin|double/.test(n) && by("split5")) || (/7-spoke|seven|ec-7/.test(n) && by("seven")) || (/5-spoke|five|57/.test(n) && by("y5")) || WHEELS.find((w) => w.brand.toLowerCase() === brand.toLowerCase()) || by("split5") || WHEELS[0];
+      };
+      const photo: Item[] = (parts ?? []).filter((p) => p.fit !== "no" && !p.universal && p.image).map((p) => {
+        const w = nearest(p.name, p.brand);
+        const dia = spec ? w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a)) : w.sizes[0];
+        const key = `pick:wheels`;
+        return {
+          id: p.id, brand: p.brand, name: p.name, image: p.image, low: p.price_from, high: p.price_to, fit: fitOf(p), fitNote: p.fit_note, effect: `3D shows the closest design (${w.design})`, url: p.url, drawn: true,
+          on: (c) => c.partMeta?.[key]?.name === p.name,
+          apply: (c) => ({ ...c, wheel: { id: w.id, dia, finish: w.finishes[0].id }, tire: c.tire ?? "michelin-psas4", partMeta: { ...(c.partMeta ?? {}), [key]: meta(p) } }),
+          remove: (c) => { const pm = { ...(c.partMeta ?? {}) }; delete pm[key]; return { ...c, wheel: null, partMeta: pm }; },
+        } as Item;
+      });
+      const clearPhoto = (c: BuildConfig) => { const pm = { ...(c.partMeta ?? {}) }; delete pm["pick:wheels"]; return { ...c, partMeta: pm }; };
+      for (const l of list) { const a = l.apply; l.apply = (c) => a(clearPhoto(c)); const o = l.on; l.on = (c) => o(c) && !c.partMeta?.["pick:wheels"]; }
       return { items: [...photo, ...list], hidden: 0 };
     }
     if (tab.kind === "paint") {

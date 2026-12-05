@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Showcase } from "@/components/Showcase";
 import { MyCarScene } from "@/components/MyCarScene";
@@ -140,10 +140,47 @@ function PhotoBox() {
 
 
 /** My garage: every car the user built, and under each car its saved builds (open one → the reveal). */
-function Thumb({ id, hex }: { id?: string; hex: string }) {
+let thumbQueue: Promise<void> = Promise.resolve();
+/** A still of each car. Cars never opened in the Studio get one rendered here, one at a time. */
+function Thumb({ car, hex }: { car: MyCar; hex: string }) {
   const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => { try { setSrc(id ? localStorage.getItem(`offset-thumb-${id}`) : null); } catch {} }, [id]);
-  return src ? <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <CarProfile hex={hex} />;
+  const [render, setRender] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let had: string | null = null;
+    try { had = car.id ? localStorage.getItem(`offset-thumb-${car.id}`) : null; } catch {}
+    if (had) { setSrc(had); return; }
+    let done = false;
+    thumbQueue = thumbQueue.then(() => new Promise<void>((res) => {
+      if (done) return res();
+      setRender(true);
+      let tries = 0;
+      const t = setInterval(() => {
+        tries++;
+        const c = box.current?.querySelector("canvas") as HTMLCanvasElement | null;
+        const loading = box.current?.querySelector("[data-car-loading]");
+        if (c && c.width && !loading && tries > 3) {
+          clearInterval(t);
+          setTimeout(() => {
+            try {
+              const o = document.createElement("canvas"); o.width = 720; o.height = Math.round((720 * c.height) / c.width);
+              o.getContext("2d")?.drawImage(c, 0, 0, o.width, o.height);
+              const url = o.toDataURL("image/webp", 0.82);
+              localStorage.setItem(`offset-thumb-${car.id}`, url); setSrc(url);
+            } catch {}
+            setRender(false); res();
+          }, 1800);
+        } else if (tries > 40) { clearInterval(t); setRender(false); res(); }
+      }, 500);
+    }));
+    return () => { done = true; };
+  }, [car.id]);
+  if (src) return <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />;
+  return (
+    <div ref={box} className="absolute inset-0">
+      {render ? <MyCarScene forCar={car} config={STOCK} className="absolute inset-0" mode="garage" initial="gt" interactive={false} scrollZoom={false} smallLoader /> : <div className="flex h-full items-center justify-center"><CarProfile hex={hex} /></div>}
+    </div>
+  );
 }
 
 function GarageList() {
@@ -193,7 +230,7 @@ function GarageList() {
                 <div className="grid gap-0 md:grid-cols-[1.25fr_1fr]">
                   <div className="relative flex min-h-[240px] items-center justify-center overflow-hidden p-6">
                     <div className="absolute inset-x-10 bottom-10 h-10 rounded-[50%] bg-black/60 blur-xl" />
-                    <Thumb id={c.id} hex={c.color?.hex ?? "#666"} />
+                    <Thumb car={c} hex={c.color?.hex ?? "#666"} />
                     <span className="absolute left-5 top-5 text-[11px] uppercase tracking-[0.25em] text-white/40">{String(i + 1).padStart(2, "0")}</span>
                   </div>
                   <div className="flex flex-col p-6 md:border-l md:border-line">

@@ -133,12 +133,12 @@ export function CarLoading({ car, state, small = false, light = false }: { car: 
   const ink = light ? "#17171c" : "#ffffff";
   if (small)
     return (
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+      <motion.div data-car-loading initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
         <Silhouette ink={ink} pct={pct} w={220} />
       </motion.div>
     );
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+    <motion.div data-car-loading initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
       <div className="flex flex-col items-center text-center">
         <Silhouette ink={ink} pct={pct} w={420} />
         <div className={`font-display mt-5 text-2xl ${light ? "text-[#17171c]" : ""}`}>{car.year} {car.make} {car.model}</div>

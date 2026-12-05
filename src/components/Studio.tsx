@@ -292,7 +292,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
       {/* detail sheet for the picked part (or the options of tyres) — the car steps aside */}
       <AnimatePresence>
         {panel && (picked || tab.kind === "fine") && (
-          <div className="pointer-events-none absolute bottom-[372px] right-3 top-[104px] z-30 flex w-[calc(100vw-24px)] items-start justify-end md:right-8 md:w-[340px]">
+          <div className="pointer-events-none absolute bottom-[372px] right-3 top-[104px] md:bottom-[96px] z-30 flex w-[calc(100vw-24px)] items-start justify-end md:right-8 md:w-[340px]">
             {picked ? (
               <PartSheet key={picked.id} item={picked} tab={tab} config={config} set={set} onClose={() => setPicked(null)}>
                 {(tab.kind === "wheels" || tab.kind === "paint" || ["exhaust", "brakes", "lighting", "tint", "interior", "height"].includes(tab.cat)) ? <PanelInner cat={tab.cat} config={config} set={set} canSwap={analysis?.canSwap ?? true} /> : null}
@@ -310,7 +310,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
       {/* product strip for the active category */}
       <AnimatePresence>
         {panel && tab.kind !== "fine" && (
-          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} className="pointer-events-none absolute inset-x-0 bottom-[92px] z-30 px-3 md:px-8">
+          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} className="pointer-events-none absolute inset-x-0 bottom-[92px] z-30 px-3 md:px-8" style={wide && picked ? { right: 392 } : undefined}>
             <PartStrip key={tab.id} tab={tab} config={config} set={set} picked={picked?.id ?? null} onPick={(i) => setPicked(i)} />
           </motion.div>
         )}

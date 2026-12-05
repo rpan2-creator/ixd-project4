@@ -1,0 +1,9 @@
+[
+  { "uid": "f59b9f961c9b48c9b0f8cb59c6a345aa", "make": "Chevrolet", "model": "Corvette", "gen": "C8", "trim": "Stingray", "year": 2020, "why": "C8 Stingray body (1LT/2LT/3LT, Z51) — CC BY, ddiaz-design" },
+  { "uid": "2e8fa3f002974a689cacefbf341de651", "make": "Chevrolet", "model": "Corvette", "gen": "C8", "trim": "Z06", "year": 2023, "why": "C8 Z06 wide body (also E-Ray) — Free Standard, RPMRender" },
+  { "uid": "e7ec00b1dbe54901a5fc07801667897b", "make": "BMW", "model": "M4", "gen": "G82", "trim": "Competition", "year": 2021, "why": "M4 G82 Competition — CC BY" },
+  { "uid": "5a9007d569a846548dbf352877550c4e", "make": "BMW", "model": "M4", "gen": "G82", "trim": "Competition", "year": 2021, "why": "M4 G82 lighter alternative — CC BY" },
+  { "uid": "ab5cb316fba1425ab5ed38661ecb0c27", "make": "BMW", "model": "M4", "gen": "G82", "trim": "CS", "year": 2025, "why": "M4 CS body — CC BY" },
+  { "uid": "43b6158879c1490aafacd8b480147eb9", "make": "BMW", "model": "M4", "gen": "G82", "trim": "CSL", "year": 2023, "why": "M4 CSL body — Free Standard, RPMRender" },
+  { "uid": "349d0204c0044528aff481ec19d33be2", "make": "BMW", "model": "X5", "gen": "G05", "trim": "xDrive40i", "year": 2019, "why": "X5 G05 non-M body — CC BY" }
+]
