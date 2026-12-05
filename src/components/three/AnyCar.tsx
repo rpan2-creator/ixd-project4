@@ -242,11 +242,11 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
     <group>
       {config.lighting.glow && (
         <group>
-          <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, 0.15]} scale={[2.6, 5.6, 1]}>
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, 0.15]} scale={[1.45, 3.1, 1]}>
             <circleGeometry args={[1, 48]} />
-            <meshBasicMaterial color={config.lighting.glow} transparent opacity={0.34} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial color={config.lighting.glow} transparent opacity={0.22} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>
-          <mesh rotation-x={-Math.PI / 2} position={[0, 0.014, 0.15]} scale={[1.7, 4.6, 1]}>
+          <mesh rotation-x={-Math.PI / 2} position={[0, 0.014, 0.15]} scale={[1.05, 2.6, 1]}>
             <circleGeometry args={[1, 48]} />
             <meshBasicMaterial color={config.lighting.glow} transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>

@@ -140,7 +140,7 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
       <AnimatePresence>{car && modelLoading && <CarLoading car={car} state={ms} />}</AnimatePresence>
 
       {/* left: garage spec sheet */}
-      <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }} className={`absolute left-4 z-10 w-[min(300px,calc(100vw-32px))] md:left-8 ${panel && (!wide || cat === "exhaust" || cat === "engine") ? "hidden" : ""}`} style={{ top: 76 + topOffset }}>
+      <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.7 }} className={`absolute left-4 z-10 w-[min(300px,calc(100vw-32px))] md:left-8 ${panel ? "hidden 2xl:block" : ""}`} style={{ top: 76 + topOffset }}>
         <div className="text-[22px] font-light tracking-tight text-white/90">Garage</div>
         {car ? (
           <>
