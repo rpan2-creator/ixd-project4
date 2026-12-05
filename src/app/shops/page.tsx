@@ -6,14 +6,14 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, ClipboardCopy, MapPin, Navigation, Phone, ShoppingBag, Wrench, X } from "lucide-react";
 import { CATEGORIES, Category, ebayUrl, searchUrl } from "@/lib/catalog";
 import { encodeConfig, lineItems, usd } from "@/lib/build";
-import { SHOPS } from "@/lib/shops";
 import { useSpec, useStore } from "@/lib/store";
-import { useAi } from "@/lib/useAi";
-import { ErrorBox, KeyNotice, Searching, SourceLink } from "@/components/LiveBits";
+import dynamic from "next/dynamic";
+import { ErrorBox, Searching } from "@/components/LiveBits";
+import type { NearShop } from "@/app/api/shops/near/route";
+const ShopMap = dynamic(() => import("@/components/ShopMap").then((m) => m.ShopMap), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-white/[0.03]" /> });
 import { Chip, PageHero, SectionHead, useHydrated } from "@/components/ui";
 
 const SERVICE: Record<Category, string> = { wheels: "wheels & tires", tires: "tires & alignment", aero: "body kit / aero install", paint: "vinyl wrap & PPF", height: "suspension install & alignment", exhaust: "exhaust install", lighting: "lighting / tint", interior: "auto upholstery", brakes: "brake upgrades", tint: "window tint", engine: "performance tuning & dyno" };
-type LiveShop = { name: string; url: string; address: string | null; phone: string | null; services: string[]; rating_text: string | null; note: string };
 
 export default function Shops() {
   const h = useHydrated();
@@ -43,9 +43,21 @@ export default function Shops() {
       } finally { setLocating(false); }
     }, () => setLocating(false), { timeout: 8000 });
   };
-  const live = useAi<LiveShop>("/api/ai/shops", h && location ? { location, services, car: car ? { year: car.year, make: car.make, model: car.model } : null } : null, [location, services.join()]);
+  const [res, setRes] = useState<{ loading: boolean; error?: string; center?: [number, number]; place?: string; shops: NearShop[]; total?: number }>({ loading: false, shops: [] });
+  const [active, setActive] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    if (!h || !location) return;
+    let dead = false;
+    setRes({ loading: true, shops: [] });
+    fetch(`/api/shops/near?near=${encodeURIComponent(location)}&cats=${cats.join(",")}&make=${encodeURIComponent(car?.make ?? "")}`)
+      .then(async (r) => { const j = await r.json(); if (!dead) setRes(r.ok ? { loading: false, ...j } : { loading: false, error: j.error ?? "Search failed", shops: [] }); })
+      .catch(() => !dead && setRes({ loading: false, error: "Network error — try again.", shops: [] }));
+    return () => { dead = true; };
+  }, [h, location, cats.join(), nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [quote, setQuote] = useState<string | null>(null);
   const mapQ = `${services[0] ?? "auto body shop"} near ${location}`;
+  const pins = res.shops.map((x, i) => ({ id: x.id, lat: x.lat, lon: x.lon, label: x.name, n: i + 1 }));
 
   const summary = () =>
     [
@@ -75,70 +87,67 @@ export default function Shops() {
       <div className="mx-auto max-w-[1500px] space-y-14 px-5 md:px-10">
         <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <SectionHead kicker={`Live · ${services.slice(0, 3).join(" · ") || "auto shops"}`} title="Shops near you" />
+            <SectionHead kicker={`Near ${location || "you"} · ${services.slice(0, 3).join(" · ") || "auto shops"}`} title="Shops near you" desc="Real shops from OpenStreetMap, ranked by how well they match the work in your plan. Call or check their site to confirm they do your car." />
             {!location ? (
               <div className="rounded-3xl border border-line p-8 text-center text-sm text-muted">Add your city or ZIP above (or tap “Use my location”) to find shops that do this work near you.</div>
-            ) : live.needsKey ? (
-              <KeyNotice what="shop results" links={[{ label: "Google Maps", href: `https://www.google.com/maps/search/${encodeURIComponent(mapQ)}` }, { label: "Yelp", href: `https://www.yelp.com/search?find_desc=${encodeURIComponent(services[0] ?? "auto body")}&find_loc=${encodeURIComponent(location)}` }]} />
-            ) : live.loading ? (
+            ) : res.loading ? (
               <Searching label={`Finding shops near ${location}…`} />
-            ) : live.error ? (
-              <ErrorBox error={live.error} onRetry={live.reload} />
+            ) : res.error ? (
+              <ErrorBox error={res.error} onRetry={() => setNonce((n) => n + 1)} />
             ) : (
-              <div className="space-y-3">
-                {live.items.map((s, i) => (
-                  <motion.div key={s.url} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }} className="rounded-3xl border border-line p-5 hover:border-line2">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="font-medium">{s.name}</div>
-                        <div className="text-xs text-muted">{s.address ?? "Address on website"}</div>
+              <div className="space-y-2.5">
+                {res.shops.map((s, i) => (
+                  <motion.div key={s.id} id={`shop-${s.id}`} onMouseEnter={() => setActive(s.id)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.04 }} className={`rounded-2xl border p-4 transition-colors ${active === s.id ? "border-accent/60 bg-white/[0.03]" : "border-line hover:border-line2"}`}>
+                    <div className="flex items-start gap-3">
+                      <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${active === s.id ? "bg-accent text-black" : "bg-white/[0.06]"}`}>{i + 1}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="truncate font-medium">{s.name}</div>
+                            <div className="truncate text-xs text-muted">{s.kind} · {s.dist} mi{s.address ? ` · ${s.address}` : ""}</div>
+                          </div>
+                        </div>
+                        {(s.does.length > 0 || s.hours) && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {s.does.slice(0, 4).map((x) => <Chip key={x}>{x}</Chip>)}
+                            {s.hours && <span className="rounded-full px-2 py-0.5 text-[10px] text-muted hairline">{s.hours.length > 34 ? s.hours.slice(0, 34) + "…" : s.hours}</span>}
+                          </div>
+                        )}
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <button onClick={() => setQuote(s.name)} className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-medium text-black">Request quote</button>
+                          {s.phone && <a href={`tel:${s.phone}`} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs hairline"><Phone size={11} /> {s.phone}</a>}
+                          <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs hairline"><Navigation size={11} /> Directions</a>
+                          {s.website ? (
+                            <a href={s.website.startsWith("http") ? s.website : `https://${s.website}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs hairline">Website <ArrowUpRight size={11} /></a>
+                          ) : (
+                            <a href={`https://www.google.com/search?q=${encodeURIComponent(`${s.name} ${s.address ?? location} reviews`)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-muted hairline">Reviews <ArrowUpRight size={11} /></a>
+                          )}
+                        </div>
                       </div>
-                      {s.rating_text && <Chip>{s.rating_text}</Chip>}
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {s.services.slice(0, 5).map((x) => (
-                        <Chip key={x}>{x}</Chip>
-                      ))}
-                    </div>
-                    {s.note && <p className="mt-2 text-xs text-muted">{s.note}</p>}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <button onClick={() => setQuote(s.name)} className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-black">
-                        Request quote
-                      </button>
-                      {s.phone && (
-                        <a href={`tel:${s.phone}`} className="flex items-center gap-1 rounded-full px-3 py-2 text-xs hairline">
-                          <Phone size={11} /> {s.phone}
-                        </a>
-                      )}
-                      <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.address ?? `${s.name} ${location}`)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-full px-3 py-2 text-xs hairline">
-                        <Navigation size={11} /> Directions
-                      </a>
-                      <SourceLink url={s.url} label="Website ↗" />
                     </div>
                   </motion.div>
                 ))}
-                {!live.items.length && <div className="rounded-3xl border border-line p-8 text-center text-sm text-muted">No shops found — try a bigger nearby city.</div>}
+                {!res.shops.length && <div className="rounded-3xl border border-line p-8 text-center text-sm text-muted">No shops mapped near {location} — try a bigger nearby city.</div>}
               </div>
             )}
           </div>
           <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
-            <div className="h-[420px] overflow-hidden rounded-3xl border border-line">
-              <iframe title="Map of shops" className="h-full w-full grayscale invert-[.9] hue-rotate-180" loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(mapQ)}&output=embed`} />
+            <div className="h-[460px] overflow-hidden rounded-3xl border border-line">
+              {res.center ? <ShopMap center={res.center} pins={pins} active={active} onPick={(id) => { setActive(id); document.getElementById(`shop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} /> : <div className="flex h-full items-center justify-center text-xs text-muted">{res.loading ? "Loading map…" : "Map appears once we know your area"}</div>}
             </div>
-            <a href={`https://www.google.com/maps/search/${encodeURIComponent(mapQ)}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1 text-xs text-muted hover:text-ink">
-              Open in Google Maps <ArrowUpRight size={11} />
-            </a>
-            {live.needsKey && (
-              <div className="rounded-3xl border border-line p-4">
-                <div className="hud-label mb-2">Sample shops (demo)</div>
-                {SHOPS.slice(0, 3).map((s) => (
-                  <div key={s.id} className="flex justify-between border-b border-line py-2 text-xs last:border-0">
-                    {s.name}
-                    <span className="text-muted">{s.services[0]}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            <div className="flex items-center justify-between px-1 text-[11px] text-muted">
+              <span>{res.total ? `${res.total} auto shops mapped nearby · showing best ${res.shops.length}` : ""}</span>
+              <a href={`https://www.google.com/maps/search/${encodeURIComponent(mapQ)}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-ink">Search Google Maps <ArrowUpRight size={11} /></a>
+            </div>
+            <div className="rounded-2xl border border-line p-4 text-xs leading-relaxed text-muted">
+              <div className="mb-1.5 font-medium text-ink">When you call, ask:</div>
+              <ul className="list-disc space-y-1 pl-4">
+                <li>Have you done this work on a {car ? `${car.make} ${car.model}` : "car like mine"} before?</li>
+                <li>Is alignment / programming included in the price?</li>
+                <li>Do you install customer-supplied parts, and is there a labour warranty?</li>
+                <li>Lead time to book in?</li>
+              </ul>
+            </div>
           </div>
         </section>
 

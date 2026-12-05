@@ -121,10 +121,10 @@ export function Reveal({ children, delay = 0, className = "", y = 40 }: { childr
 }
 
 /* Split text reveal — big display headings */
-export function SplitText({ text, className = "", delay = 0, stagger = 0.035 }: { text: string; className?: string; delay?: number; stagger?: number }) {
+export function SplitText({ text, className = "", delay = 0, stagger = 0.035, immediate = false }: { text: string; className?: string; delay?: number; stagger?: number; immediate?: boolean }) {
   // The observer sits on the outer span: the clipped inner glyphs would never intersect.
   return (
-    <motion.span className={className} aria-label={text} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.1 }}>
+    <motion.span className={className} aria-label={text} initial="hidden" {...(immediate ? { animate: "show" } : { whileInView: "show", viewport: { once: true, amount: 0.1 } })}>
       {text.split(" ").map((word, w, words) => {
         const offset = words.slice(0, w).join(" ").length + (w ? 1 : 0);
         return (
@@ -267,7 +267,7 @@ export function PageHero({ kicker, title, desc, children }: { kicker: string; ti
           {kicker}
         </div>
         <h1 className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.01em] md:text-[46px]" style={{ fontStretch: "112%" }}>
-          <SplitText text={title} stagger={0.03} />
+          <SplitText text={title} stagger={0.02} immediate />
         </h1>
         {desc && (
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/65">

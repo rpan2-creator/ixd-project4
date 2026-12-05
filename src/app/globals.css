@@ -128,3 +128,7 @@ input[type="range"] { accent-color: var(--accent); }
 .home-light .hairline, .home-light [class*="border-line"] { border-color: rgba(23,23,28,.12) !important; }
 .home-light [class*="bg-white/5"], .home-light [class*="bg-white/10"] { background: rgba(255,255,255,.7) !important; }
 .home-light .text-muted { color: rgba(23,23,28,.55) !important; }
+.leaflet-container{background:#0e0e10;font-family:inherit}
+.leaflet-control-attribution{background:rgba(0,0,0,.55)!important;color:rgba(255,255,255,.5)!important;font-size:9px!important}
+.leaflet-control-attribution a{color:rgba(255,255,255,.7)!important}
+.leaflet-bar a{background:#16161a!important;color:#fff!important;border-color:rgba(255,255,255,.1)!important}
