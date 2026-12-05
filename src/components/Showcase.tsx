@@ -44,7 +44,7 @@ export function Showcase({ car, config, name, onClose, onStudio }: { car: MyCar;
     [0, 380, 760].forEach((ms, i) => at(ms, () => tween(260, (k) => { lit.current[i] = k; })));
     at(1200, () => { setPhase("dolly"); scene.current?.cine("revealLow", 1.6); });
     at(2500, () => { setPhase("pull"); tween(2100, (k) => { progress.current = 1 - Math.pow(1 - k, 3); if (progress.current > 0.72) setRevealed(true); }); });
-    at(4500, () => { setPhase("orbit"); scene.current?.cine("showcase", 1.5, 26); });
+    at(4500, () => { setPhase("orbit"); scene.current?.cine("showcase", 1.6, -14); });
     lines.forEach((_, i) => at(4700 + i * 260, () => setShown(i + 1)));
     at(6200, () => setPhase("end"));
   };

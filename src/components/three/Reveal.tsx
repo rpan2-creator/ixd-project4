@@ -23,7 +23,7 @@ export function Cloth({ progress, onReady }: { progress: MutableRefObject<number
   const base = useRef<Float32Array | null>(null);
   const meta = useRef({ zmin: 0, len: 1 });
   const mat = useMemo(
-    () => new THREE.MeshPhysicalMaterial({ color: "#cfcbc4", roughness: 0.88, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide, transparent: true }),
+    () => new THREE.MeshPhysicalMaterial({ color: "#3a3b40", roughness: 0.62, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color("#c9ccd6"), side: THREE.DoubleSide, transparent: true }),
     [],
   );
   const tries = useRef(0);

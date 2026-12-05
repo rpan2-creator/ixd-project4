@@ -360,7 +360,7 @@ function DbParts({ cat, vehicle, bolt, dia }: { cat: Category; vehicle: string; 
           <button key={b} onClick={() => setBrand(b)} className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] ${brand === b ? "bg-white text-black" : "bg-white/5 text-muted hover:text-ink"}`}>{b}</button>
         ))}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {list.slice(0, more ? 400 : 48).map((p) => (
           <div key={p.id} onClick={() => setOpen(p)} className="flex cursor-pointer flex-col rounded-2xl border border-line p-3 transition hover:border-accent/60 hover:bg-white/[0.03]">
             <div className="flex items-start justify-between gap-2">
@@ -371,10 +371,10 @@ function DbParts({ cat, vehicle, bolt, dia }: { cat: Category; vehicle: string; 
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${p.fit === "fits" ? "bg-ok/10 text-ok" : p.fit === "no" ? "bg-bad/10 text-bad" : "bg-warn/10 text-warn"}`}>{p.fit === "fits" ? `Fits${bolt && cat === "wheels" ? ` ${bolt}` : ""}` : p.fit === "no" ? "Doesn't fit" : "Check fitment"}</span>
             </div>
             <div className="mt-1 text-[11px] tabular-nums text-accent2">{p.price_from ? `$${Math.round(p.price_from).toLocaleString()}${p.price_to && p.price_to !== p.price_from ? `–$${Math.round(p.price_to).toLocaleString()}` : ""}` : "See retailer"} <span className="text-dim">{p.price_note}</span></div>
-            {p.specs?.sheet && <div className="mt-1.5 flex flex-wrap gap-1">{(p.specs.sheet.performance ?? []).slice(0, 2).map((x) => <span key={x.k} className="max-w-full truncate rounded bg-accent/10 px-1.5 py-0.5 text-[9.5px] text-accent">{x.v.replace(/<\/?cite[^>]*>/g, "").slice(0, 34)}</span>)}{p.specs.sheet.install?.hours && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9.5px] text-muted">Install {p.specs.sheet.install.hours}</span>}</div>}
-            <div className="mt-auto flex gap-3 pt-2 text-[11px]">
+            {p.specs?.sheet && <div className="mt-1.5 flex flex-wrap gap-1">{(p.specs.sheet.performance ?? []).slice(0, 2).map((x) => <span key={x.k} className="max-w-full truncate rounded bg-accent/10 px-1.5 py-0.5 text-[9.5px] text-accent" title={x.v.replace(/<\/?cite[^>]*>/g, "")}>{x.v.replace(/<\/?cite[^>]*>/g, "").slice(0, 44)}</span>)}{p.specs.sheet.install?.hours && <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9.5px] text-muted">Install {p.specs.sheet.install.hours}</span>}</div>}
+            <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap pt-2 text-[11px]">
               {(p.render?.design || p.render?.slot) && <button onClick={(e) => { e.stopPropagation(); try3d(p); }} className="text-accent">Try in 3D →</button>}
-              <span className="text-muted">Specs &amp; install →</span>
+              <span className="text-muted">Specs →</span>
               <button onClick={(e) => { e.stopPropagation(); addPlan({ category: cat, brand: p.brand, name: p.name, price_usd: p.price_from, price_text: p.price_note, url: p.url ?? undefined, retailer: p.brand, image: p.image, fitment: p.vehicle ? "listed" : "unclear", fitment_note: p.vehicle ? `Made for ${p.vehicle}` : "Check the maker's fitment for your car", source: "web" } as Parameters<typeof addPlan>[0]); notify(`${p.brand} ${p.name} added to your plan`); }} className="text-ink hover:text-accent">+ Add to plan</button>
               {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-ink">Maker ↗</a>}
             </div>
