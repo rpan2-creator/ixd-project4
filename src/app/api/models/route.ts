@@ -15,6 +15,10 @@ export async function GET(req: Request) {
   const model = u.searchParams.get("model") ?? "";
   const year = Number(u.searchParams.get("year")) || undefined;
   const modded = u.searchParams.get("modded") === "1";
+  const trim = (u.searchParams.get("trim") ?? "").trim();
+  const distinct = u.searchParams.get("distinct") === "1" && !!trim;
+  const tk = trim.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const trimHit = (r: { trim?: string | null; title?: string | null }) => !!tk && (((r.trim ?? "").toLowerCase().replace(/[^a-z0-9]/g, "") === tk) || (r.title ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").includes(tk));
   const id = u.searchParams.get("id");
   const db = serverSupabase();
   if (id && db) {
@@ -27,10 +31,10 @@ export async function GET(req: Request) {
   if (db) {
     const { data } = await db.from("car_models").select("*").ilike("make", make).eq("status", "ready").eq("is_modded", modded);
     const cm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
-    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => yearDist(a, year) - yearDist(b, year));
+    library = (data ?? []).filter((r) => cm(r.model) === cm(model)).sort((a, b) => Number(trimHit(b)) - Number(trimHit(a)) || yearDist(a, year) - yearDist(b, year));
   }
   const gen = year ? matchSpec(make, model, year)?.gen : undefined;
-  const hits = await searchSketchfabModels(`${make} ${model}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
+  const hits = await searchSketchfabModels(`${make} ${model}${distinct ? ` ${trim}` : ""}${year ? ` ${year}` : ""}${modded ? " kit" : ""}`, 24);
   const more = year ? await searchSketchfabModels(`${make} ${model}`, 24) : [];
   const seen = new Set<string>();
   let ranked = rankModels([...hits, ...more].filter((h) => (seen.has(h.uid) ? false : (seen.add(h.uid), true))), { make, model, year, gen }, { modded }).slice(0, 14);
@@ -39,14 +43,14 @@ export async function GET(req: Request) {
   let visionRan = false;
   if (process.env.ANTHROPIC_API_KEY && ranked.length > 0) {
     const pool = ranked.slice(0, 10);
-    const verdict = await cached(`models-vis2|${make}|${model}|${year ?? ""}|${modded ? 1 : 0}`.toLowerCase(), "models", `${year ?? ""} ${make} ${model}`, async () => {
+    const verdict = await cached(`models-vis2|${make}|${model}|${year ?? ""}|${modded ? 1 : 0}${distinct ? `|${tk}` : ""}`.toLowerCase(), "models", `${year ?? ""} ${make} ${model}`, async () => {
       const content: unknown[] = [];
       pool.forEach(({ hit }, i) => {
         const url = thumb(hit, 640);
         content.push({ type: "text", text: `#${i}: "${hit.name}" — ${hit.faceCount} faces` });
         if (url) content.push({ type: "image", source: { type: "url", url } });
       });
-      content.push({ type: "text", text: `Target: ${modded ? "a MODIFIED / kitted" : "a STOCK road-going"} ${year ?? ""} ${make} ${model}${gen ? ` (generation ${gen})` : ""}. Reply with JSON only.` });
+      content.push({ type: "text", text: `Target: ${modded ? "a MODIFIED / kitted" : "a STOCK road-going"} ${year ?? ""} ${make} ${model}${distinct ? ` ${trim} (this trim has its own bodywork — reject other trims)` : ""}${gen ? ` (generation ${gen})` : ""}. Reply with JSON only.` });
       const r = await vision(`You verify 3D car models for a configurator by LOOKING at their pictures. For each candidate decide whether the picture shows the target car in the generation that was on sale in the target model year (judge by headlights, grille, body shape — not by the title). Reject: a different generation or facelift era that looks clearly different, a different model, race / police / rally / drift / heavily modified cars${modded ? " (modified is wanted here)" : ""}, toys, low-poly or cartoon models, broken / partial / interior-only models, wireframes. Then rank the accepted ones best-first by realism and detail (complete exterior, real wheels, lights, interior). Return {"accept":[indices best-first],"notes":{"<index>":"generation or years shown, and why rejected if rejected"}}. If none is acceptable return {"accept":[]}.`, content);
       const o = extractJSON<{ accept: number[]; notes?: Record<string, string> }>(r);
       return o && Array.isArray(o.accept) ? { payload: o } : null;
@@ -70,7 +74,7 @@ export async function GET(req: Request) {
   ranked = ranked.slice(0, 8);
   // only reuse a library model if it's the same generation (±4 model years); otherwise import the right one
   const best = (library[0] as { year_from: number | null; year_to: number | null } | undefined) ?? null;
-  const close = best && (!year || yearDist(best, year) <= 6);
+  const close = best && (!year || yearDist(best, year) <= 6) && (!distinct || trimHit(best as { trim?: string | null; title?: string | null }));
   return NextResponse.json({
     model: close ? best : null,
     nearest: best,

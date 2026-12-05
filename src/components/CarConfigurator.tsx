@@ -7,6 +7,7 @@ import { STOCK } from "@/lib/build";
 import { makePaints } from "@/lib/catalog";
 import { CarColor, MyCar, useStore } from "@/lib/store";
 import { POPULAR_MAKES, VehicleSpec, matchSpec } from "@/lib/vehicles";
+import type { VehicleConfig } from "@/app/api/vehicle/config/route";
 import { MyCarScene } from "@/components/MyCarScene";
 
 const YEARS = Array.from({ length: 27 }, (_, i) => 2026 - i);
@@ -45,6 +46,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
   const [spec, setSpec] = useState<{ spec?: VehicleSpec; source: MyCar["specSource"] } | null>(null);
   const [saving, setSaving] = useState(false);
   const [vinOpen, setVinOpen] = useState(false);
+  const [vcfg, setVcfg] = useState<VehicleConfig | null | "loading">(null);
 
   const loadCar = (c?: MyCar) => {
     setEditingId(c?.id);
@@ -85,9 +87,21 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
     return () => { off = true; };
   }, [make, model, year]);
 
-  const draft: MyCar | null = make && model ? { id: editingId, year, make, model, trim, color, specSource: spec?.source ?? "none", specId: spec?.source === "curated" ? spec.spec?.id : undefined, apiSpec: spec?.source !== "curated" ? spec?.spec : undefined, location: active?.location ?? "Los Angeles, CA", mods: active?.id === editingId ? active?.mods ?? [] : [] } : null;
-  const paints = makePaints(make);
-  const trims = spec?.spec?.trims?.map((t) => t.name) ?? [];
+  // every trim + factory colour + performance figures for this generation (database first, researched once if missing)
+  useEffect(() => {
+    if (!make || !model) return setVcfg(null);
+    let off = false;
+    setVcfg("loading");
+    fetch(`/api/vehicle/config?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&year=${year}`).then((r) => r.json()).then((j) => !off && setVcfg(j.config ?? null)).catch(() => !off && setVcfg(null));
+    return () => { off = true; };
+  }, [make, model, year]);
+  const cfg = vcfg && vcfg !== "loading" ? vcfg : null;
+  const trimRow = cfg?.trims.find((t) => t.name === trim);
+  const trimSpec = trimRow ? { hp: trimRow.engine?.hp, tq_lbft: trimRow.engine?.tq_lbft, disp_cc: trimRow.engine?.disp_cc, cyl: trimRow.engine?.cyl, layout: trimRow.engine?.layout, aspiration: trimRow.engine?.aspiration, drive: trimRow.drive, trans: trimRow.trans, weight_kg: trimRow.weight_kg, zero60_s: trimRow.zero60_s, wheels: trimRow.wheels?.front, tires: trimRow.tires?.front, price_usd: trimRow.price_usd } : undefined;
+  const draft: MyCar | null = make && model ? { id: editingId, year, make, model, trim, color, gen: cfg?.gen, distinctTrim: !!trimRow?.distinct_body, trimSpec, specSource: spec?.source ?? "none", specId: spec?.source === "curated" ? spec.spec?.id : undefined, apiSpec: spec?.source !== "curated" ? spec?.spec : undefined, location: active?.location ?? "Los Angeles, CA", mods: active?.id === editingId ? active?.mods ?? [] : [] } : null;
+  const cfgColours = (cfg?.colors ?? []).filter((c) => !c.years?.length || c.years.includes(year)).map((c) => ({ name: c.name, hex: c.hex, finish: (c.finish === "matte" ? "matte" : c.finish === "solid" ? "gloss" : "metallic") as CarColor["finish"], extra: c.extra_cost_usd }));
+  const paints = cfgColours.length ? cfgColours : makePaints(make);
+  const trims = cfg?.trims.length ? cfg.trims.map((t) => t.name) : spec?.spec?.trims?.map((t) => t.name) ?? [];
   const makes = POPULAR_MAKES.filter((m) => m.toLowerCase().includes(q.toLowerCase()));
   const modelList = (models ?? []).filter((m) => m.toLowerCase().includes(q.toLowerCase()));
   const preview = useMemo(() => STOCK, []);
@@ -147,7 +161,8 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
         <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="glass absolute right-5 top-28 z-10 hidden w-64 rounded-2xl p-4 text-xs md:right-10 lg:block">
           <div className="hud-label mb-2">Factory fitment {spec.source === "web" && <span className="text-warn">· from the web</span>}</div>
           {[
-            ["Generation", spec.spec.gen],
+            ...(trimSpec?.hp ? [["Power", `${trimSpec.hp} hp${trimSpec.tq_lbft ? ` · ${trimSpec.tq_lbft} lb-ft` : ""}`], ["Engine", [trimSpec.disp_cc && `${(trimSpec.disp_cc / 1000).toFixed(1)} L`, trimSpec.cyl && `${trimSpec.layout === "V" ? "V" : trimSpec.layout === "flat" ? "F" : "I"}${trimSpec.cyl}`, trimSpec.aspiration].filter(Boolean).join(" ")], ["Drive", [trimSpec.drive, trimSpec.trans].filter(Boolean).join(" · ")], ...(trimSpec.zero60_s ? [["0–60 mph", `${trimSpec.zero60_s} s`]] : [])] : []),
+            ["Generation", cfg?.gen ?? spec.spec.gen],
             ["Bolt pattern", spec.spec.bolt],
             ["Center bore", `${spec.spec.centerBore} mm`],
             ["Factory wheel", `${spec.spec.oe.dia}x${spec.spec.oe.width} ET${spec.spec.oe.offset}`],
@@ -188,7 +203,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
                   <input ref={(el) => el?.focus({ preventScroll: true })} value={q} onChange={(e) => setQ(e.target.value)} placeholder={step === "make" ? "Search makes" : `Search ${make} models`} className="w-full bg-transparent text-sm outline-none placeholder:text-dim" />
                 </label>
               )}
-              {step !== "make" && step !== "model" && <div className="hud-label flex-1">{step === "year" ? "Model year" : step === "trim" ? "Trim" : `${make} colours`}</div>}
+              {step !== "make" && step !== "model" && <div className="hud-label flex-1">{step === "year" ? "Model year" : step === "trim" ? `${model} trims${cfg?.gen ? ` · ${cfg.gen}` : ""}` : cfgColours.length ? `${year} ${model} factory colours · ${cfgColours.length}` : `${make} colours`}</div>}
               <button onClick={() => setStep(null)} className="rounded-full p-2 text-muted hover:text-ink" aria-label="Close"><X size={15} /></button>
             </div>
             {step === "make" && (
@@ -219,11 +234,17 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
             )}
             {step === "trim" && (
               <div className="flex flex-wrap gap-1.5">
-                {trims.map((t) => (
-                  <button key={t} onClick={() => { setTrim(t); setStep("color"); }} className={`rounded-full px-4 py-2.5 text-sm transition ${trim === t ? "bg-white text-black" : "bg-white/5 hover:bg-white/10"}`}>{t}</button>
-                ))}
+                {trims.map((t) => {
+                  const r = cfg?.trims.find((x) => x.name === t);
+                  return (
+                    <button key={t} onClick={() => { setTrim(t); setStep("color"); }} className={`flex flex-col items-start rounded-2xl px-4 py-2.5 text-left text-sm transition ${trim === t ? "bg-white text-black" : "bg-white/5 hover:bg-white/10"}`}>
+                      <span className="font-semibold">{t}</span>
+                      {r && <span className={`text-[10.5px] ${trim === t ? "text-black/55" : "text-white/45"}`}>{[r.engine?.hp && `${r.engine.hp} hp`, r.drive, r.distinct_body && "own bodywork"].filter(Boolean).join(" · ")}</span>}
+                    </button>
+                  );
+                })}
                 <input placeholder="Other trim…" defaultValue={trims.includes(trim) ? "" : trim} onBlur={(e) => e.target.value && setTrim(e.target.value)} className="rounded-full bg-white/5 px-4 py-2.5 text-sm outline-none placeholder:text-dim" />
-                {!spec && <span className="flex items-center gap-2 px-2 text-xs text-muted"><Loader2 size={12} className="animate-spin" /> Looking up trims…</span>}
+                {vcfg === "loading" && <span className="flex items-center gap-2 px-2 text-xs text-muted"><Loader2 size={12} className="animate-spin" /> Loading every {model} trim…</span>}
               </div>
             )}
             {step === "color" && (
@@ -235,6 +256,7 @@ export function CarConfigurator({ onSaved }: { onSaved?: (c: MyCar) => void }) {
                       <button key={p.name} onClick={() => setColor(p)} className="flex flex-col items-center gap-1.5" aria-pressed={on}>
                         <motion.span animate={{ scale: on ? 1.12 : 1 }} className={`block h-12 w-12 rounded-full border-2 ${on ? "border-accent" : "border-white/15"}`} style={{ background: `radial-gradient(circle at 30% 25%, #ffffff70, ${p.hex} 50%, #000 125%)` }} />
                         <span className="text-center text-[10px] leading-tight text-white/70">{p.name}</span>
+                        {"extra" in p && (p as { extra?: number }).extra ? <span className="text-[9px] text-white/40">+${(p as { extra?: number }).extra!.toLocaleString()}</span> : null}
                       </button>
                     );
                   })}

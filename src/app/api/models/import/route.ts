@@ -10,7 +10,7 @@ export const maxDuration = 300;
 // and registers it in car_models. Idempotent on source_uid.
 export async function POST(req: Request) {
   { const g = await guard(req, "import", 25); if (g) return g; }
-  const { uid, make, model, year, gen, kind, wheel_id } = await req.json();
+  const { uid, make, model, year, gen, kind, wheel_id, trim } = await req.json();
   const isWheel = kind === "wheel";
   if (!uid || !/^[a-f0-9]{32}$/.test(uid) || (isWheel ? !wheel_id : !make || !model)) return NextResponse.json({ error: "uid + make/model (or wheel_id) required" }, { status: 400 });
   const db = serverSupabase();
@@ -58,6 +58,7 @@ export async function POST(req: Request) {
     make,
     model,
     gen: gen ?? null,
+    trim: trim ?? null,
     year_from: y ? +y[1] : year ?? null,
     year_to: y ? +y[1] : year ?? null,
     title: meta.name,

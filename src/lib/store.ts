@@ -21,6 +21,9 @@ export type MyCar = {
   mods: string[]; // current modifications
   photo?: string; // data URL, stays on device
   modelId?: string; // chosen 3D model in the library
+  gen?: string; // generation (e.g. C8)
+  distinctTrim?: boolean; // this trim has its own bodywork → its own 3D model
+  trimSpec?: { hp?: number; tq_lbft?: number; disp_cc?: number; cyl?: number; layout?: string; aspiration?: string; drive?: string; trans?: string; weight_kg?: number; zero60_s?: number; wheels?: string; tires?: string; price_usd?: number };
 };
 
 export type Goals = {
