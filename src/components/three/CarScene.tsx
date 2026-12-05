@@ -29,7 +29,7 @@ const SCENES: Record<SceneMode, { bg: string; floor: string; mix: number; strips
   studio: { bg: "#060608", floor: "#0a0a0c", mix: 3.5, strips: "#ffffff", ambient: 0.15 },
   showroom: { bg: "#c9cacd", floor: "#b8b9bc", mix: 1.4, strips: "#ffffff", ambient: 0.6 },
   night: { bg: "#05060c", floor: "#07080d", mix: 5, strips: "#ff6a2a", ambient: 0.08 },
-  paper: { bg: "#dedde5", floor: "#dedde5", mix: 0, strips: "#ffffff", ambient: 0.9 },
+  paper: { bg: "#dedde5", floor: "#dedde5", mix: 0, strips: "#ffffff", ambient: 0.3 },
   garage: { bg: "#0b0b0d", floor: "#101012", mix: 6, strips: "#ffffff", ambient: 0.12 },
   reveal: { bg: "#050506", floor: "#0a0a0b", mix: 9, strips: "#ffffff", ambient: 0.04 },
 };
@@ -84,7 +84,9 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           {hotspots && onHotspot && <Hotspots onHit={onHotspot} />}
         </Suspense>
         <Environment resolution={512} frames={1}>
-          <color attach="background" args={[mode === "paper" ? "#c9c9d2" : mode === "showroom" ? "#9a9b9f" : "#0a0a0d"]} />
+          <color attach="background" args={[mode === "paper" ? "#34343c" : mode === "showroom" ? "#9a9b9f" : "#0a0a0d"]} />
+          {mode === "paper" && <Lightformer form="rect" intensity={1.6} position={[0, -3, 0]} rotation-x={-Math.PI / 2} scale={[20, 20, 1]} color="#e4e3ec" />}
+          {mode === "paper" && <Lightformer form="rect" intensity={5} position={[-7, 3, -4]} rotation-y={Math.PI / 3} scale={[6, 4, 1]} />}
           {/* overhead softbox + strip lights: these become the reflections on the paint */}
           <Lightformer form="rect" intensity={mode === "night" ? 1.5 : 3} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[8, 4, 1]} />
           {[-3, -1, 1, 3].map((z) => (

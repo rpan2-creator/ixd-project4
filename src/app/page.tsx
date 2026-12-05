@@ -7,7 +7,7 @@ import { ArrowRight, ArrowUpRight, Box, Car, Compass, DollarSign, Layers, MapPin
 import { BuildConfig, STOCK, lineItems, paintName, totals, usd } from "@/lib/build";
 import { CATEGORIES, WHEELS, AERO_PRODUCTS, makePaints } from "@/lib/catalog";
 import { matchSpec } from "@/lib/vehicles";
-import { HomeStage, HowItWorks } from "@/components/HomeStage";
+import { HomeOpening, HomeStage, HowItWorks, WhatYouCanChange } from "@/components/HomeStage";
 import { BuildSwitcher, buildsFor } from "@/components/BuildSwitcher";
 import { Showcase } from "@/components/Showcase";
 import { RimIcon } from "@/components/RimIcon";
@@ -23,10 +23,11 @@ export default function Home() {
   const [open, setOpen] = useState<CaseItem | null>(null);
   return (
     <>
+      <HomeOpening />
       <HomeStage />
+      <WhatYouCanChange />
       <HowItWorks />
       <ForYourCar onOpen={setOpen} />
-      <ByPart />
       <ByStyle />
       <Trending onOpen={setOpen} />
       <Continue />

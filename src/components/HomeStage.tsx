@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Maximize2, Orbit, Rotate3d, Sparkles } from "lucide-react";
 import { BuildConfig, STOCK, lineItems, totals, usd } from "@/lib/build";
-import { WHEELS, makePaints, PAINTS } from "@/lib/catalog";
+import { Category, WHEELS, makePaints, PAINTS } from "@/lib/catalog";
 import { matchSpec } from "@/lib/vehicles";
 import { MyCarScene } from "@/components/MyCarScene";
 import { BuildSwitcher, buildsFor } from "@/components/BuildSwitcher";
@@ -19,13 +19,13 @@ import { useHydrated } from "@/components/ui";
 /* Home = the configurator itself (reference: OEM configurator — make top-left, price top-right,
    car in profile on a turntable, three option cards along the bottom). */
 
-const DEMO_CAR: MyCar = { year: 2024, make: "BMW", model: "M4", trim: "Competition", specSource: "curated", location: "", mods: [], color: { name: "Brooklyn Grey", hex: "#8c9091", finish: "metallic" } };
+const DEMO_CAR: MyCar = { year: 2024, make: "BMW", model: "M4", trim: "Competition", specSource: "curated", location: "", mods: [], modelId: "39b31fc5-ce17-427f-94cf-d6a2e3474f63", color: { name: "São Paulo Yellow", hex: "#d9d21c", finish: "gloss" } };
 const DEMO_CFG: BuildConfig = { ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, tire: "michelin-ps4s", height: "springs" };
 // the showcase fleet — the home page always demonstrates the product on these, never on the visitor's own car
 const FLEET: { car: MyCar; cfg: BuildConfig }[] = [
   { car: DEMO_CAR, cfg: { ...DEMO_CFG, paint: { color: "hex:#0f5e48|Isle of Man Green", finish: "metallic", method: "paint" }, aero: { ...STOCK.aero, lip: true, wing: "ducktail", trim: "carbon", picks: { lip: "adro-lip", wing: "adro-ducktail" } } } },
-  { car: { year: 2022, make: "Porsche", model: "911", trim: "Carrera S", specSource: "curated", location: "", mods: [], color: { name: "GT Silver", hex: "#a6a9ad", finish: "metallic" } }, cfg: { ...STOCK, wheel: { id: "hre-522m", dia: 20, finish: "brushed" }, height: "springs", paint: { color: "hex:#1d5fb3|Shark Blue", finish: "gloss", method: "paint" } } },
-  { car: { year: 2023, make: "Toyota", model: "Supra", trim: "3.0 Premium", specSource: "curated", location: "", mods: [], color: { name: "Renaissance Red", hex: "#b3121b", finish: "gloss" } }, cfg: { ...STOCK, wheel: { id: "bbs-lm", dia: 19, finish: "gold" }, height: "coilovers", aero: { ...STOCK.aero, lip: true, skirts: true, wing: "swan", trim: "carbon", picks: { lip: "adro-lip", skirts: "adro-skirts", wing: "adro-swan" } } } },
+  { car: { year: 2022, make: "Porsche", model: "911", trim: "Carrera S Cabriolet", specSource: "curated", location: "", mods: [], modelId: "5a86ce7b-4ab3-4dc1-8249-657729b819b9", color: { name: "GT Silver", hex: "#a6a9ad", finish: "metallic" } }, cfg: { ...STOCK, wheel: { id: "vossen-hf5", dia: 20, finish: "black" }, height: "springs", paint: { color: "hex:#1d5fb3|Shark Blue", finish: "gloss", method: "paint" } } },
+  { car: { year: 2023, make: "Toyota", model: "Supra", trim: "3.0 Premium", specSource: "curated", location: "", mods: [], modelId: "bec9f917-ac63-42e3-a381-9f667367ca0d", color: { name: "Renaissance Red", hex: "#b3121b", finish: "gloss" } }, cfg: { ...STOCK, wheel: { id: "bbs-lm", dia: 19, finish: "gold" }, height: "coilovers", aero: { ...STOCK.aero, lip: true, skirts: true, wing: "swan", trim: "carbon", picks: { lip: "adro-lip", skirts: "adro-skirts", wing: "adro-swan" } } } },
 ];
 
 type AeroOpt = { id: string; label: string; aero: BuildConfig["aero"] };
@@ -141,7 +141,7 @@ export function HomeStage() {
 
   if (!h) return <section className="h-[100svh] min-h-[720px] bg-[#dedde5]" />;
   return (
-    <section className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#dedde5] text-[#17171c]">
+    <section id="try" className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#dedde5] text-[#17171c]">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,#ecebf2_0%,#dedde5_55%,#cfcdd9_100%)]" />
       {/* the car */}
       {/* giant model name behind the car */}
@@ -157,7 +157,7 @@ export function HomeStage() {
       {/* top-left: make / model */}
       <div className="pointer-events-none absolute left-5 top-[92px] z-10 md:left-12 md:top-[112px]">
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.8 }}>
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#17171c] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"><span className="h-1.5 w-1.5 rounded-full bg-accent" /> Live demo · try it</div>
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#17171c] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"><span className="h-1.5 w-1.5 rounded-full bg-accent" /> The configurator · try it</div>
           <h1 className="font-display text-[clamp(34px,4.4vw,64px)] leading-none">{car.make}</h1>
           <div className="mt-1.5 text-[13px] text-black/55">{car.model}{car.trim ? ` ${car.trim}` : ""} · {car.year}</div>
         </motion.div>
@@ -273,6 +273,133 @@ export function HowItWorks() {
             <div className="mt-4 text-[15px] font-semibold">{s.t}</div>
             <p className="mt-1.5 flex-1 text-[12.5px] leading-relaxed text-muted">{s.d}</p>
             <span className="mt-4 inline-flex items-center gap-1.5 text-xs text-ink">{s.cta} <ArrowRight size={12} className="transition group-hover:translate-x-1" /></span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+
+/* ───────────── opening: the big animation (dark showroom, headline, builds cycling on the car) ───────────── */
+const OPEN_BUILDS: { label: string; sub: string; cfg: BuildConfig }[] = [
+  { label: "Isle of Man Green", sub: "Volk TE37 Ultra 19″ bronze · ADRO lip + ducktail · lowered", cfg: { ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, height: "springs", paint: { color: "hex:#0f5e48|Isle of Man Green", finish: "metallic", method: "paint" }, aero: { ...STOCK.aero, lip: true, wing: "ducktail", trim: "carbon", picks: { lip: "adro-lip", wing: "adro-ducktail" } } } },
+  { label: "Frozen Portimao Blue", sub: "Vossen HF-5 20″ · carbon roof + hood · coilovers", cfg: { ...STOCK, wheel: { id: "vossen-hf5", dia: 20, finish: "black" }, height: "coilovers", carbon: ["roof", "hood"], paint: { color: "hex:#2a4a82|Frozen Portimao Blue", finish: "matte", method: "wrap" } } },
+  { label: "São Paulo Yellow", sub: "BBS LM 19″ gold · ADRO swan-neck · track stance", cfg: { ...STOCK, wheel: { id: "bbs-lm", dia: 19, finish: "gold" }, height: "coilovers", paint: { color: "hex:#e8c21a|São Paulo Yellow", finish: "gloss", method: "paint" }, aero: { lip: true, skirts: true, diffuser: true, wing: "swan", trim: "carbon", picks: { lip: "adro-lip", skirts: "adro-skirts", diffuser: "adro-diffuser", wing: "adro-swan" } } } },
+  { label: "Black Sapphire", sub: "Volk G025 19″ · 20% tint · smoked tails", cfg: { ...STOCK, wheel: { id: "volk-g025", dia: 19, finish: "black" }, tint: "20", lighting: { tails: "smoked", heads: "stock" }, paint: { color: "hex:#0c0d10|Black Sapphire", finish: "metallic", method: "paint" } } },
+];
+
+export function HomeOpening() {
+  const h = useHydrated();
+  const myCar = useStore((s) => s.car);
+  const ref = useRef<HTMLElement>(null);
+  const [i, setI] = useState(0);
+  const [hold, setHold] = useState(false);
+  useEffect(() => {
+    if (hold) return;
+    const t = setInterval(() => setI((x) => (x + 1) % OPEN_BUILDS.length), 5200);
+    return () => clearInterval(t);
+  }, [hold]);
+  const b = OPEN_BUILDS[i];
+  const words = ["Build it", "before you", "buy it."];
+  return (
+    <section ref={ref} className="relative h-[100svh] min-h-[720px] overflow-hidden bg-[#060608] text-white">
+      <motion.div initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-0" onPointerDown={() => setHold(true)}>
+        <MyCarScene forCar={DEMO_CAR} config={b.cfg} className="h-full w-full" initial="hero" mode="night" focalX={-0.55} autoRotate={!hold} scrollZoom={false} />
+      </motion.div>
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060608] via-transparent to-black/60" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-black/80 via-black/25 to-transparent" />
+      {/* light sweep on load */}
+      <motion.div className="pointer-events-none absolute inset-y-0 w-[40%] bg-gradient-to-r from-transparent via-white/10 to-transparent" initial={{ x: "-60%" }} animate={{ x: "260%" }} transition={{ delay: 0.4, duration: 2.2, ease: [0.65, 0, 0.35, 1] }} />
+
+      <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-[1500px] flex-col justify-end px-5 pb-20 md:px-10 md:pb-24">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }} className="hud-label mb-6 flex items-center gap-3 !text-white/70">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" /> OFFSET · the car-mod configurator
+        </motion.div>
+        <h1 className="font-display text-[clamp(56px,10vw,180px)] leading-[0.84]">
+          {words.map((w, k) => (
+            <span key={w} className="block overflow-hidden">
+              <motion.span className={`block ${k === 2 ? "text-accent" : ""}`} initial={{ y: "105%" }} animate={{ y: 0 }} transition={{ delay: 0.35 + k * 0.12, duration: 1.1, ease: [0.16, 1, 0.3, 1] }}>{w}</motion.span>
+            </span>
+          ))}
+        </h1>
+        <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.1 }} className="mt-6 max-w-md text-[15px] leading-relaxed text-white/70">
+          Your exact car — make, model, year and colour — in 3D. Put real wheels, aero, carbon, suspension, lights and exhaust on it, check that everything fits, hear it, see the hp, and get the full price before you spend a dollar.
+        </motion.p>
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.3 }} className="pointer-events-auto mt-8 flex flex-wrap gap-3">
+          {h && myCar ? (
+            <Link href="/preview?tab=configure" className="group flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-semibold text-black">Enter my garage · {myCar.make} {myCar.model} <ArrowRight size={15} className="transition group-hover:translate-x-0.5" /></Link>
+          ) : (
+            <Link href="/garage" className="group flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-semibold text-black">Start with your car <ArrowRight size={15} className="transition group-hover:translate-x-0.5" /></Link>
+          )}
+          <a href="#try" className="flex items-center gap-2 rounded-full bg-white/10 px-6 py-3.5 text-sm backdrop-blur hover:bg-white/20">Try it first ↓</a>
+        </motion.div>
+      </div>
+
+      {/* builds cycling on the car */}
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.5 }} className="absolute bottom-20 right-5 z-20 hidden w-[340px] md:right-10 md:block">
+        <div className="glass rounded-[22px] p-4">
+          <div className="hud-label !text-white/50">Same car · four builds</div>
+          <AnimatePresence mode="wait">
+            <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35 }} className="mt-2">
+              <div className="text-[17px] font-semibold" style={{ fontStretch: "112%" }}>{b.label}</div>
+              <div className="mt-0.5 text-xs text-white/55">{b.sub}</div>
+            </motion.div>
+          </AnimatePresence>
+          <div className="mt-4 flex gap-1.5">
+            {OPEN_BUILDS.map((x, k) => (
+              <button key={x.label} onClick={() => { setHold(true); setI(k); }} className="group flex-1" aria-label={x.label}>
+                <span className="block h-1 overflow-hidden rounded-full bg-white/15">
+                  {k === i && !hold && <motion.span key={`${i}-p`} className="block h-full bg-accent" initial={{ width: 0 }} animate={{ width: "100%" }} transition={{ duration: 5.2, ease: "linear" }} />}
+                  {k === i && hold && <span className="block h-full w-full bg-accent" />}
+                </span>
+                <span className="mt-2 block h-5 w-5 rounded-full border border-white/20 transition group-hover:scale-110" style={{ background: x.cfg.paint.color.slice(4, 11) }} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </motion.div>
+      <motion.div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2 text-[10px] uppercase tracking-[0.3em] text-white/40" animate={{ y: [0, 6, 0] }} transition={{ repeat: Infinity, duration: 2 }}>Scroll</motion.div>
+    </section>
+  );
+}
+
+/* ───────────── every kind of part, and how you see it before buying ───────────── */
+const SHOW: { cat: Category; t: string; k: string; tag: string }[] = [
+  { cat: "wheels", t: "Wheels", k: "Real 3D wheels in your size and finish, fitment checked", tag: "3D" },
+  { cat: "aero", t: "Aero & carbon", k: "Lip, skirts, diffuser, wing, carbon hood / roof / mirrors", tag: "3D" },
+  { cat: "height", t: "Suspension", k: "Springs, coilovers, air — the body drops by the real amount", tag: "3D" },
+  { cat: "paint", t: "Paint & wrap", k: "Factory palettes or any colour, gloss to matte", tag: "3D" },
+  { cat: "lighting", t: "Lights", k: "Smoked tails, yellow lamps, underglow — check them at night", tag: "3D · night" },
+  { cat: "exhaust", t: "Exhaust", k: "Tip close-up, a simulated rev, loudness and weight", tag: "Close-up · sound" },
+  { cat: "engine", t: "Engine & power", k: "Intake, tune, downpipe, turbo — estimated hp and torque", tag: "Close-up · dyno" },
+  { cat: "brakes", t: "Brakes", k: "Big-brake kits and caliper colour behind your wheel", tag: "3D" },
+  { cat: "tires", t: "Tyres", k: "Summer, all-season, track — sizes that fit", tag: "Data" },
+  { cat: "tint", t: "Window tint", k: "Darkness by VLT, with your state's legal limit", tag: "3D" },
+  { cat: "interior", t: "Interior", k: "Seats, wheels, trim and leather colour", tag: "3D · data" },
+];
+export function WhatYouCanChange() {
+  const [n, setN] = useState<number | null>(null);
+  const [brands, setBrands] = useState<number | null>(null);
+  useEffect(() => { fetch("/api/parts?limit=1").then((r) => r.json()).then((j) => setN(j.total ?? null)).catch(() => {}); fetch("/api/parts/brands").then((r) => r.json()).then((j) => setBrands(j.brands ?? null)).catch(() => {}); }, []);
+  return (
+    <section className="mx-auto max-w-[1500px] px-5 pt-24 md:px-10">
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <div className="hud-label">Everything you can change</div>
+          <h2 className="font-display mt-3 text-[clamp(36px,5vw,76px)] leading-[0.9]">See it. Hear it.<br />Know the numbers.</h2>
+        </div>
+        <p className="max-w-sm text-sm text-muted">{n ? `${n.toLocaleString()} parts` : "Hundreds of parts"}{brands ? ` from ${brands} brands` : ""}, each with sizes, install time and price. Parts you can see go on the 3D car; parts you can&rsquo;t — exhaust, engine — get a close-up, a sound check and a dyno estimate.</p>
+      </div>
+      <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {SHOW.map((x, k) => (
+          <Link key={x.cat} href={`/parts?cat=${x.cat}`} className={`group relative flex min-h-[170px] flex-col justify-between overflow-hidden rounded-[22px] border border-line bg-bg2 p-5 transition hover:border-accent/60 ${k === 0 ? "lg:col-span-2 lg:row-span-2 lg:min-h-[352px]" : ""}`}>
+            <div className="flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">{x.tag}</span><ArrowRight size={14} className="text-white/30 transition group-hover:translate-x-1 group-hover:text-white" /></div>
+            {k === 0 && <div className="pointer-events-none absolute -right-10 top-10 grid grid-cols-3 gap-2 opacity-90">{["volk-te37-ultra", "bbs-lm", "vossen-hf5", "volk-g025", "apex-arc8", "enkei-nt03rr"].map((id) => { const w = WHEELS.find((q) => q.id === id); return w ? <WheelThumb key={id} id={id} design={w.design} size={110} /> : null; })}</div>}
+            <div className="relative">
+              <div className={`font-display ${k === 0 ? "text-4xl" : "text-xl"}`}>{x.t}</div>
+              <p className="mt-1.5 max-w-xs text-[12.5px] leading-relaxed text-muted">{x.k}</p>
+            </div>
           </Link>
         ))}
       </div>

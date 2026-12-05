@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const dl = await fetch(`https://api.sketchfab.com/v3/models/${uid}/download`, { headers: { Authorization: `Token ${token}` } });
   const dj = await dl.json().catch(() => ({}));
   if (!dl.ok || !dj?.glb?.url) return NextResponse.json({ error: dj?.detail ?? `Sketchfab download failed (${dl.status})` }, { status: 502 });
-  if (dj.glb.size > 50e6) return NextResponse.json({ error: "Model is larger than 50 MB" }, { status: 422 });
+  if (dj.glb.size > 150e6) return NextResponse.json({ error: "Model is larger than 150 MB" }, { status: 422 });
 
   // 3. copy into our storage
   const raw = await fetch(dj.glb.url).then((r) => r.arrayBuffer());

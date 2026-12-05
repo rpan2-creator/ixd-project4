@@ -22,13 +22,13 @@ export const EFFECT: Record<Category, { how: string; where: string }> = {
   interior: { how: "Leather colour and trim from above with the roof faded out.", where: "3D · cabin view" },
 };
 
-export function PartSheet({ part, cat, onClose, onAdd }: { part: { id: string; brand: string; name: string; price_from: number | null; price_to: number | null; url: string | null; image: string | null }; cat: Category; onClose: () => void; onAdd: (price?: number | null, url?: string) => void }) {
+export function PartSheet({ part, cat, onClose, onAdd }: { part: { id: string; brand: string; name: string; price_from: number | null; price_to: number | null; url: string | null; image: string | null; specs?: { sheet?: unknown } | null }; cat: Category; onClose: () => void; onAdd: (price?: number | null, url?: string) => void }) {
   const car = useStore((s) => s.car);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let off = false;
-    setSheet(null); setErr(null);
+    setSheet((part.specs?.sheet as Sheet | undefined) ?? null); setErr(null);
     fetch("/api/ai/part", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: part.id, brand: part.brand, name: part.name, category: cat, car: car ? { year: car.year, make: car.make, model: car.model, trim: car.trim } : null }) })
       .then(async (r) => ({ ok: r.ok, j: await r.json() }))
       .then(({ ok, j }) => { if (off) return; if (ok) setSheet(j.sheet); else setErr(j.error ?? "Couldn't load specs"); })

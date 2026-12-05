@@ -67,8 +67,10 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       g.roughness = 0.02;
       const hsl = { h: 0, s: 0, l: 0 };
       g.color.getHSL(hsl);
-      const baseOpacity = (o.transmission ?? 0) > 0.1 || o.opacity > 0.9 ? 0.42 : Math.max(0.3, o.opacity);
-      if (hsl.l > 0.35) g.color.setHSL(hsl.h, hsl.s * 0.5, 0.12);
+      // dark, mirror-like automotive glass: the cabin reads as a shadow, the windows carry the reflections
+      const baseOpacity = (o.transmission ?? 0) > 0.1 || o.opacity > 0.9 ? 0.78 : Math.max(0.6, o.opacity);
+      if (hsl.l > 0.1) g.color.setHSL(hsl.h, hsl.s * 0.4, 0.05);
+      g.envMapIntensity = 1.6;
       g.opacity = baseOpacity;
       swap.set(m, g);
       return { mat: g, opacity: baseOpacity, color: g.color.clone() };
@@ -87,6 +89,11 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
     const interior = a.mats.interior.map((m) => {
       const t = toPhysical(m);
       t.clearcoat = 0;
+      // cabins exported with white / untextured trim glow through the glass — tone them down to real-cabin values
+      const hl = { h: 0, s: 0, l: 0 };
+      t.color.getHSL(hl);
+      if (hl.l > 0.45) t.color.setHSL(hl.h, hl.s * 0.6, 0.18 + (hl.l - 0.45) * 0.2);
+      else t.color.multiplyScalar(0.8);
       swap.set(m, t);
       return { mat: t, color: t.color.clone(), map: t.map };
     });
