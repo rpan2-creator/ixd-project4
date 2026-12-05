@@ -367,6 +367,18 @@ if (typeof window !== "undefined") {
       wheels: a.wheels.map((w) => ({ c: r(w.center), r: +w.radius.toFixed(3), w: +w.width.toFixed(3), front: w.front, side: w.side, meshes: w.meshes.map((m) => m.name).slice(0, 8) })),
       paint: a.mats.paint.map((m) => m.name), glass: a.mats.glass.map((m) => m.name), tails: a.mats.tails.map((m) => m.name), heads: a.mats.heads.map((m) => m.name), interior: a.mats.interior.map((m) => m.name),
       fit: Object.fromEntries(Object.entries(a.fit).map(([k, v]) => [k, +(+v).toFixed(2)])),
+      meshes: (() => {
+        const out: { n: string; mat: string; size: number[]; v: number }[] = [];
+        g.scene.updateMatrixWorld(true);
+        g.scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          const b = new THREE.Box3().setFromObject(m);
+          const mt = Array.isArray(m.material) ? m.material[0] : m.material;
+          out.push({ n: m.name, mat: mt?.name ?? "", size: r(b.getSize(new THREE.Vector3())), v: m.geometry.attributes.position?.count ?? 0 });
+        });
+        return out.sort((x, y) => y.v - x.v).slice(0, 60);
+      })(),
     };
   };
 }

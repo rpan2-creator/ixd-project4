@@ -29,6 +29,7 @@ export type ModelAnalysis = {
   rotY?: number; // extra yaw (radians) after auto-orientation, e.g. Math.PI to flip front/rear
   upFix?: "x" | "-x" | "z" | "-z" | null; // for models exported Z-up
   paint?: string[]; // material names that are body paint
+  paintMesh?: string[]; // mesh-name substrings that are body paint (for files whose optimizer merged paint with other black parts)
   glass?: string[];
   wheelNodes?: string[];
   noSwap?: boolean; // wheels are baked into the body mesh

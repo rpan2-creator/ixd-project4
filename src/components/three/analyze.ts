@@ -400,6 +400,25 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       .sort((a, b) => b.score - a.score);
     if (scored[0]) mats.paint = [scored[0].mt];
   }
+  // Optimised files often dedupe every plain-black material into one, so "paint" can be shared by
+  // tyres, wheel faces, grilles… Split it: only body meshes keep the paint material, the rest get a
+  // frozen copy that the paint picker never touches.
+  {
+    const paintSet = new Set(mats.paint);
+    const want = hints.paintMesh?.map((x) => x.toLowerCase());
+    const isBody = (m: THREE.Mesh) => !wheelSet.has(m) && (!want?.length || want.some((w) => m.name.toLowerCase().includes(w)));
+    const frozen = new Map<THREE.Material, THREE.Material>();
+    const freeze = (mt: THREE.Material) => {
+      let c = frozen.get(mt);
+      if (!c) { c = mt.clone(); c.name = `${mt.name}__trim`; frozen.set(mt, c); }
+      return c;
+    };
+    for (const m of meshes) {
+      if (isBody(m)) continue;
+      if (Array.isArray(m.material)) m.material = m.material.map((x) => (paintSet.has(x) ? freeze(x) : x));
+      else if (paintSet.has(m.material)) m.material = freeze(m.material);
+    }
+  }
   const p0 = mats.paint[0] as THREE.MeshStandardMaterial | undefined;
   const factoryHex = p0?.color ? `#${p0.color.getHexString()}` : "#1e2a44";
 
