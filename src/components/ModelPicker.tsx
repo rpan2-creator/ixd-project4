@@ -1,4 +1,6 @@
 "use client";
+import { useProgress } from "@react-three/drei";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Box, Check, ExternalLink, FlipHorizontal2, Loader2, TriangleAlert, X } from "lucide-react";
 import type { CarAnalysis } from "@/components/three/analyze";
@@ -119,25 +121,50 @@ function Chip({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return <span className={`rounded-full px-2 py-0.5 ${ok ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn"}`}>{children}</span>;
 }
 
-/** "Building your car" overlay, shown instead of any demo body while the user's model loads. */
+/** "Building your car" overlay: a side-profile silhouette draws itself while the real download progresses. */
 export function CarLoading({ car, state, small = false, light = false }: { car: MyCar; state: ModelState; small?: boolean; light?: boolean }) {
+  const { progress, active } = useProgress();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, []);
+  const pct = active ? Math.round(progress) : state.status === "ready" ? 100 : 0;
+  const ink = light ? "#17171c" : "#ffffff";
+  if (small)
+    return (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+        <Silhouette ink={ink} pct={pct} w={220} />
+      </motion.div>
+    );
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.5 }} className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
       <div className="flex flex-col items-center text-center">
-        <div className={`relative ${small ? "h-12 w-12" : "h-24 w-24"}`}>
-          <span className={`absolute inset-0 rounded-full border ${light ? "border-black/10" : "border-white/10"}`} />
-          <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-accent" style={{ animationDuration: "1.1s" }} />
-          <span className="absolute inset-[18%] animate-spin rounded-full border border-transparent border-b-white/40" style={{ animationDuration: "1.8s", animationDirection: "reverse" }} />
+        <Silhouette ink={ink} pct={pct} w={420} />
+        <div className={`font-display mt-5 text-2xl ${light ? "text-[#17171c]" : ""}`}>{car.year} {car.make} {car.model}</div>
+        <div className={`mt-2 flex items-center gap-2 text-xs tabular-nums ${light ? "text-black/50" : "text-muted"}`}>
+          <span className="inline-block h-[3px] w-32 overflow-hidden rounded-full bg-current/15" style={{ background: light ? "rgba(0,0,0,.1)" : "rgba(255,255,255,.12)" }}>
+            <motion.span className="block h-full bg-accent" animate={{ width: `${Math.max(6, pct)}%` }} transition={{ ease: "easeOut" }} />
+          </span>
+          {pct > 0 ? `${pct}%` : state.status === "ready" ? "Fitting paint & wheels" : "Opening the library"}
         </div>
-        {!small && (
-          <>
-            <div className={`font-display mt-6 text-2xl ${light ? "text-[#17171c]" : ""}`}>Loading {car.make} {car.model}</div>
-            <div className={`mt-2 max-w-xs text-xs ${light ? "text-black/50" : "text-muted"}`}>
-              {state.status === "importing" ? `First time a ${car.year} ${car.make} ${car.model} is opened — adding its 3D model to the library (about 10 s). Next time it opens instantly.` : state.status === "ready" ? "Loading the model and fitting wheels, paint and glass…" : "Finding your car's 3D model…"}
-            </div>
-          </>
-        )}
+        {slow && <div className={`mt-2 max-w-xs text-[11px] ${light ? "text-black/40" : "text-white/40"}`}>This car is detailed — the first load takes a moment. After that it opens instantly.</div>}
       </div>
     </motion.div>
+  );
+}
+
+function Silhouette({ ink, pct, w }: { ink: string; pct: number; w: number }) {
+  const d = "M14 78 C 30 76 40 70 58 66 L 112 58 C 140 40 170 28 214 26 C 262 24 296 34 330 54 L 372 60 C 392 63 404 70 406 80 L 406 86 C 400 90 392 90 388 90 M 330 90 L 120 90 M 70 90 C 40 90 22 88 14 86 Z";
+  return (
+    <svg width={w} viewBox="0 0 420 110" fill="none" className="overflow-visible">
+      <motion.path d={d} stroke={ink} strokeOpacity={0.18} strokeWidth={1.4} />
+      <motion.path d={d} stroke="#ff5a1f" strokeWidth={1.8} strokeLinecap="round" initial={{ pathLength: 0.05 }} animate={{ pathLength: [0.05, 1, 0.05] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }} />
+      {[95, 358].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy={90} r={22} stroke={ink} strokeOpacity={0.25} strokeWidth={1.4} />
+          <motion.circle cx={x} cy={90} r={22} stroke="#ff5a1f" strokeWidth={2} strokeDasharray="20 118" animate={{ rotate: 360 }} style={{ originX: `${x}px`, originY: "90px" }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} />
+        </g>
+      ))}
+      <line x1={0} x2={420} y1={113} y2={113} stroke={ink} strokeOpacity={0.12} />
+      <motion.line x1={0} y1={113} y2={113} stroke="#ff5a1f" strokeWidth={2} animate={{ x2: (420 * Math.max(4, pct)) / 100 }} />
+    </svg>
   );
 }
