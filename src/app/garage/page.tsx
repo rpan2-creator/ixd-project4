@@ -148,7 +148,7 @@ function Thumb({ car, hex }: { car: MyCar; hex: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let had: string | null = null;
-    try { had = car.id ? localStorage.getItem(`offset-thumb-${car.id}`) : null; } catch {}
+    try { had = car.id ? localStorage.getItem(`offset-thumb2-${car.id}`) : null; } catch {}
     if (had) { setSrc(had); return; }
     let done = false;
     const inView = () => new Promise<void>((ok) => {
@@ -174,7 +174,7 @@ function Thumb({ car, hex }: { car: MyCar; hex: string }) {
               const x = o.getContext("2d")!;
               const px = x.getImageData(o.width * 0.3, o.height * 0.4, o.width * 0.4, o.height * 0.3).data;
               let lum = 0; for (let i = 0; i < px.length; i += 16) lum += px[i] + px[i + 1] + px[i + 2];
-              if (lum / (px.length / 16) > 30) { const url = o.toDataURL("image/webp", 0.82); localStorage.setItem(`offset-thumb-${car.id}`, url); setSrc(url); }
+              if (lum / (px.length / 16) > 30) { const url = o.toDataURL("image/webp", 0.82); localStorage.setItem(`offset-thumb2-${car.id}`, url); setSrc(url); }
             } catch {}
             setRender(false); res();
           }, 1800);
