@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
 import { searchJSON } from "@/lib/ai";
 import { guard } from "@/lib/guard";
+import CURATED from "@/data/vehicleConfigs.json";
 
 export const maxDuration = 120;
 export type Trim = { name: string; body?: string; distinct_body?: boolean; engine?: { disp_cc?: number; cyl?: number; layout?: string; aspiration?: string; hp?: number; tq_lbft?: number }; drive?: string; trans?: string; weight_kg?: number; zero60_s?: number; wheels?: { front?: string; rear?: string }; tires?: { front?: string; rear?: string }; brakes?: string; price_usd?: number };
@@ -30,6 +31,16 @@ export async function GET(req: Request) {
   const rows = (data ?? []).filter((r) => norm(r.model) === norm(model));
   const hit = rows.find((r) => year >= r.year_from && year <= r.year_to);
   if (hit) return NextResponse.json({ config: hit, cached: true });
+  // Curated dataset bundled with the app: always available, also written to the DB so it shows up in batch tools.
+  const ALIAS: Record<string, string> = { gti: "golfgti", mx5: "mx5miata", miata: "mx5miata", "86": "gr86", grsupra: "supra", wrxsti: "wrxsti", evo: "lancerevolution", gtr: "gtr", skyline: "skylinegtr", cayman: "718cayman", huracan: "huracan" };
+  const want = ALIAS[norm(model)] ?? norm(model);
+  const pool = (CURATED as unknown as (VehicleConfig & { chassis: string; body: string })[]).filter((g) => norm(g.make) === norm(make) && year >= g.year_from && year <= g.year_to);
+  const cur = pool.find((g) => norm(g.model) === want);
+  if (cur) {
+    const row = { ...cur, sources: ["OFFSET curated — manufacturer spec sheets"] };
+    await db.from("vehicle_configs").upsert(row, { onConflict: "make,model,year_from", ignoreDuplicates: true });
+    return NextResponse.json({ config: row, cached: true });
+  }
   if (u.searchParams.get("cacheOnly") === "1") return NextResponse.json({ config: null });
   const gate = await guard(req, "vehicle", 40);
   if (gate) return gate;

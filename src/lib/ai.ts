@@ -3,7 +3,7 @@
 // so the model can summarise sources but cannot invent links.
 
 export type SearchHit = { url: string; title: string; page_age?: string };
-export type AiResult<T> = { ok: true; data: T; sources: SearchHit[]; model: string } | { ok: false; error: string; needsKey?: boolean };
+export type AiResult<T> = { ok: true; data: T; sources: SearchHit[]; model: string } | { ok: false; error: string; needsKey?: boolean; paused?: boolean };
 
 const MODEL = () => process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 
@@ -31,7 +31,12 @@ export async function searchJSON<T>(opts: { system: string; prompt: string; maxU
         body: JSON.stringify({ model: MODEL(), max_tokens: opts.maxTokens ?? 8000, system: opts.system, messages, tools: [tool] }),
       });
       const j = await r.json();
-      if (!r.ok) return { ok: false, error: j?.error?.message ?? `Claude API error ${r.status}` };
+      if (!r.ok) {
+        const msg: string = j?.error?.message ?? `Claude API error ${r.status}`;
+        // Never show raw billing / quota text to visitors.
+        if (/usage limit|credit balance|rate limit|overloaded/i.test(msg) || r.status === 429 || r.status === 529) return { ok: false, error: "Live research is paused right now — showing saved results. Try again later.", paused: true };
+        return { ok: false, error: msg };
+      }
       blocks.push(...(j.content ?? []));
       lastStop = j.stop_reason;
       if (j.stop_reason !== "pause_turn") break;
