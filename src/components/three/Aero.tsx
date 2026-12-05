@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { AeroFit } from "./analyze";
 import { carbonMaterial, gloss } from "./materials";
+import { specFor, type AeroSpecs, type DiffSpec, type LipSpec, type SkirtSpec, type WingSpec } from "@/lib/aeroSpec";
 
 /* Bolt-on aero fitted to the measured body (front = -Z, rear = +Z, up = +Y, metres).
    `fit` comes from analyzeCar(); FERRARI_FIT matches the reference body. */
@@ -33,141 +34,195 @@ const along = (s: THREE.Shape, depth: number, center = true) => {
   return g;
 };
 
-export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint, keys = {} }: { lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material; keys?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", string>> }) {
+export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint, keys = {}, specs = {} }: { lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material; keys?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", string>>; specs?: AeroSpecs }) {
   const mats = useMemo(() => {
     const carbon = carbonMaterial(14);
     const matte = carbonMaterial(14);
     matte.clearcoat = 0.15;
     matte.roughness = 0.65;
-    return { carbon, matte, gloss: gloss("#070709") };
+    const lamp = new THREE.MeshStandardMaterial({ color: "#ff1a1a", emissive: "#ff1a1a", emissiveIntensity: 2.2, toneMapped: false });
+    const metal = new THREE.MeshStandardMaterial({ color: "#9a9ca3", metalness: 0.9, roughness: 0.3 });
+    return { carbon, matte, gloss: gloss("#070709"), lamp, metal };
   }, []);
   const mat: THREE.Material = finish === "paint" && paint ? paint : finish === "gloss" ? mats.gloss : finish === "matte" ? mats.matte : mats.carbon;
-
   const f = fit;
-  const geo = useMemo(() => {
-    // front splitter, curved back toward the corners
-    const half = f.lipHalf;
-    const lipShape = new THREE.Shape();
-    const N = 28;
-    const curve = Math.min(0.3, half * 0.3);
-    const zOf = (x: number, inset: number) => f.front + inset + curve * (x / half) ** 4;
-    for (let i = 0; i <= N; i++) {
-      const x = -half + (2 * half * i) / N;
-      i === 0 ? lipShape.moveTo(x, zOf(x, 0.16)) : lipShape.lineTo(x, zOf(x, 0.16));
-    }
-    for (let i = N; i >= 0; i--) {
-      const x = -half + (2 * half * i) / N;
-      lipShape.lineTo(x * 0.985, zOf(x, -0.045));
-    }
-    const lipG = new THREE.ExtrudeGeometry(lipShape, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.003 });
-    lipG.rotateX(Math.PI / 2);
-
-    // side skirt blade (L profile) between the wheels
-    const sk = new THREE.Shape();
-    sk.moveTo(0, 0);
-    sk.lineTo(0.065, -0.012);
-    sk.lineTo(0.065, -0.024);
-    sk.lineTo(0, -0.02);
-    sk.lineTo(-0.012, 0.045);
-    sk.lineTo(-0.02, 0.045);
-    sk.closePath();
-    const skLen = Math.max(0.6, f.sillZ1 - f.sillZ0);
-    const skG = new THREE.ExtrudeGeometry(sk, { depth: skLen, bevelEnabled: false });
-
-    // diffuser plate + strakes
-    const dW = f.diffHalf * 2;
-    const dif = new THREE.BoxGeometry(dW, 0.012, 0.32);
-    const fin = new THREE.BoxGeometry(0.01, 0.1, 0.3);
-
-    const span = Math.min(1.78, f.deckHalf * 2.02);
-    // trunk lip spoiler
-    const tl = new THREE.Shape();
-    tl.moveTo(0, 0);
-    tl.lineTo(0.07, 0.022);
-    tl.lineTo(0.075, 0.014);
-    tl.lineTo(0.01, -0.006);
-    tl.closePath();
-    const tlG = along(tl, span * 0.86);
-    // ducktail wedge
-    const dt = new THREE.Shape();
-    dt.moveTo(0, 0);
-    dt.lineTo(0.17, 0.055);
-    dt.lineTo(0.18, 0.038);
-    dt.lineTo(0.02, -0.012);
-    dt.closePath();
-    const dtG = along(dt, span * 0.82);
-
-    // GT wing + end plates + struts
-    const wingG = along(airfoil(0.3, 0.036), span);
-    const plate = new THREE.Shape();
-    plate.moveTo(-0.05, -0.08);
-    plate.lineTo(0.35, -0.055);
-    plate.lineTo(0.37, 0.1);
-    plate.lineTo(0.02, 0.065);
-    plate.closePath();
-    const plateG = new THREE.ExtrudeGeometry(plate, { depth: 0.008, bevelEnabled: false });
-    plateG.rotateY(-Math.PI / 2);
-    const strut = new THREE.Shape();
-    strut.moveTo(0, 0);
-    strut.lineTo(0.1, 0);
-    strut.lineTo(0.065, 0.22);
-    strut.lineTo(0.02, 0.22);
-    strut.closePath();
-    const strutG = new THREE.ExtrudeGeometry(strut, { depth: 0.012, bevelEnabled: false });
-    strutG.rotateY(-Math.PI / 2);
-    // swan-neck strut: rises from the deck, hooks over and holds the wing from the top
-    const sw = new THREE.Shape();
-    sw.moveTo(0, 0);
-    sw.lineTo(0.09, 0);
-    sw.bezierCurveTo(0.1, 0.12, 0.2, 0.2, 0.25, 0.3);
-    sw.lineTo(0.27, 0.36);
-    sw.lineTo(0.2, 0.36);
-    sw.bezierCurveTo(0.16, 0.28, 0.06, 0.16, 0, 0);
-    const swG = new THREE.ExtrudeGeometry(sw, { depth: 0.014, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002 });
-    swG.rotateY(-Math.PI / 2);
-    return { lipG, skG, skLen, dif, fin, tlG, dtG, wingG, plateG, strutG, swG, span };
-  }, [f.front, f.lipHalf, f.sillZ0, f.sillZ1, f.diffHalf, f.deckHalf]);
-
-  const strutX = Math.min(0.48, geo.span * 0.27);
+  // legacy configs (no spec) still get a sensible shape
+  const wSpec = wing === "none" ? undefined : specs.wing ?? specFor("wing", wing, "", wing);
+  const lSpec = lip ? specs.lip ?? specFor("lip", "front lip") : undefined;
+  const sSpec = skirts ? specs.skirts ?? specFor("skirts", "side skirts") : undefined;
+  const dSpec = diffuser ? specs.diffuser ?? specFor("diffuser", "rear diffuser") : undefined;
   return (
     <group>
-      {lip && <Flash key={`lip${keys.lip ?? ""}`}><mesh geometry={geo.lipG} material={mat} position={[0, f.lipY + 0.004, 0]} castShadow /></Flash>}
-      {skirts && (
-        <Flash key={`sk${keys.skirts ?? ""}`}>
-          <mesh geometry={geo.skG} material={mat} position={[f.sillX - 0.005, f.sillY + 0.01, f.sillZ0]} castShadow />
-          <mesh geometry={geo.skG} material={mat} position={[-f.sillX + 0.005, f.sillY + 0.01, f.sillZ0]} scale={[-1, 1, 1]} castShadow />
-        </Flash>
-      )}
-      {diffuser && (
-        <Flash key={`df${keys.diffuser ?? ""}`}><group position={[0, f.diffY - 0.01, f.rear - 0.17]}>
-          <mesh geometry={geo.dif} material={mats.matte} />
-          {[-0.6, -0.3, 0, 0.3, 0.6].map((t) => (
-            <mesh key={t} geometry={geo.fin} material={mats.matte} position={[t * f.diffHalf, -0.05, 0.01]} />
-          ))}
-        </group></Flash>
-      )}
-      <Flash key={`w${wing}${keys.wing ?? ""}`}>
-      {wing === "trunklip" && <mesh geometry={geo.tlG} material={mat} position={[0, f.deckY - 0.005, f.deckZ + 0.12]} castShadow />}
-      {wing === "ducktail" && <mesh geometry={geo.dtG} material={mat} position={[0, f.deckY - 0.01, f.deckZ + 0.06]} castShadow />}
-      {wing === "gtwing" && (
-        <group position={[0, f.deckY - 0.01, f.deckZ - 0.05]}>
-          <mesh geometry={geo.strutG} material={mat} position={[strutX, 0, 0]} />
-          <mesh geometry={geo.strutG} material={mat} position={[-strutX, 0, 0]} />
-          <mesh geometry={geo.wingG} material={mat} position={[0, 0.23, -0.02]} rotation={[-0.12, 0, 0]} castShadow />
-          <mesh geometry={geo.plateG} material={mat} position={[geo.span / 2 + 0.006, 0.2, -0.02]} />
-          <mesh geometry={geo.plateG} material={mat} position={[-geo.span / 2 - 0.002, 0.2, -0.02]} />
+      {lSpec && <Flash key={`lip${keys.lip ?? ""}${JSON.stringify(lSpec)}`}><LipPart s={lSpec} f={f} mat={mat} metal={mats.metal} /></Flash>}
+      {sSpec && <Flash key={`sk${keys.skirts ?? ""}${JSON.stringify(sSpec)}`}><SkirtPart s={sSpec} f={f} mat={mat} /></Flash>}
+      {dSpec && <Flash key={`df${keys.diffuser ?? ""}${JSON.stringify(dSpec)}`}><DiffPart s={dSpec} f={f} mat={finish === "paint" ? mats.matte : mat} lamp={mats.lamp} /></Flash>}
+      {wSpec && <Flash key={`w${keys.wing ?? ""}${JSON.stringify(wSpec)}`}><WingPart s={wSpec} f={f} mat={mat} /></Flash>}
+    </group>
+  );
+}
+
+/* ───────── wing / spoiler ───────── */
+function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material }) {
+  const span = Math.min(1.85, f.deckHalf * 2.02 * s.span);
+  const g = useMemo(() => {
+    if (s.kind === "lip" || s.kind === "ducktail") {
+      const p = new THREE.Shape();
+      const c = s.chord;
+      p.moveTo(0, 0);
+      p.bezierCurveTo(c * 0.35, s.kick * 0.2, c * 0.7, s.kick * 0.7, c, s.kick);
+      p.lineTo(c + 0.006, s.kick - 0.012);
+      p.bezierCurveTo(c * 0.6, s.kick * 0.25, c * 0.3, -0.01, 0.01, -0.012);
+      p.closePath();
+      return { body: along(p, span) };
+    }
+    const main = along(airfoil(s.chord, s.chord * 0.12), span);
+    const second = s.elements === 2 ? along(airfoil(s.chord * 0.42, s.chord * 0.07), span * 0.985) : null;
+    const gurney = s.gurney ? new THREE.BoxGeometry(span, 0.014, 0.004) : null;
+    // end plates
+    const pl = new THREE.Shape();
+    const L = s.chord * 1.2, H = s.plate === "tall" ? 0.2 : s.plate === "shark" ? 0.24 : 0.1;
+    if (s.plate === "shark") {
+      pl.moveTo(-0.03, -0.06); pl.lineTo(L * 0.7, -0.07); pl.bezierCurveTo(L * 0.95, -0.02, L * 1.15, H * 0.6, L * 1.2, H); pl.lineTo(L * 0.85, H * 0.75); pl.bezierCurveTo(L * 0.4, H * 0.5, 0.02, H * 0.3, -0.03, 0.04); pl.closePath();
+    } else {
+      pl.moveTo(-0.03, -H * 0.45); pl.lineTo(L, -H * 0.38); pl.lineTo(L + 0.01, H * 0.62); pl.lineTo(0.0, H * 0.5); pl.closePath();
+    }
+    const plate = s.plate === "none" ? null : new THREE.ExtrudeGeometry(pl, { depth: 0.008, bevelEnabled: false });
+    plate?.rotateY(-Math.PI / 2);
+    // uprights
+    const up = new THREE.Shape();
+    const h = s.height;
+    if (s.kind === "swan") {
+      up.moveTo(0, 0); up.lineTo(0.09, 0);
+      up.bezierCurveTo(0.1, h * 0.35, 0.2, h * 0.6, 0.25, h * 0.86); up.lineTo(0.27, h + 0.04); up.lineTo(0.2, h + 0.04);
+      up.bezierCurveTo(0.16, h * 0.8, 0.06, h * 0.45, 0, 0);
+    } else {
+      const base = s.kind === "highdeck" ? 0.08 : 0.11;
+      up.moveTo(0, 0); up.lineTo(base, 0); up.lineTo(base * 0.7, h); up.lineTo(base * 0.2, h); up.closePath();
+    }
+    const strut = new THREE.ExtrudeGeometry(up, { depth: s.kind === "highdeck" ? 0.018 : 0.012, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002 });
+    strut.rotateY(-Math.PI / 2);
+    return { main, second, gurney, plate, strut };
+  }, [s, span]);
+  if ("body" in g) {
+    const z = s.kind === "lip" ? f.deckZ + 0.12 : f.deckZ + 0.06;
+    return <mesh geometry={g.body} material={mat} position={[0, f.deckY - 0.005, z]} castShadow />;
+  }
+  const strutX = Math.min(0.5, span * (s.kind === "highdeck" ? 0.34 : 0.27));
+  const top = s.kind === "swan" ? s.height + 0.0 : s.height;
+  const zw = s.kind === "swan" ? 0.12 : -0.02;
+  const z0 = s.kind === "swan" ? f.deckZ - 0.14 : f.deckZ - (s.kind === "highdeck" ? 0.0 : 0.05);
+  return (
+    <group position={[0, f.deckY - 0.01, z0]}>
+      <mesh geometry={g.strut} material={mat} position={[strutX, 0, 0]} />
+      <mesh geometry={g.strut} material={mat} position={[-strutX, 0, 0]} />
+      {s.centre && <mesh geometry={g.strut} material={mat} position={[0.006, 0, 0.02]} />}
+      <group position={[0, top, zw]} rotation={[-s.aoa, 0, 0]}>
+        <mesh geometry={g.main} material={mat} castShadow />
+        {g.second && <mesh geometry={g.second} material={mat} position={[0, s.chord * 0.16, s.chord * 0.82]} rotation={[-0.35, 0, 0]} castShadow />}
+        {g.gurney && <mesh geometry={g.gurney} material={mat} position={[0, s.chord * 0.05, s.chord]} />}
+        {g.plate && <mesh geometry={g.plate} material={mat} position={[span / 2 + 0.006, -0.01, -0.02]} />}
+        {g.plate && <mesh geometry={g.plate} material={mat} position={[-span / 2 - 0.002, -0.01, -0.02]} />}
+      </group>
+    </group>
+  );
+}
+
+/* ───────── front lip / splitter ───────── */
+function LipPart({ s, f, mat, metal }: { s: LipSpec; f: AeroFit; mat: THREE.Material; metal: THREE.Material }) {
+  const g = useMemo(() => {
+    const half = f.lipHalf;
+    const curve = Math.min(0.32, half * s.wrap);
+    const zOf = (x: number, inset: number) => f.front + inset + curve * (x / half) ** 4;
+    const piece = (x0: number, x1: number) => {
+      const sh = new THREE.Shape();
+      const N = 18;
+      for (let i = 0; i <= N; i++) {
+        const x = x0 + ((x1 - x0) * i) / N;
+        i === 0 ? sh.moveTo(x, zOf(x, 0.14)) : sh.lineTo(x, zOf(x, 0.14));
+      }
+      for (let i = N; i >= 0; i--) {
+        const x = x0 + ((x1 - x0) * i) / N;
+        // a splitter sticks out further in the middle; a blade follows the bumper
+        const out = s.kind === "splitter" ? s.depth * (1 - 0.35 * (x / half) ** 2) : s.depth;
+        sh.lineTo(x * 0.99, zOf(x, 0.14 - out - 0.03));
+      }
+      const ge = new THREE.ExtrudeGeometry(sh, { depth: s.thick, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003 });
+      ge.rotateX(Math.PI / 2);
+      return ge;
+    };
+    const parts = s.kind === "3piece" ? [piece(-half, -half * 0.36), piece(-half * 0.33, half * 0.33), piece(half * 0.36, half)] : [piece(-half, half)];
+    const can = new THREE.Shape();
+    can.moveTo(0, 0); can.lineTo(0.16, 0.0); can.lineTo(0.02, 0.045); can.closePath();
+    const canG = new THREE.ExtrudeGeometry(can, { depth: 0.006, bevelEnabled: false });
+    canG.rotateX(-Math.PI / 2);
+    const fin = new THREE.BoxGeometry(0.006, 0.05, Math.max(0.06, s.depth * 0.8));
+    const rod = new THREE.CylinderGeometry(0.005, 0.005, 0.11, 8);
+    return { parts, canG, fin, rod, zOf, half };
+  }, [s, f.front, f.lipHalf]);
+  const y = f.lipY + 0.004;
+  const zc = g.zOf(0, 0.14 - s.depth - 0.03);
+  return (
+    <group>
+      {g.parts.map((p, i) => <mesh key={i} geometry={p} material={mat} position={[0, y, 0]} castShadow />)}
+      {s.fins && [1, -1].map((sd) => <mesh key={sd} geometry={g.fin} material={mat} position={[sd * g.half * 0.93, y + 0.025, g.zOf(g.half * 0.93, 0.1 - s.depth * 0.4)]} />)}
+      {s.rods && [0.45, -0.45].map((t) => <mesh key={t} geometry={g.rod} material={metal} position={[t * g.half, y + 0.055, zc + 0.04]} rotation={[0.35, 0, 0]} />)}
+      {s.canards > 0 && [1, -1].map((sd) => (
+        <group key={sd} position={[sd * (g.half * 0.98), y + 0.11, g.zOf(g.half, 0.2)]} scale={[sd, 1, 1]}>
+          {Array.from({ length: s.canards }).map((_, i) => <mesh key={i} geometry={g.canG} material={mat} position={[0, i * 0.075, i * 0.03]} rotation={[0, -0.25, 0.12]} />)}
         </group>
-      )}
-      {wing === "swan" && (
-        <group position={[0, f.deckY - 0.01, f.deckZ - 0.14]}>
-          <mesh geometry={geo.swG} material={mat} position={[strutX, 0, 0]} />
-          <mesh geometry={geo.swG} material={mat} position={[-strutX, 0, 0]} />
-          <mesh geometry={geo.wingG} material={mat} position={[0, 0.31, 0.12]} rotation={[-0.1, 0, 0]} castShadow />
-          <mesh geometry={geo.plateG} material={mat} position={[geo.span / 2 + 0.006, 0.28, 0.12]} />
-          <mesh geometry={geo.plateG} material={mat} position={[-geo.span / 2 - 0.002, 0.28, 0.12]} />
+      ))}
+    </group>
+  );
+}
+
+/* ───────── side skirts ───────── */
+function SkirtPart({ s, f, mat }: { s: SkirtSpec; f: AeroFit; mat: THREE.Material }) {
+  const g = useMemo(() => {
+    const sk = new THREE.Shape();
+    if (s.kind === "extension") {
+      sk.moveTo(0, 0.05); sk.lineTo(0.012, 0.05); sk.lineTo(s.depth * 0.7, -s.drop * 0.6); sk.lineTo(s.depth * 0.55, -s.drop); sk.lineTo(-0.01, -s.drop * 0.8); sk.closePath();
+    } else {
+      sk.moveTo(0, 0); sk.lineTo(s.depth, -s.drop * 0.4); sk.lineTo(s.depth, -s.drop * 0.7); sk.lineTo(0, -s.drop * 0.6); sk.lineTo(-0.012, 0.045); sk.lineTo(-0.02, 0.045); sk.closePath();
+    }
+    const len = Math.max(0.6, f.sillZ1 - f.sillZ0);
+    const body = new THREE.ExtrudeGeometry(sk, { depth: len, bevelEnabled: false });
+    const wl = new THREE.Shape();
+    wl.moveTo(0, 0); wl.lineTo(0.09, 0); wl.lineTo(0.09, 0.075); wl.lineTo(0.02, 0.02); wl.closePath();
+    const wing = new THREE.ExtrudeGeometry(wl, { depth: 0.006, bevelEnabled: false });
+    wing.rotateY(Math.PI / 2);
+    return { body, wing, len };
+  }, [s, f.sillZ0, f.sillZ1]);
+  const y = f.sillY + 0.01;
+  return (
+    <group>
+      {[1, -1].map((sd) => (
+        <group key={sd} position={[sd * (f.sillX - 0.005), y, f.sillZ0]} scale={[sd, 1, 1]}>
+          <mesh geometry={g.body} material={mat} castShadow />
+          {s.winglet !== "none" && <mesh geometry={g.wing} material={mat} position={[s.depth * 0.6, -s.drop * 0.5, g.len - 0.03]} rotation={[0, 0, 0]} />}
+          {s.winglet === "both" && <mesh geometry={g.wing} material={mat} position={[s.depth * 0.6, -s.drop * 0.5, 0.06]} rotation={[0, Math.PI, 0]} />}
         </group>
-      )}
-      </Flash>
+      ))}
+    </group>
+  );
+}
+
+/* ───────── rear diffuser ───────── */
+function DiffPart({ s, f, mat, lamp }: { s: DiffSpec; f: AeroFit; mat: THREE.Material; lamp: THREE.Material }) {
+  const W = f.diffHalf * 2 * s.wide;
+  const g = useMemo(() => {
+    const plate = new THREE.BoxGeometry(W, 0.012, s.depth);
+    const fin = new THREE.Shape();
+    fin.moveTo(0, 0); fin.lineTo(s.depth, 0); fin.lineTo(s.depth, s.finH); fin.lineTo(s.depth * 0.25, 0.012); fin.closePath();
+    const finG = new THREE.ExtrudeGeometry(fin, { depth: 0.008, bevelEnabled: false });
+    finG.rotateY(-Math.PI / 2);
+    return { plate, finG, light: new THREE.BoxGeometry(0.06, 0.035, 0.012) };
+  }, [W, s.depth, s.finH]);
+  const xs = Array.from({ length: s.fins }, (_, i) => (s.fins === 1 ? 0 : -W / 2 + 0.06 + ((W - 0.12) * i) / (s.fins - 1)));
+  return (
+    <group position={[0, f.diffY - 0.01, f.rear - s.depth / 2]} rotation={[-s.ramp, 0, 0]}>
+      <mesh geometry={g.plate} material={mat} castShadow />
+      {xs.map((x) => <mesh key={x} geometry={g.finG} material={mat} position={[x + 0.004, -s.finH + 0.006, -s.depth / 2]} />)}
+      {s.light && <mesh geometry={g.light} material={lamp} position={[0, -0.03, s.depth / 2 + 0.004]} />}
     </group>
   );
 }

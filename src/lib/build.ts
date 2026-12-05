@@ -16,7 +16,7 @@ export type BuildConfig = {
   interior: { leather: string };
   power?: string[]; // engine / performance parts (POWER_MODS ids)
   carbon?: string[]; // carbon body panels (CARBON_PARTS ids)
-  partMeta?: Record<string, { brand: string; name: string; low?: number | null; high?: number | null; url?: string | null; image?: string | null }>; // library parts picked in the studio
+  partMeta?: Record<string, { brand: string; name: string; low?: number | null; high?: number | null; url?: string | null; image?: string | null; render?: { spec?: Record<string, unknown>; wing?: string } | null; gain?: { hp?: number; tq?: number } | null; mod?: string | null; fit?: string | null }>; // library parts picked in the studio
 };
 
 export const STOCK: BuildConfig = {
@@ -190,7 +190,9 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     L.push({ cat: "exhaust", name: e.name, detail: `${EXHAUST_TIPS.find((x) => x.id === c.exhaust.tips)?.name ?? "Factory tips"} · ${e.note}`, qty: 1, low: e.price[0], high: e.price[1], install: e.install, fit: genericConfirm, reason: v ? `Needs a ${v.make} ${v.model}-specific system` : "Add your car", source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${e.name}` });
   }
   if (c.lighting.glow) L.push({ cat: "lighting", name: "LED underglow kit", detail: "App-controlled RGB, 4 strips", qty: 1, low: 120, high: 450, install: [150, 400], fit: "confirm", reason: "Legal colours and use while driving vary by state", source: "Est. range", buy: "underglow LED kit" });
+  const productMods = new Set(Object.values(c.partMeta ?? {}).map((m) => m.mod).filter(Boolean));
   for (const id of c.power ?? []) {
+    if (productMods.has(id)) continue; // an exact product covers it (its own line below)
     const m = POWER_MODS.find((x) => x.id === id);
     if (m) L.push({ cat: "engine", name: m.name, detail: `${m.what} · install ${m.hours}`, qty: 1, low: m.price[0], high: m.price[1], install: m.install, fit: genericConfirm, reason: m.needs === "tune" && !(c.power ?? []).includes("tune") ? "Needs an ECU tune to run properly — add one" : m.note, source: "Est. range", buy: `${v ? `${v.make} ${v.model} ` : ""}${m.name}` });
   }
@@ -216,10 +218,10 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     if (key.startsWith("pick:")) {
       const cat = key.slice(5) as Category;
       const i = L.findIndex((l) => l.cat === cat);
-      if (i >= 0) L[i] = { ...L[i], name: `${m.brand} ${m.name}`, low: m.low ?? L[i].low, high: m.high ?? m.low ?? L[i].high, source: m.low ? "Retailer price" : L[i].source, buy: `${m.brand} ${m.name}` };
+      if (i >= 0) L[i] = { ...L[i], name: `${m.brand} ${m.name}`, low: m.low ?? L[i].low, high: m.high ?? m.low ?? L[i].high, source: m.low ? "Retailer price" : L[i].source, buy: `${m.brand} ${m.name}`, ...(m.fit === "fits" ? { fit: "fits" as FitStatus, reason: `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` } : {}) };
     } else if (key.startsWith("extra:")) {
       const [, cat] = key.split(":");
-      L.push({ cat: cat as Category, name: `${m.brand} ${m.name}`, detail: "From the OFFSET parts library", qty: 1, low: m.low ?? 0, high: m.high ?? m.low ?? 0, install: [100, 400], fit: genericConfirm, reason: v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: m.low ? "Retailer price" : "See retailer", buy: `${m.brand} ${m.name}` });
+      L.push({ cat: cat as Category, name: `${m.brand} ${m.name}`, detail: "From the OFFSET parts library", qty: 1, low: m.low ?? 0, high: m.high ?? m.low ?? 0, install: [100, 400], fit: m.fit === "fits" ? "fits" : genericConfirm, reason: m.fit === "fits" ? `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` : v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: m.low ? "Retailer price" : "See retailer", buy: `${m.brand} ${m.name}` });
     }
   }
   return L;

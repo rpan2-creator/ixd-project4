@@ -2,13 +2,14 @@
 /* Studio parts bar — OEM-configurator layout: one row of 15 categories, a horizontal strip of real products
    for the active category (filtered to parts that fit this exact car), and a detail sheet for the picked part. */
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Play, Sparkles, X } from "lucide-react";
 import { AERO_PRODUCTS, WHEELS, aeroFor, makePaints, PAINTS, type Category } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import { CARBON_PARTS } from "@/lib/power";
 import { WheelThumb } from "@/components/RimIcon";
+import { specFor, wingStyleOf, type AeroSpecs, type DiffSpec, type LipSpec, type SkirtSpec, type WingSpec } from "@/lib/aeroSpec";
 import type { CamPreset } from "@/components/three/cams";
 
 export type Tab = { id: string; label: string; group: string; cam: CamPreset; kind: "wheels" | "lib" | "aero" | "carbon" | "paint" | "fine"; cat: Category; slot?: "lip" | "skirts" | "diffuser" | "wing" };
@@ -30,27 +31,106 @@ export const TABS: Tab[] = [
   { id: "interior", label: "Interior", group: "Look", cam: "top", kind: "lib", cat: "interior" },
 ];
 
-type Part = { id: string; brand: string; name: string; price_from: number | null; price_to: number | null; image: string | null; url: string | null; fit?: "fits" | "check" | "no"; fit_note?: string | null; universal?: boolean; sub?: string | null; render?: { slot?: string; wing?: string; carbon?: string } | null };
+type Part = { id: string; brand: string; name: string; price_from: number | null; price_to: number | null; image: string | null; url: string | null; fit?: "fits" | "check" | "no"; fit_note?: string | null; universal?: boolean; sub?: string | null; render?: { slot?: string; wing?: string; carbon?: string; spec?: Record<string, unknown> } | null; effect?: { hp?: number; tq?: number; db?: number; kg?: number; video?: string; videos?: string[]; note?: string } | null; specs?: Record<string, unknown> | null };
 export type Item = {
   id: string; brand: string; name: string; image?: string | null; visual?: React.ReactNode; low?: number | null; high?: number | null;
   fit: "fits" | "check" | "no" | "universal"; fitNote?: string | null; effect?: string | null; url?: string | null; drawn: boolean;
+  videos?: string[]; specs?: Record<string, unknown> | null; gain?: Part["effect"];
   on: (c: BuildConfig) => boolean; apply: (c: BuildConfig) => BuildConfig; remove: (c: BuildConfig) => BuildConfig;
 };
 
-function AeroShape({ slot, wing }: { slot: string; wing?: string }) {
-  const d = slot === "lip" ? "M8 34 L 92 34 L 86 40 L 14 40 Z M10 30 Q 50 22 90 30" : slot === "skirts" ? "M6 34 L 94 30 L 94 36 L 6 40 Z" : slot === "diffuser" ? "M10 26 L 90 26 L 84 40 L 16 40 Z M30 26 L 26 40 M50 26 L50 40 M70 26 L 74 40" : wing === "ducktail" ? "M10 36 Q 60 34 90 22 L 92 30 Q 60 40 10 40 Z" : wing === "swan" ? "M8 16 L 92 16 L 92 22 L 8 22 Z M30 22 Q 26 32 34 40 M70 22 Q 66 32 74 40" : wing === "trunklip" ? "M10 36 Q 50 34 90 30 L 90 34 Q 50 40 10 40 Z" : "M8 14 L 92 14 L 92 20 L 8 20 Z M32 20 L 32 40 M68 20 L 68 40";
-  return <svg viewBox="0 0 100 50" className="h-1/2 w-3/4" fill="#1b1b20" stroke="#1b1b20" strokeWidth="1.6" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+/** Line drawing of this exact product's shape (same parameters as the 3D part). */
+export function AeroShape({ slot, spec }: { slot: string; spec: AeroSpecs[keyof AeroSpecs] }) {
+  const ink = "#16161a";
+  let body: React.ReactNode = null;
+  if (slot === "wing") {
+    const w = spec as WingSpec;
+    if (w.kind === "lip" || w.kind === "ducktail") {
+      // side profile on a trunk deck
+      const c = w.chord * 320, k = w.kick * 420;
+      body = <g><path d="M4 40 Q 40 34 60 36 L 96 38" stroke="#bdbdc4" strokeWidth="1.5" fill="none" /><path d={`M${60 - c / 2} 36 Q ${60} ${35 - k * 0.3} ${60 + c / 2} ${34 - k} L ${60 + c / 2 + 1.5} ${36 - k + 3} Q ${60} 39 ${60 - c / 2} 38.5 Z`} fill={ink} /><text x="6" y="14" fontSize="6" fill="#8a8a92">{w.kind === "lip" ? "LIP SPOILER" : "DUCKTAIL"} · {Math.round(w.chord * 1000)} mm</text></g>;
+    } else {
+      const half = 44 * Math.min(1, w.span), y = 38 - w.height * 70, sx = half * (w.kind === "highdeck" ? 0.68 : 0.54);
+      const ph = w.plate === "tall" ? 14 : w.plate === "shark" ? 17 : w.plate === "small" ? 7 : 0;
+      body = (
+        <g>
+          <line x1="4" y1="40" x2="96" y2="40" stroke="#bdbdc4" strokeWidth="1.5" />
+          {[sx, -sx, ...(w.centre ? [0] : [])].map((x) => w.kind === "swan"
+            ? <path key={x} d={`M${50 + x - 2} 40 Q ${50 + x - 3} ${(40 + y) / 2} ${50 + x} ${y - 3}`} stroke={ink} strokeWidth="2.4" fill="none" />
+            : <path key={x} d={`M${50 + x - 3} 40 L ${50 + x + 3} 40 L ${50 + x + 1.2} ${y} L ${50 + x - 1.2} ${y} Z`} fill={ink} />)}
+          <rect x={50 - half} y={y - 2.5 - w.chord * 6} width={half * 2} height={2.8 + w.chord * 6} rx="1.2" fill={ink} transform={`skewX(${-w.aoa * 25})`} style={{ transformOrigin: "50px 30px" }} />
+          {w.elements === 2 && <rect x={50 - half * 0.985} y={y - 6.5 - w.chord * 6} width={half * 1.97} height="1.8" rx="0.9" fill={ink} />}
+          {ph > 0 && [1, -1].map((sd) => w.plate === "shark"
+            ? <path key={sd} d={`M${50 + sd * half} ${y + 4} L ${50 + sd * half} ${y - ph} L ${50 + sd * (half + 1.6)} ${y - ph + 3} L ${50 + sd * (half + 1.6)} ${y + 5} Z`} fill={ink} />
+            : <rect key={sd} x={sd > 0 ? 50 + half - 0.2 : 50 - half - 1.4} y={y - ph * 0.6} width="1.6" height={ph} fill={ink} />)}
+          {w.gurney && <rect x={50 - half} y={y - 4.6 - w.chord * 6} width={half * 2} height="0.8" fill={ink} />}
+        </g>
+      );
+    }
+  } else if (slot === "lip") {
+    // top view of the bumper with the lip outline
+    const l = spec as LipSpec;
+    const d = l.depth * 90, wrap = l.wrap * 30;
+    const piece = (x0: number, x1: number) => {
+      const pts: string[] = [];
+      for (let i = 0; i <= 12; i++) { const x = x0 + ((x1 - x0) * i) / 12; const t = (x - 50) / 44; pts.push(`${x},${22 + wrap * t ** 4}`); }
+      for (let i = 12; i >= 0; i--) { const x = x0 + ((x1 - x0) * i) / 12; const t = (x - 50) / 44; const out = l.kind === "splitter" ? d * (1 - 0.35 * t * t) : d; pts.push(`${x},${22 + wrap * t ** 4 + out + 2}`); }
+      return <polygon key={x0} points={pts.join(" ")} fill={ink} />;
+    };
+    body = (
+      <g>
+        <path d={`M6 ${22 + wrap} Q 50 ${22 - 8} 94 ${22 + wrap}`} stroke="#bdbdc4" strokeWidth="1.5" fill="none" />
+        {l.kind === "3piece" ? [piece(6, 34), piece(35.5, 64.5), piece(66, 94)] : piece(6, 94)}
+        {l.canards > 0 && [1, -1].map((sd) => Array.from({ length: l.canards }).map((_, i) => <path key={`${sd}${i}`} d={`M${50 + sd * 40} ${10 + i * 4} l ${sd * 7} ${3} l ${-sd * 7} 1 Z`} fill={ink} />))}
+        {l.fins && [1, -1].map((sd) => <rect key={sd} x={50 + sd * 41 - 0.8} y={22 + wrap * 0.85} width="1.6" height={d + 3} fill="#55555c" />)}
+        {l.rods && [1, -1].map((sd) => <line key={sd} x1={50 + sd * 20} y1={22} x2={50 + sd * 20} y2={22 + d} stroke="#9a9ca3" strokeWidth="0.8" />)}
+      </g>
+    );
+  } else if (slot === "skirts") {
+    const k = spec as SkirtSpec;
+    const dr = k.drop * 160;
+    body = (
+      <g>
+        <circle cx="14" cy="30" r="9" fill="none" stroke="#bdbdc4" strokeWidth="1.5" /><circle cx="86" cy="30" r="9" fill="none" stroke="#bdbdc4" strokeWidth="1.5" />
+        <path d={`M24 30 L 76 30 L 76 ${30 + dr * 0.7} L 24 ${30 + dr} Z`} fill={ink} />
+        {k.winglet !== "none" && <path d={`M76 ${30 + dr * 0.5} l 5 0 l 0 ${-6} Z`} fill={ink} />}
+        {k.winglet === "both" && <path d={`M24 ${30 + dr * 0.5} l -5 0 l 0 ${-6} Z`} fill={ink} />}
+        <text x="6" y="12" fontSize="6" fill="#8a8a92">{k.kind.toUpperCase()} · −{Math.round(k.drop * 1000)} mm</text>
+      </g>
+    );
+  } else {
+    const df = spec as DiffSpec;
+    const W = 80 * df.wide, x0 = 50 - W / 2, h = df.finH * 120;
+    body = (
+      <g>
+        <path d={`M${x0} 22 L ${x0 + W} 22 L ${x0 + W - 4} 26 L ${x0 + 4} 26 Z`} fill={ink} />
+        {Array.from({ length: df.fins }, (_, i) => { const x = df.fins === 1 ? 50 : x0 + 6 + ((W - 12) * i) / (df.fins - 1); return <rect key={i} x={x - 0.8} y={26} width="1.6" height={h} fill={ink} />; })}
+        {df.light && <rect x="47" y="27" width="6" height="3" fill="#ff2a2a" />}
+        <text x="6" y="12" fontSize="6" fill="#8a8a92">{df.fins ? `${df.fins} STRAKES` : "VALANCE"}{df.light ? " · F1 LIGHT" : ""}</text>
+      </g>
+    );
+  }
+  return <svg viewBox="0 0 100 50" className="h-[80%] w-[90%]" aria-hidden>{body}</svg>;
 }
-const meta = (p: Part) => ({ brand: p.brand, name: p.name, low: p.price_from, high: p.price_to, url: p.url, image: p.image });
+export const engineMod = (name: string) => { const n = name.toLowerCase(); return /tune|flash|ecu|calibrat|hp tuners|trifecta/.test(n) ? "tune" : /intake/.test(n) ? "intake" : /header|manifold/.test(n) ? "headers" : /intercooler/.test(n) ? "intercooler" : /downpipe/.test(n) ? "downpipe" : /e85|flex/.test(n) ? "e85" : null; };
+const flatSpecs = (x: unknown): Record<string, unknown> | null => {
+  const sh = (x as { sheet?: { specs?: { k: string; v: string }[] } } | null)?.sheet?.specs;
+  if (sh?.length) return Object.fromEntries(sh.map((r) => [r.k, r.v]));
+  if (!x || typeof x !== "object") return null;
+  const o = Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([, v]) => ["string", "number"].includes(typeof v)));
+  return Object.keys(o).length ? o : null;
+};
+const meta = (p: Part, mod?: string | null) => ({ brand: p.brand, name: p.name, low: p.price_from, high: p.price_to, url: p.url, image: p.image, gain: p.effect?.hp || p.effect?.tq ? { hp: p.effect.hp, tq: p.effect.tq } : null, mod: mod ?? null, fit: p.fit ?? null, render: p.render?.spec || p.render?.wing ? { spec: p.render.spec as Record<string, unknown> | undefined, wing: p.render.wing as string | undefined } : null });
 
 /** What a product does on the 3D car (null = priced into the build, not drawn). */
 export function effectOf(cat: Category, name: string): ((c: BuildConfig) => BuildConfig) | null {
   const n = name.toLowerCase();
   if (cat === "height") return /sway|end link|bar kit/.test(n) ? null : (c) => ({ ...c, height: /air|bag/.test(n) ? "slammed" : /coilover|damper|ddc|v3|v5|clubsport/.test(n) ? "coilovers" : "springs" });
   if (cat === "exhaust") return (c) => ({ ...c, exhaust: { ...c.exhaust, system: /titan/.test(n) ? "titanium" : /axle|slip-on|slip on|muffler/.test(n) ? "axleback" : "catback" } });
-  if (cat === "brakes") return /kit|caliper|piston|bbk/.test(n) ? (c) => ({ ...c, brakes: { ...c.brakes, bbk: true } }) : null;
+  if (cat === "brakes") return /big brake|caliper|piston|bbk/.test(n) ? (c) => ({ ...c, brakes: { ...c.brakes, bbk: true, caliper: (n.match(/\b(red|yellow|black|blue|green)\b/)?.[1] ?? (/silver/.test(n) ? "stock" : c.brakes.caliper)) as BuildConfig["brakes"]["caliper"] } }) : null;
   if (cat === "lighting") {
-    if (/tail/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: "smoked" } });
+    if (/blackout|dark/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: "dark" } });
+    if (/tail/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: /clear/.test(n) ? "stock" : "smoked" } });
     if (/underglow|glow/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, glow: c.lighting.glow ?? "#2a7bff" } });
     if (/yellow|selective/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, heads: "yellow", on: true } });
     return null;
@@ -170,22 +250,25 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
       const slot = tab.slot!;
       const lib = (parts ?? []).filter((p) => (p.render?.slot === slot || p.sub === slot || (p.sub === "kit" && p.render?.slot === slot)));
       const hidden = lib.filter((p) => p.fit === "no").length;
-      const mk = (id: string, brand: string, name: string, low: number | null | undefined, high: number | null | undefined, fit: Item["fit"], wing: string | undefined, extra: Partial<Item> = {}, m?: Part): Item => ({
-        id, brand, name, low, high, fit, drawn: true, effect: effectLine(tab, name, wing), visual: <AeroShape slot={slot} wing={wing} />, ...extra,
+      const mk = (id: string, brand: string, name: string, low: number | null | undefined, high: number | null | undefined, fit: Item["fit"], hint: string | undefined, extra: Partial<Item> = {}, m?: Part): Item => {
+        const spec = specFor(slot, name, brand, hint, m?.render?.spec as never);
+        const wing = slot === "wing" ? wingStyleOf((spec as WingSpec).kind) : undefined;
+        return {
+        id, brand, name, low, high, fit, drawn: true, effect: effectLine(tab, name, wing), visual: <AeroShape slot={slot} spec={spec} />, ...extra,
         on: (c) => c.aero.picks?.[slot] === id && (slot === "wing" ? c.aero.wing !== "none" : !!c.aero[slot]),
         apply: (c) => {
           const picks = { ...(c.aero.picks ?? {}), [slot]: id };
           const partMeta = m ? { ...(c.partMeta ?? {}), [id]: meta(m) } : c.partMeta;
-          if (slot === "wing") return { ...c, partMeta, aero: { ...c.aero, picks, wing: (wing ?? AERO_PRODUCTS.find((x) => x.id === id)?.wing ?? "gtwing") as BuildConfig["aero"]["wing"] } };
+          if (slot === "wing") return { ...c, partMeta, aero: { ...c.aero, picks, wing: wing as BuildConfig["aero"]["wing"] } };
           return { ...c, partMeta, aero: { ...c.aero, picks, [slot]: true } };
         },
         remove: (c) => {
           const picks = { ...(c.aero.picks ?? {}), [slot]: undefined };
           return slot === "wing" ? { ...c, aero: { ...c.aero, picks, wing: "none" } } : { ...c, aero: { ...c.aero, picks, [slot]: false } };
         },
-      });
+      }; };
       const fromLib = lib.filter((p) => p.fit !== "no").map((p) => mk(p.id, p.brand, p.name, p.price_from, p.price_to, fitOf(p), p.render?.wing, { image: p.image, url: p.url, fitNote: p.fit_note }, p));
-      const builtIn = aeroFor(car?.make, car?.model).filter((p) => p.slot === slot).map((p) => mk(p.id, p.brand, p.name, p.price[0], p.price[1], p.listed && !/universal/i.test(p.name) ? "fits" : "universal", p.wing, { url: p.url, fitNote: p.note ?? (p.listed ? null : "Not listed for your model — needs a custom-fit version") }));
+      const builtIn = aeroFor(car?.make, car?.model).filter((p) => p.slot === slot).map((p) => mk(p.id, p.brand, p.name, p.price[0], p.price[1], "universal", p.wing, { url: p.url, fitNote: p.note ?? "Generic style reference — not a product listed for your exact car. Check the brand for a model-specific version." }));
       return { items: [...fromLib, ...builtIn], hidden };
     }
     // library categories
@@ -195,11 +278,20 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
       items: all.filter((p) => p.fit !== "no").map((p) => {
         const eff = effectOf(tab.cat, p.name);
         const pick = `pick:${tab.cat}`, extra = `extra:${tab.cat}:${p.id}`;
+        const mod = tab.cat === "engine" ? engineMod(p.name) : null;
+        const gains = p.effect?.hp ? `+${p.effect.hp} hp${p.effect.tq ? ` · +${p.effect.tq} lb-ft` : ""}${p.effect.db ? ` · +${p.effect.db} dB` : ""}` : p.effect?.db ? `+${p.effect.db} dB${p.effect.kg ? ` · −${p.effect.kg} kg` : ""}` : p.effect?.note ?? null;
         return {
-          id: p.id, brand: p.brand, name: p.name, image: p.image, low: p.price_from, high: p.price_to, fit: fitOf(p), fitNote: p.fit_note, url: p.url, drawn: !!eff, effect: effectLine(tab, p.name),
+          id: p.id, brand: p.brand, name: p.name, image: p.image, low: p.price_from, high: p.price_to, fit: fitOf(p), fitNote: p.fit_note, url: p.url, drawn: !!eff, effect: gains ?? effectLine(tab, p.name),
+          videos: p.effect?.videos ?? (p.effect?.video ? [p.effect.video] : undefined), specs: flatSpecs(p.specs), gain: p.effect ?? null,
           on: (c) => (eff ? c.partMeta?.[pick]?.name === p.name : !!c.partMeta?.[extra]),
-          apply: (c) => (eff ? { ...eff(c), partMeta: { ...(c.partMeta ?? {}), [pick]: meta(p) } } : { ...c, partMeta: { ...(c.partMeta ?? {}), [extra]: meta(p) } }),
-          remove: (c) => { const pm = { ...(c.partMeta ?? {}) }; if (eff) { delete pm[pick]; return { ...STOCK_FOR(tab.cat, c), partMeta: pm }; } delete pm[extra]; return { ...c, partMeta: pm }; },
+          apply: (c) => (eff ? { ...eff(c), partMeta: { ...(c.partMeta ?? {}), [pick]: meta(p) } } : { ...c, power: mod ? [...new Set([...(c.power ?? []), mod])] : c.power, partMeta: { ...(c.partMeta ?? {}), [extra]: meta(p, mod) } }),
+          remove: (c) => {
+            const pm = { ...(c.partMeta ?? {}) };
+            if (eff) { delete pm[pick]; return { ...STOCK_FOR(tab.cat, c), partMeta: pm }; }
+            delete pm[extra];
+            const still = mod && Object.values(pm).some((m) => m.mod === mod);
+            return { ...c, power: mod && !still ? (c.power ?? []).filter((x) => x !== mod) : c.power, partMeta: pm };
+          },
         } as Item;
       }),
       hidden,
@@ -302,7 +394,14 @@ export function PartSheet({ item, tab, config, set, onClose, children }: { item:
           <button onClick={() => set((c) => (on ? item.remove(c) : item.apply(c)))} className={`flex-1 rounded-full px-4 py-2.5 text-[12.5px] font-semibold ${on ? "border border-white/25 text-white" : "bg-accent text-black"}`}>{on ? "Remove from car" : "Put on my car"}</button>
           {item.url && <a href={item.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-2.5 text-[12px] hover:border-white/50">Store <ExternalLink size={12} /></a>}
         </div>
-        {tab.cat === "exhaust" && <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.brand} ${item.name} ${car ? `${car.make} ${car.model}` : ""} sound`)}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2.5 text-[12px] hover:bg-white/10"><Play size={13} /> Watch real sound clips of this exhaust</a>}
+        {item.specs && Object.keys(item.specs).length > 0 && (
+          <div className="rounded-xl bg-white/[0.05] p-2.5 text-[11px]">
+            <div className="mb-1 text-white/45">Specs</div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">{Object.entries(item.specs).slice(0, 8).map(([k, v]) => <Fragment key={k}><dt className="text-white/45">{k}</dt><dd className="text-white/85">{String(v)}</dd></Fragment>)}</dl>
+          </div>
+        )}
+        {item.videos?.length ? <SoundClips urls={item.videos} title={tab.cat === "exhaust" ? "Real sound clips" : "Video"} /> : null}
+        {tab.cat === "exhaust" && <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.brand} ${item.name} ${car ? `${car.make} ${car.model}` : ""} sound`)}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2.5 text-[12px] hover:bg-white/10"><Play size={13} /> {item.videos?.length ? "More sound clips on YouTube" : "Watch real sound clips of this exhaust"}</a>}
         <button onClick={ask} className="flex w-full items-center gap-2 rounded-xl border border-fuchsia-400/30 bg-fuchsia-500/10 px-3 py-2.5 text-left text-[12px] text-fuchsia-100 hover:bg-fuchsia-500/20"><Sparkles size={14} /> Ask OFFSET AI about this part</button>
         {children && (
           <details className="group rounded-2xl border border-white/10" open={tab.kind === "fine" || tab.kind === "wheels" || tab.kind === "paint"}>
@@ -318,3 +417,29 @@ export function PartSheet({ item, tab, config, set, onClose, children }: { item:
 export { STOCK };
 export const TAB_GROUPS = [...new Set(TABS.map((t) => t.group))];
 export function AnimatePresenceWrap({ children }: { children: React.ReactNode }) { return <AnimatePresence>{children}</AnimatePresence>; }
+
+const ytId = (u: string) => u.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/)?.[1] ?? null;
+/** Owner-posted clips of this exact part, played in place (privacy-enhanced embed, loads on click). */
+function SoundClips({ urls, title }: { urls: string[]; title: string }) {
+  const ids = urls.map(ytId).filter(Boolean) as string[];
+  const [i, setI] = useState(0);
+  const [play, setPlay] = useState(false);
+  useEffect(() => { setI(0); setPlay(false); }, [urls]);
+  if (!ids.length) return null;
+  const id = ids[Math.min(i, ids.length - 1)];
+  return (
+    <div className="overflow-hidden rounded-xl border border-white/10">
+      <div className="flex items-center justify-between px-3 py-2 text-[11px] text-white/60"><span className="flex items-center gap-1.5"><Play size={12} /> {title}</span>{ids.length > 1 && <span className="flex gap-1">{ids.map((_, k) => <button key={k} onClick={() => { setI(k); setPlay(true); }} className={`h-5 w-5 rounded-full text-[10px] ${k === i ? "bg-white text-black" : "bg-white/10"}`}>{k + 1}</button>)}</span>}</div>
+      <div className="relative aspect-video bg-black">
+        {play ? (
+          <iframe className="absolute inset-0 h-full w-full" src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`} title="Sound clip" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+        ) : (
+          <button onClick={() => setPlay(true)} className="group absolute inset-0" aria-label="Play clip">
+            <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" className="h-full w-full object-cover opacity-80 transition group-hover:opacity-100" />
+            <span className="absolute inset-0 m-auto flex h-11 w-11 items-center justify-center rounded-full bg-accent text-black"><Play size={18} /></span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

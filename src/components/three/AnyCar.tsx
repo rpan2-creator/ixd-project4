@@ -1,4 +1,5 @@
 "use client";
+import { specsFromConfig } from "@/lib/aeroSpec";
 import { CARBON_PARTS } from "@/lib/power";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -283,8 +284,8 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   const finish = wheel?.finishes.find((f) => f.id === config.wheel?.finish) ?? wheel?.finishes[0];
   const cal = caliperHex(config);
   const ae = config.aero;
-  const pickFinish = (slot: "lip" | "skirts" | "diffuser" | "wing") => AERO_PRODUCTS.find((p) => p.id === ae.picks?.[slot])?.finish;
-  const aeroFinish = pickFinish("wing") ?? pickFinish("lip") ?? (ae.trim === "black" ? "gloss" : "carbon");
+  const aeroSpecs = useMemo(() => specsFromConfig(ae, config.partMeta as never, AERO_PRODUCTS), [ae, config.partMeta]);
+  const aeroFinish = aeroSpecs.finish ?? (ae.trim === "black" ? "gloss" : "carbon");
 
   return (
     <group>
@@ -305,7 +306,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
         <group rotation={a.rotation} scale={a.scale} position={a.offset}>
           <primitive object={root} />
         </group>
-        <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} keys={{ lip: ae.picks?.lip, skirts: ae.picks?.skirts, diffuser: ae.picks?.diffuser, wing: ae.picks?.wing }} />
+        <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} keys={{ lip: ae.picks?.lip, skirts: ae.picks?.skirts, diffuser: ae.picks?.diffuser, wing: ae.picks?.wing }} specs={aeroSpecs.specs} />
       </group>
       <group ref={wheelsRef} />
       {swap &&

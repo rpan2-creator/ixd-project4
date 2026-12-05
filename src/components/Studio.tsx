@@ -168,7 +168,14 @@ export function Studio({ topOffset = 0 }: { topOffset?: number }) {
   const aeroN = (["lip", "skirts", "diffuser"] as const).filter((k) => config.aero[k]).length + (config.aero.wing !== "none" && config.aero.wing ? 1 : 0) + (config.carbon?.length ?? 0);
   const eng = engineFor(car?.make, car?.model);
   const baseHp = ts?.hp ?? eng?.hp;
-  const pw = estimate(baseHp ? { ...(eng ?? { cyl: ts?.cyl ?? 6, turbo: /turbo/i.test(ts?.aspiration ?? "") }), hp: baseHp, tq: ts?.tq_lbft ?? eng?.tq ?? 0, cyl: ts?.cyl ?? eng?.cyl ?? 6, turbo: ts?.aspiration ? /turbo|super/i.test(ts.aspiration) : eng?.turbo ?? true } : eng, config.power ?? [], config.exhaust.system);
+  // exact products with published gains replace the generic estimate for what they cover
+  const prodGains = Object.entries(config.partMeta ?? {}).filter(([, m]) => m.gain?.hp || m.gain?.tq);
+  const exhExplicit = prodGains.some(([k]) => k === "pick:exhaust");
+  const modsExplicit = new Set(prodGains.map(([, m]) => m.mod).filter(Boolean));
+  const pw0 = estimate(baseHp ? { ...(eng ?? { cyl: ts?.cyl ?? 6, turbo: /turbo/i.test(ts?.aspiration ?? "") }), hp: baseHp, tq: ts?.tq_lbft ?? eng?.tq ?? 0, cyl: ts?.cyl ?? eng?.cyl ?? 6, turbo: ts?.aspiration ? /turbo|super/i.test(ts.aspiration) : eng?.turbo ?? true } : eng, (config.power ?? []).filter((x) => !modsExplicit.has(x)), exhExplicit ? "stock" : config.exhaust.system);
+  const addHp = prodGains.reduce((a, [, m]) => a + (m.gain?.hp ?? 0), 0), addTq = prodGains.reduce((a, [, m]) => a + (m.gain?.tq ?? 0), 0);
+  const tq0 = ts?.tq_lbft ?? eng?.tq ?? null;
+  const pw = { ...pw0, pct: [pw0.pct[0], pw0.pct[1] + (addHp ? 1 : 0)] as [number, number], hp: baseHp ? (pw0.pct[1] > 0 ? pw0.hp ?? baseHp : baseHp) + addHp : pw0.hp, tq: tq0 ? (pw0.pct[1] > 0 ? pw0.tq ?? tq0 : tq0) + addTq : pw0.tq };
   // GT7 sheet: factory performance first, then what has been changed
   const perf: [string, string][] = [
     ["Displacement", ts?.disp_cc ? `${ts.disp_cc.toLocaleString()} cc` : eng?.cyl ? `${eng.cyl}-cyl` : "—"],
