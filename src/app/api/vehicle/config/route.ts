@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   const db = serverSupabase();
   if (!make || !model || !db) return NextResponse.json({ error: "make and model required" }, { status: 400 });
   // Curated dataset bundled with the app: always available, also written to the DB so it shows up in batch tools.
-  const ALIAS: Record<string, string> = { gti: "golfgti", mx5: "mx5miata", miata: "mx5miata", "86": "gr86", grsupra: "supra", wrxsti: "wrxsti", evo: "lancerevolution", gtr: "gtr", skyline: "skylinegtr", cayman: "718cayman", huracan: "huracan" };
+  const ALIAS: Record<string, string> = { gti: "golfgti", mx5: "mx5miata", miata: "mx5miata", "86": "gr86", grsupra: "supra", wrxsti: "wrxsti", evo: "lancerevolution", gtr: "gtr", skyline: "skylinegtr", cayman: "718cayman", huracan: "huracan", c63: "amgc63", c63amg: "amgc63", amggt: "amggt", rs6: "rs6avant", rsq: "rsq", ct5vblackwing: "ct5v", ioniq5n: "ioniq5n" };
   const want = ALIAS[norm(model)] ?? norm(model);
   const pool = (CURATED as unknown as (VehicleConfig & { chassis: string; body: string })[]).filter((g) => norm(g.make) === norm(make) && year >= g.year_from && year <= g.year_to);
   const cur = pool.find((g) => norm(g.model) === want);
