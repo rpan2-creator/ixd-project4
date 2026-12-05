@@ -108,7 +108,7 @@ function Hero({ start }: { start: { href: string; label: string } }) {
         <h1 className="font-editorial text-[clamp(44px,7vw,120px)]">
           <Words now delay={0.3} text="For those who" /><br /><Words now text="refuse ordinary" delay={0.55} className="italic" />
         </h1>
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mx-auto mt-5 max-w-md text-[13px] uppercase tracking-[0.22em] text-white/55">Build your exact car · fit real parts in 3D · price it</motion.p>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mx-auto mt-5 max-w-md px-6 text-[11px] uppercase tracking-[0.18em] text-white/55 md:text-[13px] md:tracking-[0.22em]">Build your exact car · fit real parts in 3D · price it</motion.p>
       </motion.div>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.4 }} className="absolute inset-x-0 bottom-[9vh] flex flex-wrap justify-center gap-3 px-4">
         <Link href={start.href} className="group flex items-center gap-2 rounded-full bg-[#ecebe6] px-6 py-3 text-[13px] font-semibold text-black transition hover:bg-accent">{start.label} <ArrowRight size={14} className="transition group-hover:translate-x-1" /></Link>
