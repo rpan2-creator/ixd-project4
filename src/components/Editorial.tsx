@@ -44,12 +44,12 @@ function SideCar({ url, x, z, ry, hex }: { url: string; x: number; z: number; ry
   );
 }
 
-function Words({ text, className = "", delay = 0 }: { text: string; className?: string; delay?: number }) {
+function Words({ text, className = "", delay = 0, now = false }: { text: string; className?: string; delay?: number; now?: boolean }) {
   return (
     <span className={className}>
       {text.split(" ").map((w, i) => (
         <span key={i} className="inline-block overflow-hidden align-bottom">
-          <motion.span className="inline-block" initial={{ y: "110%" }} whileInView={{ y: 0 }} viewport={{ once: true, margin: "-10% 0px" }} transition={{ delay: delay + i * 0.06, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>{w}&nbsp;</motion.span>
+          <motion.span className="inline-block" initial={{ y: "110%" }} {...(now ? { animate: { y: 0 } } : { whileInView: { y: 0 }, viewport: { once: true, amount: 0.1 } })} transition={{ delay: delay + i * 0.06, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>{w}&nbsp;</motion.span>
         </span>
       ))}
     </span>
@@ -95,7 +95,7 @@ function Hero({ start }: { start: { href: string; label: string } }) {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#070708] to-transparent" />
       <motion.div style={{ opacity: fade }} className="absolute inset-x-0 top-[17vh] text-center">
         <h1 className="font-editorial text-[clamp(44px,7vw,120px)]">
-          <Words text="For those who" /><br /><Words text="refuse ordinary" delay={0.25} className="italic" />
+          <Words now delay={0.3} text="For those who" /><br /><Words now text="refuse ordinary" delay={0.55} className="italic" />
         </h1>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1 }} className="mx-auto mt-5 max-w-md text-[13px] uppercase tracking-[0.22em] text-white/55">Build your exact car · fit real parts in 3D · price it</motion.p>
       </motion.div>
