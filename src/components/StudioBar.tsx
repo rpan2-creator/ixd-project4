@@ -162,6 +162,7 @@ export function effectLine(tab: Tab, name: string, wing?: string): string | null
   return null;
 }
 
+const LOGO_IMG = /logo|placeholder|no[-_]?image|favicon|icon|badge|banner|\.svg(\?|$)/i;
 function useParts(cat: Category | null) {
   const car = useStore((s) => s.car);
   const [state, set] = useState<{ cat: Category | null; items: Part[] | null }>({ cat: null, items: null });
@@ -171,7 +172,7 @@ function useParts(cat: Category | null) {
     set({ cat, items: null });
     const p = new URLSearchParams({ cat, limit: "400", all: "1" });
     if (car) { p.set("make", car.make); p.set("model", car.model); p.set("year", String(car.year)); if (car.trim) p.set("trim", car.trim); p.set("vehicle", `${car.make} ${car.model}`); }
-    fetch(`/api/parts?${p}`).then((r) => r.json()).then((j) => !off && set({ cat, items: j.items ?? [] })).catch(() => !off && set({ cat, items: [] }));
+    fetch(`/api/parts?${p}`).then((r) => r.json()).then((j) => !off && set({ cat, items: ((j.items ?? []) as Part[]).map((x) => (x.image && LOGO_IMG.test(x.image) ? { ...x, image: null } : x)) })).catch(() => !off && set({ cat, items: [] }));
     return () => { off = true; };
   }, [cat, car?.make, car?.model, car?.year, car?.trim, car]);
   return state.cat === cat ? state.items : null;

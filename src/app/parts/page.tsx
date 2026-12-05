@@ -127,7 +127,7 @@ function Inner() {
               const on = i.on(config);
               const planned = !!inPlan(i);
               return (
-                <motion.div layout key={i.id} className={`group flex flex-col overflow-hidden rounded-2xl border transition ${on ? "border-accent" : "border-line hover:border-line2"} bg-bg2`}>
+                <motion.div key={i.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={`group flex flex-col overflow-hidden rounded-2xl border transition ${on ? "border-accent" : "border-line hover:border-line2"} bg-bg2`}>
                   <button onClick={() => setOpen(i)} className="relative flex h-[150px] items-center justify-center overflow-hidden bg-white text-left" aria-label={`Details: ${i.brand} ${i.name}`}>
                     {i.image ? <img src={i.image} alt={`${i.brand} ${i.name}`} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain p-2 transition duration-500 group-hover:scale-105" /> : i.visual ?? <span className="px-3 text-center text-[11px] font-semibold uppercase tracking-wider text-black/35">{i.brand}</span>}
                     <span className="absolute left-2 top-2 rounded-full bg-ok/90 px-1.5 py-0.5 text-[9px] font-semibold text-black">Fits your car</span>
