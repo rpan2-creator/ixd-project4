@@ -185,7 +185,7 @@ export function lineItems(c: BuildConfig, v?: VehicleSpec, trim?: string): Line[
     const meta = slot && a.picks?.[slot] ? c.partMeta?.[a.picks[slot]!] : undefined;
     if (!pick && meta) {
       const lo = meta.low ?? 600, hi = meta.high ?? meta.low ?? 1500;
-      L.push({ cat: "aero", name: `${meta.brand} ${meta.name}`, detail: "From the OFFSET parts library", qty: 1, low: lo, high: hi, install: [150, 400], fit: genericConfirm, reason: v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: "Retailer price", buy: `${meta.brand} ${meta.name}` });
+      L.push({ cat: "aero", name: `${meta.brand} ${meta.name}`, detail: "From the OFFSET parts library", qty: 1, low: lo, high: hi, install: [150, 400], fit: meta.fit === "fits" ? "fits" : genericConfirm, reason: meta.fit === "fits" ? `Listed for your ${v ? `${v.make} ${v.model}` : "car"}` : v ? `Confirm the part number for your ${v.make} ${v.model}` : "Add your car", source: "Retailer price", buy: `${meta.brand} ${meta.name}` });
       continue;
     }
     if (pick) {

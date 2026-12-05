@@ -145,19 +145,21 @@ let thumbQueue: Promise<void> = Promise.resolve();
 function Thumb({ car, hex }: { car: MyCar; hex: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [render, setRender] = useState(false);
+  const [live, setLive] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let had: string | null = null;
-    try { had = car.id ? localStorage.getItem(`offset-thumb2-${car.id}`) : null; } catch {}
+    try { had = car.id ? localStorage.getItem(`offset-thumb3-${car.id}`) : null; } catch {}
     if (had) { setSrc(had); return; }
     let done = false;
     const inView = () => new Promise<void>((ok) => {
       const el = box.current;
       if (!el) return ok();
-      const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); ok(); } }, { threshold: 0.5 });
+      const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); ok(); } }, { threshold: 0.2 });
       io.observe(el);
     });
-    thumbQueue = thumbQueue.then(inView).then(() => new Promise<void>((res) => {
+    // wait for this card to scroll into view, then take the (single) render slot
+    const shoot = (attempt: number): Promise<void> => new Promise<void>((res) => {
       if (done) return res();
       setRender(true);
       let tries = 0;
@@ -168,25 +170,28 @@ function Thumb({ car, hex }: { car: MyCar; hex: string }) {
         if (c && c.width && !loading && tries > 3) {
           clearInterval(t);
           setTimeout(() => {
+            let ok = false;
             try {
               const o = document.createElement("canvas"); o.width = 720; o.height = Math.round((720 * c.height) / c.width);
               o.getContext("2d")?.drawImage(c, 0, 0, o.width, o.height);
               const x = o.getContext("2d")!;
               const px = x.getImageData(o.width * 0.3, o.height * 0.4, o.width * 0.4, o.height * 0.3).data;
               let lum = 0; for (let i = 0; i < px.length; i += 16) lum += px[i] + px[i + 1] + px[i + 2];
-              if (lum / (px.length / 16) > 30) { const url = o.toDataURL("image/webp", 0.82); localStorage.setItem(`offset-thumb2-${car.id}`, url); setSrc(url); }
+              if (lum / (px.length / 16) > 18) { const url = o.toDataURL("image/webp", 0.82); try { localStorage.setItem(`offset-thumb3-${car.id}`, url); } catch {} setSrc(url); ok = true; }
             } catch {}
-            setRender(false); res();
-          }, 1800);
-        } else if (tries > 40) { clearInterval(t); setRender(false); res(); }
+            if (ok || attempt >= 2) { if (!ok) setLive(true); else setRender(false); res(); }
+            else setTimeout(() => shoot(attempt + 1).then(res), 1500);
+          }, 2200);
+        } else if (tries > 120) { clearInterval(t); setLive(true); res(); } // keep the live view rather than a silhouette
       }, 500);
-    }));
+    });
+    inView().then(() => { thumbQueue = thumbQueue.then(() => shoot(1)); });
     return () => { done = true; };
   }, [car.id]);
   if (src) return <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />;
   return (
     <div ref={box} className="absolute inset-0">
-      {render ? <MyCarScene forCar={car} config={STOCK} className="absolute inset-0" mode="garage" initial="gt" interactive={false} scrollZoom={false} smallLoader /> : <div className="flex h-full items-center justify-center"><CarProfile hex={hex} /></div>}
+      {render || live ? <MyCarScene forCar={car} config={STOCK} className="absolute inset-0" mode="garage" initial="gt" interactive={false} scrollZoom={false} smallLoader /> : <div className="flex h-full items-center justify-center"><CarProfile hex={hex} /></div>}
     </div>
   );
 }
