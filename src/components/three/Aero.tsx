@@ -85,6 +85,15 @@ function sweep(section: [number, number][], path: PathPt[], closeEnds = true) {
     const last = (path.length - 1) * n;
     for (let j = 1; j < n - 1; j++) { idx.push(0, j + 1, j); idx.push(last, last + j, last + j + 1); }
   }
+  // make the faces point outward whatever the section/path winding: a closed solid has positive volume
+  if (closeEnds) {
+    let vol = 0;
+    for (let k = 0; k < idx.length; k += 3) {
+      const [i0, i1, i2] = [idx[k] * 3, idx[k + 1] * 3, idx[k + 2] * 3];
+      vol += pos[i0] * (pos[i1 + 1] * pos[i2 + 2] - pos[i1 + 2] * pos[i2 + 1]) - pos[i0 + 1] * (pos[i1] * pos[i2 + 2] - pos[i1 + 2] * pos[i2]) + pos[i0 + 2] * (pos[i1] * pos[i2 + 1] - pos[i1 + 1] * pos[i2]);
+    }
+    if (vol < 0) for (let k = 0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
@@ -311,7 +320,6 @@ function SkirtFitted({ s, f, mat }: { s: SkirtSpec; f: AeroFit; mat: THREE.Mater
         <group key={sd} scale={[sd, 1, 1]}>
           <mesh geometry={g.body} material={mat} castShadow />
           {s.winglet !== "none" && <mesh geometry={g.wing} material={mat} position={[g.end.p.x + s.depth * 0.5, g.end.p.y - s.drop * 0.5, g.end.p.z - 0.03]} />}
-          {s.winglet === "both" && <mesh geometry={g.wing} material={mat} position={[g.start.p.x + s.depth * 0.5, g.start.p.y - s.drop * 0.5, g.start.p.z + 0.03]} rotation={[0, Math.PI, 0]} />}
         </group>
       ))}
     </group>
