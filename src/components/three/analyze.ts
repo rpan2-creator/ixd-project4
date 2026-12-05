@@ -595,6 +595,12 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     const y = hit(new THREE.Vector3(x - 0.04, -1, z), up)?.y ?? sillY;
     sillProfile.push([x, z, Math.min(y, sillY + 0.08)]);
   }
+  // drop samples that slipped past the sill into the wheel arch (they'd turn the skirt into a wide plate)
+  if (sillProfile.length >= 5) {
+    const xs = sillProfile.map((p) => p[0]).sort((a, b) => a - b);
+    const med = xs[xs.length >> 1];
+    for (let i = sillProfile.length - 1; i >= 0; i--) if (Math.abs(sillProfile[i][0] - med) > 0.05) sillProfile.splice(i, 1);
+  }
   const rearProfile: [number, number, number][] = [];
   for (let i = 0; i <= 20; i++) {
     const x = -halfW * 0.8 + (halfW * 1.6 * i) / 20;
@@ -612,6 +618,16 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     const ze = hit(new THREE.Vector3(x, y - 0.03, rear + 1), new THREE.Vector3(0, 0, -1))?.z ?? rear;
     deckProfile.push([x, Math.min(ze, rear), y]);
   }
+  // remove single-sample spikes (a ray that found a grille opening or tow hook instead of the bumper face)
+  const despike = (pr: [number, number, number][], k: 1 | 2, tol: number) => {
+    for (let i = pr.length - 2; i >= 1; i--) {
+      const a = pr[i - 1][k], b = pr[i][k], c = pr[i + 1][k];
+      if (Math.abs(b - a) > tol && Math.abs(b - c) > tol) pr.splice(i, 1);
+    }
+  };
+  despike(lipProfile, 1, 0.06);
+  despike(rearProfile, 1, 0.06);
+  despike(deckProfile, 2, 0.05);
   // canards sit on the bumper's outer corner, a little above the lip
   const canard: [number, number, number][] = [];
   if (lipProfile.length) {
