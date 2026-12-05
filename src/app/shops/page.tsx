@@ -9,7 +9,7 @@ import { encodeConfig, lineItems, usd } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
 import dynamic from "next/dynamic";
 import { ErrorBox, Searching } from "@/components/LiveBits";
-import type { NearShop } from "@/app/api/shops/near/route";
+import { findShops, type NearShop } from "@/lib/osmShops";
 const ShopMap = dynamic(() => import("@/components/ShopMap").then((m) => m.ShopMap), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-white/[0.03]" /> });
 import { Chip, PageHero, SectionHead, useHydrated } from "@/components/ui";
 
@@ -50,9 +50,9 @@ export default function Shops() {
     if (!h || !location) return;
     let dead = false;
     setRes({ loading: true, shops: [] });
-    fetch(`/api/shops/near?near=${encodeURIComponent(location)}&cats=${cats.join(",")}&make=${encodeURIComponent(car?.make ?? "")}`)
-      .then(async (r) => { const j = await r.json(); if (!dead) setRes(r.ok ? { loading: false, ...j } : { loading: false, error: j.error ?? "Search failed", shops: [] }); })
-      .catch(() => !dead && setRes({ loading: false, error: "Network error — try again.", shops: [] }));
+    findShops(location, cats, car?.make ?? "")
+      .then((j) => { if (!dead) setRes({ loading: false, ...j }); })
+      .catch((e) => !dead && setRes({ loading: false, error: (e as Error).message || "Network error — try again.", shops: [] }));
     return () => { dead = true; };
   }, [h, location, cats.join(), nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [quote, setQuote] = useState<string | null>(null);
