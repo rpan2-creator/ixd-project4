@@ -8,7 +8,7 @@ import type { MyCar } from "@/lib/store";
 import type { CarModelRow } from "@/lib/models";
 import type { Candidate, ModelState } from "@/lib/useCarModel";
 
-export function ModelStatus({ state, analysis, error, hasCar, onOpen }: { state: ModelState; analysis: CarAnalysis | null; error: boolean; hasCar: boolean; onOpen: () => void }) {
+export function ModelStatus({ state, analysis, error, hasCar, onOpen, carTrim }: { state: ModelState; analysis: CarAnalysis | null; error: boolean; hasCar: boolean; onOpen: () => void; carTrim?: string }) {
   if (!hasCar) return <div className="mt-1 text-[11px] text-white/45">Showing the demo car. Add yours to load its own 3D model.</div>;
   let dot = "bg-warn";
   let text = "";
@@ -16,7 +16,10 @@ export function ModelStatus({ state, analysis, error, hasCar, onOpen }: { state:
   else if (state.status === "importing") text = `Importing "${state.candidate.name}" into the library…`;
   else if (state.status === "ready" && !error) {
     dot = analysis?.canSwap === false ? "bg-warn" : "bg-ok";
-    text = analysis ? (analysis.canSwap ? `Your ${state.model.model} · ${state.model.title}` : "Model loaded — its wheels are baked in, so wheel swaps preview on the demo body") : "Loading model…";
+    const mt = (state.model as { trim?: string | null }).trim;
+    const other = mt && carTrim && !carTrim.toLowerCase().includes(mt.toLowerCase()) && !mt.toLowerCase().includes(carTrim.toLowerCase());
+    if (other) dot = "bg-warn";
+    text = analysis ? (other ? `3D body is the ${state.model.gen ?? ""} ${mt} — the closest we hold; your ${carTrim} body is on our list` : analysis.canSwap ? `Your ${state.model.model} · ${state.model.title}` : "Model loaded — its wheels are baked in, so wheel swaps preview on the demo body") : "Loading model…";
   } else if (error) text = "This model failed to load — pick another";
   else if (state.status === "missing") text = state.reason === "needsToken" ? "3D library not connected yet — showing the demo body" : state.reason === "noMatch" ? "This car isn’t in our 3D library yet — we’ve noted it and will add it" : "Couldn't load the 3D library";
   const busy = state.status === "loading" || state.status === "importing" || (state.status === "ready" && !analysis && !error);

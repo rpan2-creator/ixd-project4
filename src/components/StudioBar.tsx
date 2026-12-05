@@ -37,6 +37,10 @@ export type Item = {
   on: (c: BuildConfig) => boolean; apply: (c: BuildConfig) => BuildConfig; remove: (c: BuildConfig) => BuildConfig;
 };
 
+function AeroShape({ slot, wing }: { slot: string; wing?: string }) {
+  const d = slot === "lip" ? "M8 34 L 92 34 L 86 40 L 14 40 Z M10 30 Q 50 22 90 30" : slot === "skirts" ? "M6 34 L 94 30 L 94 36 L 6 40 Z" : slot === "diffuser" ? "M10 26 L 90 26 L 84 40 L 16 40 Z M30 26 L 26 40 M50 26 L50 40 M70 26 L 74 40" : wing === "ducktail" ? "M10 36 Q 60 34 90 22 L 92 30 Q 60 40 10 40 Z" : wing === "swan" ? "M8 16 L 92 16 L 92 22 L 8 22 Z M30 22 Q 26 32 34 40 M70 22 Q 66 32 74 40" : wing === "trunklip" ? "M10 36 Q 50 34 90 30 L 90 34 Q 50 40 10 40 Z" : "M8 14 L 92 14 L 92 20 L 8 20 Z M32 20 L 32 40 M68 20 L 68 40";
+  return <svg viewBox="0 0 100 50" className="h-1/2 w-3/4" fill="#1b1b20" stroke="#1b1b20" strokeWidth="1.6" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+}
 const meta = (p: Part) => ({ brand: p.brand, name: p.name, low: p.price_from, high: p.price_to, url: p.url, image: p.image });
 
 /** What a product does on the 3D car (null = priced into the build, not drawn). */
@@ -151,7 +155,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
       const lib = (parts ?? []).filter((p) => (p.render?.slot === slot || p.sub === slot || (p.sub === "kit" && p.render?.slot === slot)));
       const hidden = lib.filter((p) => p.fit === "no").length;
       const mk = (id: string, brand: string, name: string, low: number | null | undefined, high: number | null | undefined, fit: Item["fit"], wing: string | undefined, extra: Partial<Item> = {}, m?: Part): Item => ({
-        id, brand, name, low, high, fit, drawn: true, effect: effectLine(tab, name, wing), ...extra,
+        id, brand, name, low, high, fit, drawn: true, effect: effectLine(tab, name, wing), visual: <AeroShape slot={slot} wing={wing} />, ...extra,
         on: (c) => c.aero.picks?.[slot] === id && (slot === "wing" ? c.aero.wing !== "none" : !!c.aero[slot]),
         apply: (c) => {
           const picks = { ...(c.aero.picks ?? {}), [slot]: id };
@@ -165,7 +169,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
         },
       });
       const fromLib = lib.filter((p) => p.fit !== "no").map((p) => mk(p.id, p.brand, p.name, p.price_from, p.price_to, fitOf(p), p.render?.wing, { image: p.image, url: p.url, fitNote: p.fit_note }, p));
-      const builtIn = aeroFor(car?.make, car?.model).filter((p) => p.slot === slot).map((p) => mk(p.id, p.brand, p.name, p.price[0], p.price[1], p.listed ? "fits" : "check", p.wing, { url: p.url, fitNote: p.note ?? (p.listed ? null : "Brand lists other models — confirm a kit exists for yours") }));
+      const builtIn = aeroFor(car?.make, car?.model).filter((p) => p.slot === slot).map((p) => mk(p.id, p.brand, p.name, p.price[0], p.price[1], p.listed ? "fits" : "universal", p.wing, { url: p.url, fitNote: p.note ?? (p.listed ? null : "Not listed for your model — needs a custom-fit version") }));
       return { items: [...fromLib, ...builtIn], hidden };
     }
     // library categories
