@@ -20,16 +20,16 @@ import { useHydrated } from "@/components/ui";
 /* Home = the configurator itself (reference: OEM configurator — make top-left, price top-right,
    car in profile on a turntable, three option cards along the bottom). */
 
-const DEMO_CAR: MyCar = { year: 2024, make: "BMW", model: "M4", trim: "Competition", specSource: "curated", location: "", mods: [], modelId: "39b31fc5-ce17-427f-94cf-d6a2e3474f63", color: { name: "São Paulo Yellow", hex: "#d9d21c", finish: "gloss" } };
+const DEMO_CAR: MyCar = { year: 2020, make: "Nissan", model: "GT-R", trim: "NISMO", specSource: "curated", location: "", mods: [], modelId: "3ed145f2-2363-44cd-9875-49c2217cf674", color: { name: "Pearl White", hex: "#eeeeea", finish: "metallic" } };
 const DEMO_CFG: BuildConfig = { ...STOCK, wheel: { id: "volk-te37-ultra", dia: 19, finish: "bronze" }, tire: "michelin-ps4s", height: "springs" };
 const CREDITS = [
-  { by: "Res1n", url: "https://creativecommons.org/licenses/by/4.0/" },
+  { by: "vecarz", url: "https://creativecommons.org/licenses/by/4.0/" },
   { by: "Ddiaz Design", url: "https://creativecommons.org/licenses/by/4.0/" },
   { by: "Mona x Supercars", url: "https://creativecommons.org/licenses/by/4.0/" },
 ];
 // the showcase fleet — the home page always demonstrates the product on these, never on the visitor's own car
 const FLEET: { car: MyCar; cfg: BuildConfig }[] = [
-  { car: DEMO_CAR, cfg: { ...DEMO_CFG, paint: { color: "hex:#0f5e48|Isle of Man Green", finish: "metallic", method: "paint" }, aero: { ...STOCK.aero, lip: true, wing: "ducktail", trim: "carbon", picks: { lip: "adro-lip", wing: "adro-ducktail" } } } },
+  { car: DEMO_CAR, cfg: { ...DEMO_CFG, paint: { color: "hex:#1c5ab8|Bayside Blue", finish: "metallic", method: "paint" }, aero: { ...STOCK.aero, lip: true, wing: "ducktail", trim: "carbon", picks: { lip: "adro-lip", wing: "adro-ducktail" } } } },
   { car: { year: 2022, make: "Porsche", model: "911", trim: "Carrera S Cabriolet", specSource: "curated", location: "", mods: [], modelId: "5a86ce7b-4ab3-4dc1-8249-657729b819b9", color: { name: "GT Silver", hex: "#a6a9ad", finish: "metallic" } }, cfg: { ...STOCK, wheel: { id: "vossen-hf5", dia: 20, finish: "black" }, height: "springs", paint: { color: "hex:#1d5fb3|Shark Blue", finish: "gloss", method: "paint" } } },
   { car: { year: 2023, make: "Toyota", model: "Supra", trim: "3.0 Premium", specSource: "curated", location: "", mods: [], modelId: "bec9f917-ac63-42e3-a381-9f667367ca0d", color: { name: "Renaissance Red", hex: "#b3121b", finish: "gloss" } }, cfg: { ...STOCK, wheel: { id: "bbs-lm", dia: 19, finish: "gold" }, height: "coilovers", aero: { ...STOCK.aero, lip: true, skirts: true, wing: "swan", trim: "carbon", picks: { lip: "adro-lip", skirts: "adro-skirts", wing: "adro-swan" } } } },
 ];

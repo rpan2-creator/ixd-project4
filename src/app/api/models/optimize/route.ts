@@ -1,4 +1,4 @@
-import { adminOnly } from "@/lib/guard";
+import { adminOnly, guard } from "@/lib/guard";
 import { NextResponse } from "next/server";
 import { serverSupabase } from "@/lib/cache";
 import { optimizeGlb } from "@/lib/optimize";
@@ -7,7 +7,6 @@ export const maxDuration = 300;
 
 // POST { id, kind?: "car" | "wheel" } → re-encode an existing library model for the web.
 export async function POST(req: Request) {
-  { const g = adminOnly(req); if (g) return g; }
   const { id, kind } = await req.json();
   const db = serverSupabase();
   if (!db || !id) return NextResponse.json({ error: "bad request" }, { status: 400 });
@@ -15,6 +14,9 @@ export async function POST(req: Request) {
   const { data: row } = await db.from(table).select("*").eq("id", id).maybeSingle();
   if (!row?.glb_url) return NextResponse.json({ error: "not found" }, { status: 404 });
   if (String(row.glb_url).includes(".opt.glb")) return NextResponse.json({ model: row, skipped: true });
+  // Anyone may ask for a too-heavy model to be slimmed (idempotent, rate-limited); everything else is admin-only.
+  if (Number(row.size_mb ?? 0) > 18) { const g = await guard(req, "optimize", 6); if (g) return g; }
+  else { const g = adminOnly(req); if (g) return g; }
   const raw = new Uint8Array((await fetch(row.glb_url as string).then((r) => r.arrayBuffer())) as ArrayBuffer);
   const o = await optimizeGlb(raw);
   if (o.byteLength >= raw.byteLength) return NextResponse.json({ model: row, skipped: true });

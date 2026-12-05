@@ -19,6 +19,14 @@ export function useSceneFor(car: MyCar | null | undefined, opts: { auto?: boolea
   useEffect(() => {
     setError(false);
     setAnalysis(null);
+    // A very heavy file slows everyone down: ask the server (once per browser) to slim it for next time.
+    const m = ready as (typeof ready & { size_mb?: number | string }) | null;
+    if (m && Number(m.size_mb ?? 0) > 18 && !String(m.glb_url ?? "").includes(".opt.glb")) {
+      try {
+        const k = `opt-asked|${m.id}`;
+        if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); fetch("/api/models/optimize", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: m.id }) }).catch(() => {}); }
+      } catch {}
+    }
   }, [ready?.id]);
   const sceneCar = useMemo<SceneCar | null>(
     () =>
