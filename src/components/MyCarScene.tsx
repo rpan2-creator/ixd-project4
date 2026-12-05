@@ -17,7 +17,7 @@ export function MyCarScene({ forCar, smallLoader, className, sceneRef, lightLoad
   const car = forCar === undefined ? active : forCar;
   const { sceneCar, noDemo, loading, state } = useSceneFor(car);
   return (
-    <div className={`relative ${className ?? ""}`}>
+    <div className={/\b(absolute|fixed)\b/.test(className ?? "") ? className : `relative ${className ?? ""}`}>
       <CarScene {...rest} ref={sceneRef} className="h-full w-full" car={sceneCar} noDemo={noDemo} />
       <AnimatePresence>{car && loading && <CarLoading car={car} state={state} small={smallLoader} light={lightLoader} />}</AnimatePresence>
     </div>
