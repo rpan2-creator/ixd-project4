@@ -96,7 +96,7 @@ function slot(cz: number, cy: number, len: number, w: number, ang: number) {
 export function VerusV1X({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material }) {
   const aoa = s.aoa ?? 0.12;
   const half = Math.min(SPAN / 2, (f.deckHalf ?? 0.9) * 1.08);
-  const zLE = f.deckZ - 0.1; // leading edge just behind the deck's trailing edge line
+  const zLE = f.deckZ - 0.16; // leading edge over the deck: the trailing edge lines up with the rear fascia
   const yW = f.deckY + (s.height ?? 0.3);
   const strutX = Math.min(0.42, half * 0.46);
   const zBase = zLE - 0.2;
