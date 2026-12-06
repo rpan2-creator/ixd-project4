@@ -64,7 +64,7 @@ export function ExhaustTips({ fit, style, slash, quad }: { fit: AeroFit; style: 
   return (
     <group>
       {spots.map((t, i) => (
-        <group key={i} position={[t.x, t.y, t.z + 0.028]} scale={[t.rx * 1.06, t.ry * 1.06, 1]}>
+        <group key={i} position={[t.x, t.y, t.z + 0.028]} scale={[Math.max(0.04, t.rx * 1.06), Math.max(0.04, t.ry * 1.06), 1]}>
           <mesh geometry={geo.g} material={mats.tip} castShadow />
           <mesh geometry={geo.inner} material={mats.soot} />
         </group>

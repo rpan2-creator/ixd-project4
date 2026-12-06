@@ -38,52 +38,74 @@ async function analyse(url: string): Promise<WheelLook | null> {
   let x0 = N, x1 = 0, y0 = N, y1 = 0, cnt = 0;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (isFg(px(x, y))) { cnt++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (cnt < 1500 || x1 - x0 < 60 || y1 - y0 < 60) return null;
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  let rx = (x1 - x0) / 2, ry = (y1 - y0) / 2;
-  // a 3/4 product shot is an ellipse; a very wide one is a side view we can't read
-  if (rx / ry < 0.55 || ry / rx < 0.55) return null;
-  // a tyre is a dark outer band: read the rim inside it
-  const ringLum = (r: number) => { let s = 0; for (let a = 0; a < 64; a++) { const t = (a / 64) * Math.PI * 2; const p = px(cx + Math.cos(t) * rx * r, cy + Math.sin(t) * ry * r); s += lumOf(p[0], p[1], p[2]); } return s / 64; };
-  if (ringLum(0.93) < 55 && ringLum(0.86) < 70) { rx *= 0.74; ry *= 0.74; }
-  const S = 720;
-  const sig = new Float64Array(S);
-  const cols: number[][] = [];
-  for (let i = 0; i < S; i++) {
-    const t = (i / S) * Math.PI * 2;
-    let s = 0;
-    for (const r of [0.48, 0.54, 0.6, 0.66, 0.72]) {
-      const p = px(cx + Math.cos(t) * rx * r, cy + Math.sin(t) * ry * r);
-      s += lumOf(p[0], p[1], p[2]);
-      if (i % 6 === 0) cols.push(p);
+  const cy = (y0 + y1) / 2;
+  const ry0 = (y1 - y0) / 2;
+  if ((x1 - x0) / (y1 - y0) < 0.35) return null; // edge-on side view
+  const S = 360;
+  const read = (cx: number, rx: number, ry: number, radii: number[]) => {
+    const sig = new Float64Array(S);
+    for (let i = 0; i < S; i++) {
+      const t = (i / S) * Math.PI * 2;
+      let s = 0;
+      for (const r of radii) { const p = px(cx + Math.cos(t) * rx * r, cy + Math.sin(t) * ry * r); s += lumOf(p[0], p[1], p[2]); }
+      sig[i] = s / radii.length;
     }
-    sig[i] = s / 5;
+    const mean = sig.reduce((a, b) => a + b, 0) / S;
+    const M: number[] = [];
+    for (let f = 0; f <= 26; f++) {
+      if (f < 1) { M.push(0); continue; }
+      let re = 0, im = 0;
+      for (let i = 0; i < S; i++) { const t = (i / S) * Math.PI * 2 * f; re += (sig[i] - mean) * Math.cos(t); im += (sig[i] - mean) * Math.sin(t); }
+      M.push(Math.hypot(re, im) / S);
+    }
+    return { M, mean };
+  };
+  // Product shots are usually 3/4 views: the face is an ellipse at one end of the silhouette, the barrel
+  // trails behind it. Search for the face ellipse that makes the spoke pattern most periodic.
+  const radii = [0.5, 0.57, 0.64, 0.71];
+  let best: { cx: number; rx: number; ry: number; M: number[]; mean: number; sc: number } | null = null;
+  for (const side of [1, -1]) {
+    for (let q = 0.32; q <= 1.0001; q += 0.04) {
+      const rxf = ry0 * q;
+      const cx = side === 1 ? x1 - rxf : x0 + rxf;
+      if (cx - rxf < x0 - 2 || cx + rxf > x1 + 2) continue;
+      let ry = ry0;
+      let rx = rxf;
+      // a tyre is a dark outer band: read the rim inside it
+      const outer = (() => { let s = 0; for (let a2 = 0; a2 < 48; a2++) { const t = (a2 / 48) * Math.PI * 2; const p = px(cx + Math.cos(t) * rx * 0.93, cy + Math.sin(t) * ry * 0.93); s += lumOf(p[0], p[1], p[2]); } return s / 48; })();
+      if (outer < 50) { rx *= 0.74; ry *= 0.74; }
+      const { M, mean } = read(cx, rx, ry, radii);
+      const tot = M.slice(1).reduce((a2, b2) => a2 + b2, 0) || 1;
+      const peak = Math.max(...M.slice(4, 13));
+      const sc = peak / tot;
+      if (!best || sc > best.sc) best = { cx, rx, ry, M, mean, sc };
+    }
   }
-  const mean = sig.reduce((a, b) => a + b, 0) / S;
-  const mag = (f: number) => { let re = 0, im = 0; for (let i = 0; i < S; i++) { const t = (i / S) * Math.PI * 2 * f; re += (sig[i] - mean) * Math.cos(t); im += (sig[i] - mean) * Math.sin(t); } return Math.hypot(re, im) / S; };
-  const M: Record<number, number> = {};
-  for (let f = 3; f <= 26; f++) M[f] = mag(f);
-  let best = 5, bs = -1;
-  for (let f = 4; f <= 12; f++) { const sc = M[f] + 0.35 * (M[2 * f] ?? 0); if (sc > bs) { bs = sc; best = f; } }
+  if (!best) return null;
+  const { M } = best;
+  let n = 5, bs = -1;
+  for (let f = 4; f <= 12; f++) { const sc = M[f] + 0.3 * (M[2 * f] ?? 0); if (sc > bs) { bs = sc; n = f; } }
   const hi = Math.max(...[14, 15, 16, 18, 20, 22, 24].map((f) => M[f]));
   let style: WheelLook["style"] = "straight";
-  let n = best;
-  if (hi > M[best] * 1.25 && hi > 3) { style = "mesh"; n = 10; }
-  else if (best >= 8 && best % 2 === 0 && M[best / 2] > M[best] * 0.55) { n = best / 2; style = "twin"; }
-  else if (best <= 7 && M[best * 2] > M[best] * 0.7) style = "split";
+  if (hi > M[n] * 1.25 && hi > 3) { style = "mesh"; n = 10; }
+  else if (n >= 8 && n % 2 === 0 && M[n / 2] > M[n] * 0.55) { n = n / 2; style = "twin"; }
+  else if (n <= 7 && M[n * 2] > M[n] * 0.7) style = "split";
+  const cols: number[][] = [];
+  for (let i = 0; i < 180; i++) { const t = (i / 180) * Math.PI * 2; for (const r of [0.45, 0.6, 0.75]) cols.push(px(best.cx + Math.cos(t) * best.rx * r, cy + Math.sin(t) * best.ry * r)); }
   // finish colour: median of the face pixels (spokes + gaps that aren't background)
   const face = cols.filter(isFg).map((p) => [p[0], p[1], p[2], lumOf(p[0], p[1], p[2])]).sort((a, b) => a[3] - b[3]);
   if (!face.length) return null;
   const upper = face.slice(Math.floor(face.length * 0.45), Math.floor(face.length * 0.85)); // the spokes are the lit part
   const avg = [0, 1, 2].map((c) => Math.round(upper.reduce((a, p) => a + p[c], 0) / Math.max(1, upper.length)));
   const hex = `#${avg.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-  const conf = Math.min(1, bs / Math.max(1, mean * 0.08));
+  const conf = Math.min(1, best.sc * 4);
   return { n: Math.max(4, Math.min(12, n)), style, hex, lum: lumOf(avg[0], avg[1], avg[2]) / 255, conf };
 }
 
 export function wheelLook(url: string): Promise<WheelLook | null> {
   let p = memo.get(url);
   if (!p) {
-    const key = `wl1|${url}`;
+    const key = `wl2|${url}`;
     try { const c = localStorage.getItem(key); if (c) { p = Promise.resolve(JSON.parse(c) as WheelLook | null); memo.set(url, p); return p; } } catch { /* no storage */ }
     p = analyse(url).catch(() => null).then((r) => { try { localStorage.setItem(key, JSON.stringify(r)); } catch { /* quota */ } return r; });
     memo.set(url, p);
@@ -102,3 +124,5 @@ export function useWheelLook(url?: string | null) {
   }, [url]);
   return look;
 }
+
+if (typeof window !== "undefined") (window as unknown as { __wheelLook?: (u: string) => Promise<WheelLook | null> }).__wheelLook = (u: string) => analyse(u);
