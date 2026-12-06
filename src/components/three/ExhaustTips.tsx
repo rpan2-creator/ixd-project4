@@ -53,7 +53,7 @@ function pipeTexture() {
   c.width = 8; c.height = 256;
   const g = c.getContext("2d")!;
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, "#6d7076"); gr.addColorStop(0.12, "#3c3e42"); gr.addColorStop(0.35, "#151516"); gr.addColorStop(1, "#050505");
+  gr.addColorStop(0, "#3a3c40"); gr.addColorStop(0.1, "#1e1f21"); gr.addColorStop(0.3, "#0b0b0c"); gr.addColorStop(1, "#030303");
   g.fillStyle = gr; g.fillRect(0, 0, 8, 256);
   pipeTex = new THREE.CanvasTexture(c);
   pipeTex.colorSpace = THREE.SRGBColorSpace;
@@ -166,12 +166,35 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
   const mats = useMemo(() => ({
     outer: mat(look.finish),
     inner: mat(look.inner ?? (look.finish === "carbon" ? "titanium" : look.finish)),
-    pipe: new THREE.MeshStandardMaterial({ color: "#ffffff", map: pipeTexture(), metalness: 0.6, roughness: 0.55, envMapIntensity: 0.15, side: THREE.BackSide }),
+    pipe: new THREE.MeshStandardMaterial({ color: "#ffffff", map: pipeTexture(), metalness: 0.3, roughness: 0.7, envMapIntensity: 0.05, side: THREE.BackSide }),
+    bezel: new THREE.MeshStandardMaterial({ color: "#0a0a0b", metalness: 0.1, roughness: 0.62 }),
     soot: new THREE.MeshStandardMaterial({ color: "#030303", roughness: 1, side: THREE.DoubleSide }),
   }), [look.finish, look.inner]);
 
+  // the aftermarket system replaces the factory tips: a black outlet surround hides the factory
+  // tip bezels (part of the body mesh) behind the new tips, with a hole for each pipe
+  const plates = useMemo(() => {
+    if (!body) return [];
+    return [-1, 1].map((sd) => {
+      const g = spots.map((t, i) => ({ t, i })).filter(({ t }) => Math.sign(t.x) === sd);
+      if (!g.length) return null;
+      const r = Math.max(...g.map(({ t }) => Math.max(t.rx, t.ry)));
+      const x0 = Math.min(...g.map(({ t }) => t.x - t.rx)) - r * 0.45, x1 = Math.max(...g.map(({ t }) => t.x + t.rx)) + r * 0.45;
+      const y0 = Math.min(...g.map(({ t }) => t.y - t.ry)) - r * 0.4, y1 = Math.max(...g.map(({ t }) => t.y + t.ry)) + r * 0.4;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, h = y1 - y0, rr = Math.min(h, w) * 0.28;
+      const sh = new THREE.Shape();
+      sh.moveTo(-w / 2 + rr, -h / 2); sh.lineTo(w / 2 - rr, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + rr); sh.lineTo(w / 2, h / 2 - rr); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - rr, h / 2); sh.lineTo(-w / 2 + rr, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - rr); sh.lineTo(-w / 2, -h / 2 + rr); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + rr, -h / 2);
+      for (const { t } of g) { const hole = new THREE.Path(); hole.absellipse(t.x - cx, t.y - cy, t.rx * 0.84, t.ry * 0.84, 0, Math.PI * 2, true); sh.holes.push(hole); }
+      const geom = new THREE.ExtrudeGeometry(sh, { depth: 0.02, curveSegments: 32, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2 });
+      const face = Math.max(...g.map(({ i }) => snap[i] ?? spots[i].z));
+      const zTip = Math.min(...g.map(({ i }) => zOf(i)));
+      return { geom, pos: [cx, cy, Math.min(face + 0.004, zTip - 0.012) - 0.02] as [number, number, number] };
+    }).filter(Boolean) as { geom: THREE.ExtrudeGeometry; pos: [number, number, number] }[];
+  }, [spots, snap, body]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <group ref={gRef}>
+      {plates.map((p, k) => <mesh key={`b${k}`} geometry={p.geom} material={mats.bezel} position={p.pos} />)}
       {spots.map((t, i) => (
         <group key={i} position={[t.x, t.y, zOf(i)]} scale={[t.rx, t.ry, 1]}>
           <mesh geometry={geo.outer} material={mats.outer} castShadow />
