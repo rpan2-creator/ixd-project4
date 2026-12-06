@@ -22,6 +22,21 @@ export async function GET(req: Request) {
   const [dmin, dmax] = (u.searchParams.get("dia") ?? "").split("-").map(Number);
   const make = vk?.split(" ")[0];
   type Row = { vehicle?: string | null; category: string; specs?: { sheet?: { specs?: { k: string; v: string }[]; fitment?: { note?: string } } } | null; name: string };
+  const CAR_WORDS: [RegExp, string[]][] = [
+    [/\bbmw\b|\bm[2-8]\b|\bf8[0-7]\b|\bg8[0-7]\b/i, ["bmw"]], [/\btesla\b|model [3sxy]\b/i, ["tesla"]], [/\bsubaru\b|\bwrx\b|\bsti\b(?! )|\bbrz\b/i, ["subaru"]],
+    [/\btoyota\b|\bsupra\b|\bgr86\b|\btacoma\b|\btundra\b|\b4runner\b/i, ["toyota"]], [/\bhonda\b|\bcivic\b|\btype r\b/i, ["honda"]], [/\bnissan\b|\b[34]70z\b|\b350z\b|\bgt-?r\b/i, ["nissan"]],
+    [/\bford\b|\bmustang\b|\bf-?150\b|\bbronco\b/i, ["ford"]], [/\bporsche\b|\b911\b|\bcayman\b/i, ["porsche"]], [/\baudi\b|\brs ?[3-7]\b/i, ["audi"]], [/\b(vw|volkswagen|golf|gti)\b/i, ["volkswagen"]],
+    [/\bmercedes\b|\bamg\b/i, ["mercedes-benz", "mercedes"]], [/\bmazda\b|\bmiata\b|\bmx-?5\b/i, ["mazda"]], [/\bjeep\b|\bwrangler\b/i, ["jeep"]], [/\bcamaro\b|\bsilverado\b/i, ["chevrolet"]], [/\blexus\b/i, ["lexus"]], [/\bhyundai\b|\bkia\b/i, ["hyundai", "kia"]], [/\bmini\b(?! led)/i, ["mini"]],
+  ];
+  const carMake = (u.searchParams.get("make") ?? make ?? "").toLowerCase();
+  const carModel = (u.searchParams.get("model") ?? "").toLowerCase();
+  const offRoad = /light ?bar|\bpods?\b|fog pods|\btrucks?\b|off-?road/i;
+  const otherCar = (text: string) => {
+    const t = text.toLowerCase();
+    if (carModel && t.includes(carModel)) return false;
+    for (const [re, makes] of CAR_WORDS) if (re.test(t) && !makes.includes(carMake)) return true;
+    return offRoad.test(t) && !/truck|jeep|wrangler|bronco|tacoma|f-?150|ram|silverado|4runner|tundra/.test(`${carMake} ${carModel}`);
+  };
   const fit = (r: Row): "fits" | "check" | "no" => {
     if (r.vehicle) {
       const v = String(r.vehicle).toLowerCase().replace(/^(19|20)\d\d\s+/, "").trim();
@@ -33,6 +48,8 @@ export async function GET(req: Request) {
       if (v.startsWith(vk + " ")) return "check";
       return "no";
     }
+    // a generic listing that names another make / platform ("(BMW)", "(Subaru / Toyota)", "trucks") isn't for this car
+    if (vk && otherCar(`${r.name} ${(r as { brand?: string }).brand ?? ""}`)) return "no";
     if (r.category !== "wheels" || !bolt) return "check";
     const text = [...(r.specs?.sheet?.specs ?? []).map((x) => `${x.k} ${x.v}`), r.specs?.sheet?.fitment?.note ?? "", r.name].join(" ").toLowerCase().replace(/×/g, "x").replace(/\s*x\s*/g, "x");
     const patterns = [...text.matchAll(/\b([4-8]x\d{2,3}(?:\.\d)?)\b/g)].map((m) => m[1]).filter((p) => !/^[4-8]x(1[0-2]|[5-9])$/.test(p));

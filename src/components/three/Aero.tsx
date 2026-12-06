@@ -149,8 +149,33 @@ function contour(pts: [number, number, number][], outward: (t: THREE.Vector3, p:
 }
 
 /* ───────── wing / spoiler ───────── */
+/** bend a span-wise geometry (x = span) so the blade bows, raises its tips and sweeps back */
+function bend(g: THREE.BufferGeometry, half: number, bow = 0, tipRise = 0, sweepBack = 0) {
+  if (!bow && !tipRise && !sweepBack) return g;
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.max(-1, Math.min(1, p.getX(i) / half));
+    p.setY(i, p.getY(i) + tipRise * t ** 4);
+    p.setZ(i, p.getZ(i) + bow * (1 - t * t) + sweepBack * t * t);
+  }
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
+}
+const bendAt = (x: number, half: number, s: WingSpec) => {
+  const t = Math.max(-1, Math.min(1, x / half));
+  return { dy: (s.tipRise ?? 0) * t ** 4, dz: (s.bow ?? 0) * (1 - t * t) + (s.sweepBack ?? 0) * t * t };
+};
+const spanGeo = (sh: THREE.Shape, span: number) => {
+  const g = new THREE.ExtrudeGeometry(sh, { depth: span, steps: 28, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2 });
+  g.rotateY(-Math.PI / 2);
+  g.translate(span / 2, 0, 0);
+  return g;
+};
+
 function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material }) {
-  const span = Math.min(1.85, f.deckHalf * 2.02 * s.span);
+  const span = Math.min(1.9, f.deckHalf * 2.02 * s.span);
+  const half = span / 2;
   const g = useMemo(() => {
     if (s.kind === "lip" || s.kind === "ducktail") {
       const p = new THREE.Shape();
@@ -160,36 +185,69 @@ function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material 
       p.lineTo(c + 0.006, s.kick - 0.012);
       p.bezierCurveTo(c * 0.6, s.kick * 0.25, c * 0.3, -0.01, 0.01, -0.012);
       p.closePath();
-      return { body: along(p, span) };
+      return { body: bend(spanGeo(p, span), half, s.bow ?? 0) };
     }
-    const main = along(airfoil(s.chord, s.chord * 0.12), span);
-    const second = s.elements === 2 ? along(airfoil(s.chord * 0.42, s.chord * 0.07), span * 0.985) : null;
-    const gurney = s.gurney ? new THREE.BoxGeometry(span, 0.014, 0.004) : null;
+    const main = bend(spanGeo(airfoil(s.chord, s.chord * (s.kind === "highdeck" ? 0.1 : 0.12)), span), half, s.bow, s.tipRise, s.sweepBack);
+    const second = s.elements === 2 ? bend(spanGeo(airfoil(s.chord * 0.42, s.chord * 0.07), span * 0.985), half, s.bow, s.tipRise, s.sweepBack) : null;
+    // trailing-edge wickerbill / gurney flap, bent with the blade
+    const wk = s.wicker ? s.wicker : s.gurney ? 0.012 : 0;
+    let wicker: THREE.BufferGeometry | null = null;
+    if (wk) {
+      const r = new THREE.Shape();
+      r.moveTo(-0.002, 0); r.lineTo(0.004, 0); r.lineTo(0.006, wk); r.lineTo(0, wk); r.closePath();
+      wicker = bend(spanGeo(r, span * 0.99), half, s.bow, s.tipRise, s.sweepBack);
+    }
     // end plates
-    const pl = new THREE.Shape();
-    const L = s.chord * 1.1, H = s.plate === "tall" ? 0.15 : s.plate === "shark" ? 0.17 : 0.08;
-    if (s.plate === "shark") {
-      pl.moveTo(-0.03, -0.06); pl.lineTo(L * 0.7, -0.07); pl.bezierCurveTo(L * 0.95, -0.02, L * 1.15, H * 0.6, L * 1.2, H); pl.lineTo(L * 0.85, H * 0.75); pl.bezierCurveTo(L * 0.4, H * 0.5, 0.02, H * 0.3, -0.03, 0.04); pl.closePath();
-    } else {
-      pl.moveTo(-0.03, -H * 0.45); pl.lineTo(L, -H * 0.38); pl.lineTo(L + 0.01, H * 0.62); pl.lineTo(0.0, H * 0.5); pl.closePath();
+    let plate: THREE.ExtrudeGeometry | null = null;
+    if (s.plate !== "none") {
+      const pl = new THREE.Shape();
+      const L = s.chord * 1.1, H = s.plate === "tall" ? 0.17 : s.plate === "shark" ? 0.19 : 0.07;
+      if (s.plate === "shark") {
+        pl.moveTo(-0.03, -0.07); pl.lineTo(L * 0.7, -0.08); pl.bezierCurveTo(L * 0.95, -0.02, L * 1.15, H * 0.6, L * 1.25, H); pl.lineTo(L * 0.85, H * 0.78); pl.bezierCurveTo(L * 0.4, H * 0.5, 0.02, H * 0.3, -0.03, 0.04); pl.closePath();
+      } else if (s.plate === "tall") {
+        pl.moveTo(-0.02, -H * 0.5); pl.lineTo(L + 0.02, -H * 0.42); pl.lineTo(L + 0.04, H * 0.5); pl.quadraticCurveTo(L * 0.5, H * 0.62, -0.02, H * 0.4); pl.closePath();
+      } else {
+        pl.moveTo(-0.01, -H * 0.4); pl.lineTo(L * 0.95, -H * 0.4); pl.quadraticCurveTo(L * 1.05, H * 0.1, L * 0.9, H * 0.55); pl.lineTo(0.0, H * 0.45); pl.closePath();
+      }
+      plate = new THREE.ExtrudeGeometry(pl, { depth: 0.007, bevelEnabled: true, bevelSize: 0.0015, bevelThickness: 0.0015, bevelSegments: 1 });
+      plate.rotateY(-Math.PI / 2);
     }
-    const plate = s.plate === "none" ? null : new THREE.ExtrudeGeometry(pl, { depth: 0.008, bevelEnabled: false });
-    plate?.rotateY(-Math.PI / 2);
     // uprights
-    const up = new THREE.Shape();
     const h = s.height;
-    if (s.kind === "swan") {
+    let strut: THREE.BufferGeometry;
+    const post = s.post ?? (s.kind === "swan" ? "swan" : "blade");
+    if (post === "swan") {
+      const up = new THREE.Shape();
       up.moveTo(0, 0); up.lineTo(0.09, 0);
       up.bezierCurveTo(0.1, h * 0.35, 0.2, h * 0.6, 0.25, h * 0.86); up.lineTo(0.27, h + 0.04); up.lineTo(0.2, h + 0.04);
       up.bezierCurveTo(0.16, h * 0.8, 0.06, h * 0.45, 0, 0);
+      strut = new THREE.ExtrudeGeometry(up, { depth: 0.012, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002 });
+      strut.rotateY(-Math.PI / 2);
+    } else if (post === "round") {
+      strut = new THREE.CylinderGeometry(0.011, 0.014, h, 14);
+      strut.translate(0.0, h / 2, s.chord * 0.35);
+    } else if (post === "fairing") {
+      // short streamlined pods like a factory Z51 spoiler
+      const up = new THREE.Shape();
+      const L = Math.max(0.12, s.chord * 0.8);
+      up.moveTo(0, 0); up.lineTo(L, 0); up.quadraticCurveTo(L * 0.92, h * 0.9, L * 0.7, h + 0.008); up.lineTo(L * 0.12, h + 0.008); up.quadraticCurveTo(-0.01, h * 0.6, 0, 0);
+      strut = new THREE.ExtrudeGeometry(up, { depth: 0.034, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 3 });
+      strut.rotateY(-Math.PI / 2);
+      strut.translate(0.017, 0, 0);
+    } else if (post === "plate") {
+      const up = new THREE.Shape();
+      up.moveTo(-0.02, 0); up.lineTo(0.2, 0); up.lineTo(0.17, h * 0.35); up.quadraticCurveTo(0.14, h * 0.8, 0.16, h + 0.02); up.lineTo(0.04, h + 0.02); up.quadraticCurveTo(0.02, h * 0.6, -0.02, 0);
+      strut = new THREE.ExtrudeGeometry(up, { depth: 0.009, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002 });
+      strut.rotateY(-Math.PI / 2);
     } else {
+      const up = new THREE.Shape();
       const base = s.kind === "highdeck" ? 0.08 : 0.11;
       up.moveTo(0, 0); up.lineTo(base, 0); up.lineTo(base * 0.7, h); up.lineTo(base * 0.2, h); up.closePath();
+      strut = new THREE.ExtrudeGeometry(up, { depth: s.kind === "highdeck" ? 0.016 : 0.012, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002 });
+      strut.rotateY(-Math.PI / 2);
     }
-    const strut = new THREE.ExtrudeGeometry(up, { depth: s.kind === "highdeck" ? 0.018 : 0.012, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002 });
-    strut.rotateY(-Math.PI / 2);
-    return { main, second, gurney, plate, strut };
-  }, [s, span]);
+    return { main, second, wicker, plate, strut };
+  }, [s, span, half]);
   if ("body" in g) {
     const dp = f.deckProfile;
     if (dp && dp.length >= 6) return <DucktailFitted s={s} dp={dp} mat={mat} />;
@@ -202,24 +260,26 @@ function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material 
     const near = dp.reduce((b, p) => (Math.abs(p[0] - x) < Math.abs(b[0] - x) ? p : b), dp[0]);
     return near[2];
   };
-  const strutX = Math.min(0.5, span * (s.kind === "highdeck" ? 0.34 : 0.27));
-  const top = s.kind === "swan" ? s.height + 0.0 : s.height;
+  const strutX = Math.min(0.55, half * (s.postX ?? (s.kind === "highdeck" ? 0.68 : 0.54)));
+  const top = s.height;
   const zw = s.kind === "swan" ? 0.12 : -0.02;
   const z0 = s.kind === "swan" ? f.deckZ - 0.14 : f.deckZ - (s.kind === "highdeck" ? 0.0 : 0.05);
-  // each upright starts on the deck surface under it and reaches the same blade height
+  // each upright starts on the deck surface under it and reaches the blade (which may bow / rise there)
   const baseL = deckAt(-strutX) - f.deckY, baseR = deckAt(strutX) - f.deckY;
-  const sy = (b: number) => Math.max(0.3, (s.height - b) / s.height);
+  const bAt = bendAt(strutX, half, s);
+  const sy = (b: number) => Math.max(0.25, (s.height + bAt.dy - b) / s.height);
+  const tip = bendAt(half, half, s);
   return (
     <group position={[0, f.deckY - 0.01, z0]}>
-      <mesh geometry={g.strut} material={mat} position={[strutX, baseR, 0]} scale={[1, sy(baseR), 1]} />
-      <mesh geometry={g.strut} material={mat} position={[-strutX, baseL, 0]} scale={[1, sy(baseL), 1]} />
-      {s.centre && <mesh geometry={g.strut} material={mat} position={[0.006, 0, 0.02]} />}
+      <mesh geometry={g.strut} material={mat} position={[strutX, baseR, bAt.dz]} scale={[1, sy(baseR), 1]} castShadow />
+      <mesh geometry={g.strut} material={mat} position={[-strutX, baseL, bAt.dz]} scale={[1, sy(baseL), 1]} castShadow />
+      {s.centre && <mesh geometry={g.strut} material={mat} position={[0, deckAt(0) - f.deckY, (s.bow ?? 0)]} scale={[1, Math.max(0.25, (s.height - (deckAt(0) - f.deckY)) / s.height), 1]} />}
       <group position={[0, top, zw]} rotation={[-s.aoa, 0, 0]}>
         <mesh geometry={g.main} material={mat} castShadow />
         {g.second && <mesh geometry={g.second} material={mat} position={[0, s.chord * 0.16, s.chord * 0.82]} rotation={[-0.35, 0, 0]} castShadow />}
-        {g.gurney && <mesh geometry={g.gurney} material={mat} position={[0, s.chord * 0.05, s.chord]} />}
-        {g.plate && <mesh geometry={g.plate} material={mat} position={[span / 2 + 0.006, -0.01, -0.02]} />}
-        {g.plate && <mesh geometry={g.plate} material={mat} position={[-span / 2 - 0.002, -0.01, -0.02]} />}
+        {g.wicker && <mesh geometry={g.wicker} material={mat} position={[0, s.chord * 0.02, s.chord - 0.004]} />}
+        {g.plate && <mesh geometry={g.plate} material={mat} position={[half + 0.006, tip.dy - 0.01, tip.dz - 0.02]} />}
+        {g.plate && <mesh geometry={g.plate} material={mat} position={[-half - 0.002, tip.dy - 0.01, tip.dz - 0.02]} />}
       </group>
     </group>
   );
@@ -230,9 +290,14 @@ function DucktailFitted({ s, dp, mat }: { s: WingSpec; dp: [number, number, numb
   const geo = useMemo(() => {
     const path = contour(dp, (t) => new THREE.Vector3(-t.z, 0, t.x), 0.002);
     for (const pp of path) { if (pp.out.z < 0) pp.out.multiplyScalar(-1); pp.p.z -= 0.05; }
-    const c = s.chord, k = s.kick;
-    const sec: [number, number][] = [[-0.05, 0.004], [c * 0.5, k * 0.45], [c, k], [c + 0.006, k - 0.012], [c * 0.55, k * 0.2 - 0.008], [-0.05, -0.006]];
-    return sweep(sec, path);
+    const c = s.chord, k = s.kick, wk = s.wicker ?? 0;
+    const xs = path.map((pp) => pp.p.x), hx = Math.max(...xs.map(Math.abs)) || 1;
+    // a duckbill pokes out further in the middle; a plain ducktail keeps its chord
+    const bowed = path.map((pp) => ({ ...pp, scale: 1 + ((s.bow ?? 0) / Math.max(0.05, c)) * (1 - (pp.p.x / hx) ** 2) }));
+    const sec: [number, number][] = wk
+      ? [[-0.05, 0.004], [c * 0.5, k * 0.45], [c - 0.004, k], [c - 0.002, k + wk], [c + 0.004, k + wk], [c + 0.006, k - 0.012], [c * 0.55, k * 0.2 - 0.008], [-0.05, -0.006]]
+      : [[-0.05, 0.004], [c * 0.5, k * 0.45], [c, k], [c + 0.006, k - 0.012], [c * 0.55, k * 0.2 - 0.008], [-0.05, -0.006]];
+    return sweep(sec, bowed);
   }, [s, dp]);
   return <mesh geometry={geo} material={mat} castShadow />;
 }

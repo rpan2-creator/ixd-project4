@@ -84,12 +84,21 @@ function sweptSpoke(sp: SpokePath, concave: number, thick: number, steps = 18) {
   return g;
 }
 
-function spokeGeometries(design: RimDesign, r: number, hub: number): THREE.BufferGeometry[] {
+export type CustomSpokes = { n: number; style: "straight" | "split" | "twin" | "mesh" };
+function spokeGeometries(design: RimDesign, r: number, hub: number, custom?: CustomSpokes): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   const R1 = r, R0 = hub * 0.92;
   const ring = (n: number, fn: (b: number) => void) => { for (let i = 0; i < n; i++) fn((i / n) * Math.PI * 2); };
   const straight = (b: number) => () => b;
   const add = (sp: SpokePath, concave = 0.034, thick = 0.03) => out.push(sweptSpoke(sp, concave, thick));
+  if (custom) {
+    const n = custom.n;
+    if (custom.style === "mesh") { ring(10, (b) => { add({ th: (t) => b + 0.3 * t, w0: 0.018, w1: 0.022, r0: R0, r1: R1 }, 0.026, 0.024); add({ th: (t) => b - 0.3 * t, w0: 0.018, w1: 0.022, r0: R0, r1: R1 }, 0.026, 0.024); }); return out; }
+    if (custom.style === "twin") { const g = 0.32 / n; ring(n, (b) => { add({ th: (t) => b - g * 0.5 - g * 0.5 * t, w0: 0.12 / n, w1: 0.15 / n, r0: R0, r1: R1 }, 0.03); add({ th: (t) => b + g * 0.5 + g * 0.5 * t, w0: 0.12 / n, w1: 0.15 / n, r0: R0, r1: R1 }, 0.03); }); return out; }
+    if (custom.style === "split") { const sp = 1.4 / n; ring(n, (b) => { const mid = R0 + (R1 - R0) * 0.4; add({ th: straight(b), w0: 0.27 / n, w1: 0.25 / n, r0: R0, r1: mid + 0.01 }, 0.022); add({ th: (t) => b - 0.02 - sp * 0.5 * t, w0: 0.14 / n, w1: 0.16 / n, r0: mid, r1: R1 }, 0.013); add({ th: (t) => b + 0.02 + sp * 0.5 * t, w0: 0.14 / n, w1: 0.16 / n, r0: mid, r1: R1 }, 0.013); }); return out; }
+    ring(n, (b) => add({ th: straight(b), w0: Math.min(0.06, 0.29 / n), w1: Math.min(0.085, 0.4 / n), r0: R0, r1: R1 }, n <= 6 ? 0.042 : 0.03));
+    return out;
+  }
   switch (design) {
     case "six": ring(6, (b) => add({ th: straight(b), w0: 0.05, w1: 0.072, r0: R0, r1: R1 }, 0.045)); break;
     case "five": ring(5, (b) => add({ th: straight(b), w0: 0.058, w1: 0.08, r0: R0, r1: R1 }, 0.03)); break;
@@ -121,7 +130,9 @@ export function Wheel3D({
   caliper,
   bbk,
   rimModel,
+  custom,
 }: {
+  custom?: CustomSpokes; // spoke layout read from a product photo; overrides `design`
   rimModel?: { url: string; flip?: boolean }; // a real rim model; replaces the parametric rim (which shows while it loads)
   dia: number;
   width?: number;
@@ -141,7 +152,7 @@ export function Wheel3D({
   const t0 = useRef(0);
   useEffect(() => {
     t0.current = Math.PI * 2;
-  }, [design, dia, finish.id]);
+  }, [design, dia, finish.id, custom?.n, custom?.style]);
 
   // spin-in micro-animation whenever the design changes
   useFrame((_, dt) => {
@@ -156,7 +167,7 @@ export function Wheel3D({
   const geo = useMemo(() => {
     const tire = tireGeometry(rimR, W);
     const barrel = barrelGeometry(rimR, W);
-    const spokes = spokeGeometries(design, rimR * 0.93, 0.07);
+    const spokes = spokeGeometries(design, rimR * 0.93, 0.07, custom);
     const lip = new THREE.TorusGeometry(rimR * 0.985, 0.011, 12, 96);
     lip.rotateY(Math.PI / 2);
     // stepped outer lip: machined ring + the spoke mounting ring just inside it
@@ -189,7 +200,7 @@ export function Wheel3D({
     const cal = new THREE.ExtrudeGeometry(caliperShape, { depth: bbk ? 0.07 : 0.055, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3 });
     cal.rotateY(Math.PI / 2);
     return { tire, barrel, spokes, lip, lipRing, faceRing, capRing, holes, hat, groove, hub, cap, nut, disc, cal, discR };
-  }, [rimR, W, design, bbk]);
+  }, [rimR, W, design, bbk, custom?.n, custom?.style]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mats = useMemo(() => {
     const face = new THREE.MeshPhysicalMaterial({ color: finish.hex, metalness: finish.metal, roughness: finish.rough, clearcoat: 0.6, clearcoatRoughness: 0.15, side: THREE.DoubleSide });

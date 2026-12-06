@@ -12,7 +12,7 @@ export type BuildConfig = {
   brakes: { caliper: string; bbk: boolean };
   tint: string;
   exhaust: { system: "stock" | "axleback" | "catback" | "titanium"; tips: string };
-  lighting: { tails: string; heads: "stock" | "tinted" | "yellow"; on?: boolean; glow?: string | null };
+  lighting: { tails: string; heads: "stock" | "tinted" | "yellow" | "led"; on?: boolean; tailOn?: boolean; glow?: string | null };
   interior: { leather: string };
   power?: string[]; // engine / performance parts (POWER_MODS ids)
   carbon?: string[]; // carbon body panels (CARBON_PARTS ids)

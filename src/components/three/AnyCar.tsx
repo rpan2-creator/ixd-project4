@@ -11,6 +11,15 @@ import type { ModelAnalysis } from "@/lib/models";
 import { Aero } from "./Aero";
 import { CarAnalysis, analyzeCar } from "./analyze";
 import { Wheel3D } from "./Wheel3D";
+import { ExhaustTips, type TipStyle } from "./ExhaustTips";
+import { useWheelLook, type WheelLook } from "@/lib/wheelPhoto";
+import type { Finish } from "@/lib/catalog";
+
+/** the photo's colour as a wheel finish: bright = machined / silver, dark = gloss black, warm = bronze / gold */
+function lookFinish(l: WheelLook, base: Finish): Finish {
+  const dark = l.lum < 0.22;
+  return { ...base, id: `photo-${l.hex}`, name: base.name, hex: dark ? "#141416" : l.hex, metal: dark ? 0.35 : l.lum > 0.6 ? 0.9 : 0.75, rough: dark ? 0.32 : 0.28 };
+}
 import { useWheelModels } from "./WheelRim";
 import { carbonMaterial, gloss } from "./materials";
 
@@ -80,7 +89,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       const t = toPhysical(m);
       swap.set(m, t);
       t.userData.isTail = true;
-      return { mat: t, color: t.color.clone(), emissive: t.emissiveIntensity };
+      return { mat: t, color: t.color.clone(), emissive: t.emissiveIntensity, emissiveColor: t.emissive.clone() };
     });
     const heads = a.mats.heads.map((m) => {
       const t = toPhysical(m);
@@ -163,7 +172,10 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
 
   const wheel = config.wheel ? WHEELS.find((w) => w.id === config.wheel!.id) : undefined;
   const wheelModels = useWheelModels();
-  const rimModel = wheel ? wheelModels[wheel.id] : undefined;
+  // a wheel picked from a product photo: read its spokes + colour from the photo, so every brand looks like itself
+  const photoPick = config.partMeta?.["pick:wheels"] as { image?: string | null; name?: string } | undefined;
+  const look = useWheelLook(photoPick?.image ?? null);
+  const rimModel = wheel && !photoPick?.image ? wheelModels[wheel.id] : undefined;
   const swap = !!wheel && a.canSwap;
 
   // Paint "brush": a new colour sweeps from the nose to the tail with a glowing edge.
@@ -234,22 +246,19 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       }
     }
     const tail = TAILS.find((x) => x.id === config.lighting.tails);
+    const L = config.lighting;
+    const tailsLit = !!(L.on || L.tailOn);
     for (const t of mats.tails) {
-      if (config.lighting.tails === "stock" || !tail) t.mat.color.copy(t.color);
+      if (L.tails === "stock" || !tail) t.mat.color.copy(t.color);
       else t.mat.color.set(tail.hex);
-      t.mat.emissiveIntensity = config.lighting.tails === "stock" ? t.emissive : 0.15;
+      // lit tail lamps glow red through whatever lens is fitted (smoked lenses glow darker)
+      t.mat.emissive.set(tailsLit ? (L.tails === "dark" ? "#7a0c0c" : L.tails === "smoked" ? "#c01414" : "#ff1a1a") : t.emissiveColor);
+      t.mat.emissiveIntensity = tailsLit ? (L.tails === "dark" ? 1.1 : 1.8) : L.tails === "stock" ? t.emissive : 0.15;
     }
     for (const h of mats.heads) {
-      h.mat.color.copy(config.lighting.heads === "tinted" ? new THREE.Color("#2a2c30") : config.lighting.heads === "yellow" ? new THREE.Color("#e8c21a") : h.color);
-      h.mat.emissive = new THREE.Color(config.lighting.on ? (config.lighting.heads === "yellow" ? "#ffd84a" : "#eaf2ff") : "#000000");
-      h.mat.emissiveIntensity = config.lighting.on ? 2.4 : 0;
-    }
-    if (config.lighting.on) for (const t of mats.tails) t.mat.emissiveIntensity = Math.max(t.mat.emissiveIntensity, 1.6);
-    const lh = LEATHERS.find((x) => x.id === config.interior.leather)?.hex;
-    for (const i of mats.interior) {
-      i.mat.color.set(lh ?? i.color);
-      i.mat.map = lh ? null : i.map;
-      i.mat.needsUpdate = true;
+      h.mat.color.copy(L.heads === "tinted" ? new THREE.Color("#2a2c30") : L.heads === "yellow" ? new THREE.Color("#e8c21a") : L.heads === "led" ? new THREE.Color("#e9f1ff") : h.color);
+      h.mat.emissive = new THREE.Color(L.on ? (L.heads === "yellow" ? "#ffd84a" : L.heads === "led" ? "#e4eeff" : "#fff3dc") : "#000000");
+      h.mat.emissiveIntensity = L.on ? (L.heads === "led" ? 3.2 : 2.4) : 0;
     }
     const tip = EXHAUST_TIPS.find((x) => x.id === config.exhaust.tips);
     for (const e of mats.exhaust) {
@@ -402,6 +411,14 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
         <group rotation={a.rotation} scale={a.scale} position={a.offset}>
           <primitive object={root} />
         </group>
+        {config.exhaust.system !== "stock" && (
+          <ExhaustTips
+            fit={a.fit}
+            style={(config.exhaust.tips === "stock" ? "polished" : config.exhaust.tips) as TipStyle}
+            slash={/slash|angle|cut/i.test(String((config.partMeta?.["pick:exhaust"] as { name?: string } | undefined)?.name ?? ""))}
+            quad={/quad|4[- ]tip|four/i.test(String((config.partMeta?.["pick:exhaust"] as { name?: string } | undefined)?.name ?? ""))}
+          />
+        )}
         <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} keys={{ lip: ae.picks?.lip, skirts: ae.picks?.skirts, diffuser: ae.picks?.diffuser, wing: ae.picks?.wing }} specs={aeroSpecs.specs} finishes={aeroSpecs.finishes} />
       </group>
       <group ref={wheelsRef} />
@@ -411,12 +428,13 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
           const s = w.radius / WHEEL3D_R;
           return (
             <group key={i} position={w.center} rotation={[0, w.side === 1 ? 0 : Math.PI, 0]} scale={s}>
-              <SpinIn key={`${wheel!.id}|${finish.id}|${config.wheel!.dia}`} delay={i * 0.06}>
+              <SpinIn key={`${wheel!.id}|${finish.id}|${config.wheel!.dia}|${photoPick?.image ?? ""}|${look?.n ?? ""}`} delay={i * 0.06}>
               <Wheel3D
                 dia={Math.min(config.wheel!.dia / s, 24)}
                 width={Math.min(0.36, Math.max(0.2, w.width / s))}
                 design={wheel!.design}
-                finish={finish}
+                custom={look && look.conf > 0.25 ? { n: look.n, style: look.style } : undefined}
+                finish={look ? lookFinish(look, finish) : finish}
                 caliper={cal}
                 bbk={config.brakes.bbk}
                 rimModel={rimModel ? { url: rimModel.glb_url, flip: !!rimModel.analysis?.flip } : undefined}

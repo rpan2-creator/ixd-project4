@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { acceleratedRaycast, computeBoundsTree } from "three-mesh-bvh";
 import type { ModelAnalysis } from "@/lib/models";
 
 /* Turns an arbitrary car GLB into a configurable car.
@@ -18,6 +19,8 @@ export type AeroFit = {
   rearProfile?: [number, number, number][];
   deckProfile?: [number, number, number][];
   canard?: [number, number, number][];
+  /** factory exhaust tip openings found in the rear bumper (car space, metres) */
+  tips?: { x: number; y: number; z: number; rx: number; ry: number }[];
 };
 export type CarAnalysis = {
   rotation: THREE.Euler; // applied to the raw scene
@@ -461,6 +464,66 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       else if (paintSet.has(m.material)) m.material = freeze(m.material);
     }
   }
+  // ── 5a. lamps by position. Exports name lamps every which way (or share one "light" material front and
+  // back), so: every lamp-ish material is split by where its triangles sit — nose = headlamps, tail = tail lamps —
+  // into its own copy that the lighting picker can tint, smoke or switch on.
+  {
+    const LAMP_RE = /(light|lamp|\bled\b|drl|lens|signal|indicator|blinker|turn|reflector|headl|taill|projector|bulb|red_?glass|glass_?red)/i;
+    const NOT_LAMP = /(window|windshield|windscreen|interior|dash|cabin|seat|roof|tyre|tire|rim|brake|caliper)/i;
+    const hslT = { h: 0, s: 0, l: 0 };
+    const lampish = (mt: THREE.Material) => {
+      const x = mt as THREE.MeshPhysicalMaterial;
+      if (mats.paint.includes(mt) || NOT_LAMP.test(cn(mt))) return false;
+      if (LAMP_RE.test(cn(mt)) || mats.tails.includes(mt) || mats.heads.includes(mt)) return true;
+      x.color?.getHSL(hslT);
+      const red = hslT.s > 0.55 && (hslT.h < 0.04 || hslT.h > 0.94);
+      const see = (x.transparent && x.opacity < 0.95) || (x.transmission ?? 0) > 0.05 || mats.glass.includes(mt);
+      const glow = x.emissive && (x.emissive.r + x.emissive.g + x.emissive.b) > 0.3;
+      return red || see || !!glow;
+    };
+    const zHead = box.min.z + S.z * 0.17, zTail = box.max.z - S.z * 0.15;
+    const headClone = new Map<THREE.Material, THREE.Material>(), tailClone = new Map<THREE.Material, THREE.Material>();
+    const cloneOf = (map: Map<THREE.Material, THREE.Material>, mt: THREE.Material, tag: string) => { let c = map.get(mt); if (!c) { c = mt.clone(); c.name = `${mt.name}__${tag}`; map.set(mt, c); } return c; };
+    const v = new THREE.Vector3();
+    for (const m of [...meshes]) {
+      // already split on an earlier analysis of this same scene
+      if (m.userData.lamp && !Array.isArray(m.material)) { (m.userData.lamp === "head" ? headClone : tailClone).set(m.material, m.material); continue; }
+      if (!m.visible || wheelSet.has(m) || Array.isArray(m.material) || !lampish(m.material)) continue;
+      const mt = m.material;
+      const g = m.geometry, pos = g.attributes.position, idx = g.index;
+      const nTri = (idx ? idx.count : pos.count) / 3;
+      const vi = (t: number, k: number) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+      const head: number[] = [], tail: number[] = [], rest: number[] = [];
+      const isGlassish = mats.glass.includes(mt) && !LAMP_RE.test(cn(mt));
+      for (let t = 0; t < nTri; t++) {
+        let cx = 0, cy = 0, cz = 0;
+        for (let k = 0; k < 3; k++) { v.fromBufferAttribute(pos, vi(t, k)).applyMatrix4(m.matrixWorld); cx += v.x / 3; cy += v.y / 3; cz += v.z / 3; }
+        const yf = (cy - box.min.y) / S.y;
+        const tri = [vi(t, 0), vi(t, 1), vi(t, 2)];
+        // plain glass only counts at the very nose (headlamp covers), never the windscreen
+        if (cz < (isGlassish ? box.min.z + S.z * 0.12 : zHead) && yf > 0.18 && yf < (isGlassish ? 0.62 : 0.78)) head.push(...tri);
+        else if (!isGlassish && cz > zTail && yf > 0.2 && yf < 0.9) tail.push(...tri);
+        else rest.push(...tri);
+      }
+      if (!head.length && !tail.length) continue;
+      const big = pos.count > 65535;
+      const mk = (arr: number[]) => new THREE.BufferAttribute(big ? new Uint32Array(arr) : new Uint16Array(arr), 1);
+      const addPart = (arr: number[], mat: THREE.Material, tag: string) => {
+        const g2 = g.clone(); g2.setIndex(mk(arr));
+        const sub = new THREE.Mesh(g2, mat);
+        sub.name = `${m.name}__${tag}`;
+        sub.userData.lamp = tag;
+        m.add(sub);
+        meshes.push(sub);
+      };
+      if (head.length) addPart(head, cloneOf(headClone, mt, "head"), "head");
+      if (tail.length) addPart(tail, cloneOf(tailClone, mt, "tail"), "tail");
+      m.geometry = g.clone();
+      m.geometry.setIndex(mk(rest));
+    }
+    if (headClone.size) mats.heads = [...headClone.values()];
+    if (tailClone.size) mats.tails = [...tailClone.values()];
+  }
   const p0 = mats.paint[0] as THREE.MeshStandardMaterial | undefined;
   const factoryHex = p0?.color ? `#${p0.color.getHexString()}` : "#1e2a44";
 
@@ -538,6 +601,14 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
 
   // ── 6. anchors for bolt-on aero (raycast the body, without the factory spoiler)
   const body = meshes.filter((m) => m.visible && !wheelSet.has(m) && !spoilerSet.has(m) && !matsOf(m).some((x) => mats.glass.includes(x)));
+  // BVH-accelerated raycasts (free, three-mesh-bvh): thousands of rays stay fast on 1M-triangle cars
+  const cutSet = new Set(wingCut.map((w) => w.m));
+  for (const m of body) {
+    if (cutSet.has(m) || triCount(m) < 1500) continue;
+    const g = m.geometry as THREE.BufferGeometry & { boundsTree?: unknown; computeBoundsTree?: typeof computeBoundsTree };
+    if (!g.boundsTree) { g.computeBoundsTree = computeBoundsTree; try { g.computeBoundsTree(); } catch { continue; } }
+    m.raycast = acceleratedRaycast;
+  }
   const ray = new THREE.Raycaster();
   const hit = (o: THREE.Vector3, d: THREE.Vector3) => {
     ray.set(o, d);
@@ -667,6 +738,57 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     }
   }
 
+  // ── 7c. exhaust tips: look straight into the rear bumper on a 1 cm grid. A tip is a round-ish
+  // opening that goes deep, is enclosed by bumper on all sides (diffuser channels are open below)
+  // and has a mirror twin across the car (or sits on the centre line).
+  const tips: { x: number; y: number; z: number; rx: number; ry: number }[] = [];
+  {
+    const step = 0.01;
+    const xs: number[] = [], ys: number[] = [];
+    for (let x = -halfW * 0.92; x <= halfW * 0.92; x += step) xs.push(x);
+    for (let y = box.min.y + 0.03; y <= box.min.y + H * 0.46; y += step) ys.push(y);
+    const back = new THREE.Vector3(0, 0, -1);
+    ray.firstHitOnly = true;
+    const depth: number[][] = ys.map((y) => xs.map((x) => { const p = hit(new THREE.Vector3(x, y, rear + 1), back); return p ? rear - p.z : 9; }));
+    ray.firstHitOnly = false;
+    // the bumper face around each cell: a low percentile of depths in a ±12 cm window on the row
+    const W = 12;
+    const surf = depth.map((row) => row.map((_, i) => { const win = row.slice(Math.max(0, i - W), i + W + 1).filter((d) => d < 9).sort((a, b) => a - b); return win.length ? win[Math.floor(win.length * 0.3)] : 9; }));
+    const deep = depth.map((row, j) => row.map((d, i) => d - surf[j][i] > 0.06));
+    const seen = depth.map((row) => row.map(() => false));
+    const comps: { cells: [number, number][] }[] = [];
+    for (let j = 0; j < ys.length; j++) for (let i = 0; i < xs.length; i++) {
+      if (!deep[j][i] || seen[j][i]) continue;
+      const q: [number, number][] = [[j, i]]; seen[j][i] = true; const cells: [number, number][] = [];
+      while (q.length && cells.length < 2000) {
+        const [a, b] = q.pop()!; cells.push([a, b]);
+        for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const na = a + da, nb = b + db; if (na >= 0 && nb >= 0 && na < ys.length && nb < xs.length && deep[na][nb] && !seen[na][nb]) { seen[na][nb] = true; q.push([na, nb]); } }
+      }
+      comps.push({ cells });
+    }
+    const cand: { x: number; y: number; rx: number; ry: number; z: number }[] = [];
+    for (const c of comps) {
+      const js = c.cells.map((x) => x[0]), is = c.cells.map((x) => x[1]);
+      const j0 = Math.min(...js), j1 = Math.max(...js), i0 = Math.min(...is), i1 = Math.max(...is);
+      const w = (i1 - i0 + 1) * step, h = (j1 - j0 + 1) * step;
+      if (w < 0.045 || w > 0.22 || h < 0.035 || h > 0.16 || w / h > 3.2 || h / w > 1.6) continue;
+      if (c.cells.length / ((i1 - i0 + 1) * (j1 - j0 + 1)) < 0.55) continue;
+      if (j0 === 0) continue; // open to the ground → diffuser channel
+      // enclosed: just below and above the opening there is bumper
+      const below = Math.max(0, j0 - 2), above = Math.min(ys.length - 1, j1 + 2);
+      const mid = Math.round((i0 + i1) / 2);
+      if (deep[below][mid] || deep[above][mid] || depth[below][mid] >= 9) continue;
+      const zFace = rear - (surf[Math.round((j0 + j1) / 2)][mid]);
+      cand.push({ x: xs[mid], y: ys[Math.round((j0 + j1) / 2)], rx: w / 2, ry: h / 2, z: zFace });
+    }
+    for (const t of cand) {
+      const twin = cand.some((o) => o !== t && Math.abs(o.x + t.x) < 0.05 && Math.abs(o.y - t.y) < 0.04);
+      if (twin || Math.abs(t.x) < 0.04) tips.push(t);
+    }
+    // more than 6 "tips" means we were reading a grille, not pipes
+    if (tips.length > 6) tips.length = 0;
+  }
+
   for (const w of wingCut) w.m.geometry.setIndex(w.full);
 
   // detach from the temporary wrapper
@@ -688,7 +810,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       sillY, sillX, sillZ0: fz + R * 1.08, sillZ1: rz - R * 1.08,
       diffY, diffHalf: Math.min(halfW * 0.7, 0.72),
       deckY, deckZ, deckHalf: deckHalf * 0.96,
-      lipProfile, sillProfile, rearProfile, deckProfile, canard,
+      lipProfile, sillProfile, rearProfile, deckProfile, canard, tips,
     },
     spoiler,
     wingCut,

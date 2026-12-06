@@ -16,6 +16,12 @@ export type WingSpec = {
   gurney: boolean;
   kick: number; // ducktail / lip upturn, m
   centre: boolean; // centre support (e.g. high-deck spoilers with a middle stand)
+  bow?: number; // m — blade centre bowed rearward (follows a rounded tail)
+  tipRise?: number; // m — blade ends raised (factory-style spoilers that follow the deck's shoulders)
+  sweepBack?: number; // m — blade ends swept rearward
+  post?: "blade" | "plate" | "round" | "fairing" | "swan";
+  postX?: number; // fraction of half-span where the uprights stand
+  wicker?: number; // m — vertical wickerbill / gurney height on the trailing edge
 };
 export type LipSpec = { kind: "blade" | "splitter" | "3piece"; depth: number; thick: number; canards: 0 | 1 | 2; fins: boolean; rods: boolean; wrap: number };
 export type SkirtSpec = { kind: "blade" | "extension" | "winglet"; depth: number; drop: number; winglet: "none" | "rear" | "both" };
@@ -48,12 +54,34 @@ export function wingKindOf(name: string, hint?: string): WingKind {
   return hint === "gtwing" ? "gt" : "lip";
 }
 
+/** Real shapes for well-known spoilers — the name says which one it is. */
+function wingArchetype(n: string): Partial<WingSpec> | null {
+  if (/wicker/.test(n)) return { kind: "highdeck", height: 0.055, chord: 0.19, span: 0.94, bow: 0.035, tipRise: 0.04, wicker: 0.03, post: "fairing", postX: 0.62, plate: "none", elements: 1, aoa: 0.03, gurney: false };
+  if (/5vm|extended package/.test(n)) return { kind: "highdeck", height: 0.07, chord: 0.235, span: 0.96, bow: 0.04, tipRise: 0.045, wicker: 0.012, post: "fairing", postX: 0.6, plate: "none", elements: 1, aoa: 0.04, gurney: false };
+  if (/z51|oem style|factory style/.test(n)) return { kind: "highdeck", height: /low profile/.test(n) ? 0.035 : 0.062, chord: /low profile/.test(n) ? 0.15 : 0.18, span: 0.92, bow: 0.035, tipRise: /facelift/.test(n) ? 0.05 : 0.038, wicker: /facelift/.test(n) ? 0.01 : 0, post: "fairing", postX: 0.6, plate: "none", elements: 1, aoa: 0.03, gurney: false };
+  if (/duckbill/.test(n)) return { kind: "ducktail", chord: 0.25, kick: 0.085, bow: 0.07 };
+  if (/z06 visible|visible rear ducktail/.test(n)) return { kind: "ducktail", chord: 0.2, kick: 0.06, bow: 0.02 };
+  if (/zr1|type-?zr/.test(n)) return { kind: "gt", height: 0.24, chord: 0.31, span: 1.0, elements: 2, plate: "tall", post: "plate", postX: 0.56, bow: 0, tipRise: 0, sweepBack: 0.02, aoa: 0.12, gurney: true };
+  if (/z07|z06 conversion|z06 style high|high rear spoiler/.test(n)) return { kind: "highdeck", height: 0.15, chord: 0.24, span: 0.98, plate: "small", post: "blade", postX: 0.66, bow: 0.02, tipRise: 0.015, sweepBack: 0.03, centre: /z07/.test(n), elements: 1, aoa: 0.08, gurney: true };
+  if (/high wing/.test(n)) return { kind: "highdeck", height: 0.13 + (hash(n) % 5) * 0.01, chord: 0.21 + (hash(n) % 3) * 0.02, span: 0.95, plate: hash(n) % 2 ? "small" : "none", post: hash(n) % 2 ? "round" : "blade", postX: 0.6, bow: 0.025, tipRise: 0.02, sweepBack: 0.02, elements: 1, aoa: 0.07, gurney: true };
+  if (/vzr/.test(n)) return { kind: "highdeck", height: 0.11, chord: 0.2, span: 0.96, plate: "small", post: "blade", postX: 0.68, bow: 0.03, tipRise: 0.03, centre: true, elements: 1, aoa: 0.06, gurney: false };
+  if (/gtc-?500/.test(n)) return { kind: "gt", span: 1.05, chord: 0.32, height: 0.27, plate: "shark", post: "plate", postX: 0.5, elements: 1, aoa: 0.14, gurney: true, bow: 0, sweepBack: 0 };
+  if (/gtc-?300/.test(n)) return { kind: "gt", span: 0.98, chord: 0.28, height: 0.24, plate: "tall", post: "blade", postX: 0.55, elements: 1, aoa: 0.12, gurney: true, bow: 0, sweepBack: 0 };
+  if (/gtc-?200/.test(n)) return { kind: "gt", span: 0.9, chord: 0.24, height: 0.2, plate: "small", post: "blade", postX: 0.6, elements: 1, aoa: 0.1, gurney: false, bow: 0, sweepBack: 0 };
+  if (/voltex.*type ?7|type 7/.test(n)) return { kind: "swan", span: 1.02, chord: 0.33, height: 0.33, plate: "tall", post: "swan", elements: 2, aoa: 0.16, gurney: true, sweepBack: 0.03 };
+  if (/voltex.*type ?5|type 5/.test(n)) return { kind: "gt", span: 1.03, chord: 0.3, height: 0.26, plate: "shark", post: "plate", elements: 1, aoa: 0.12, gurney: true, sweepBack: 0.04 };
+  if (/ucw|verus/.test(n)) return { kind: "swan", span: 0.98, chord: 0.29, height: 0.3, plate: "tall", post: "swan", elements: 1, aoa: 0.14, gurney: true };
+  if (/1700 ?mm|varis/.test(n)) return { kind: "gt", span: 1.02, chord: 0.3, height: 0.25, plate: "shark", post: "plate", elements: 2, aoa: 0.12, gurney: true };
+  return null;
+}
+
 export function specFor<S extends Slot>(slot: S, name: string, brand = "", hint?: string, override?: Partial<NonNullable<AeroSpecs[S]>>): NonNullable<AeroSpecs[S]> {
   const n = `${brand} ${name}`.toLowerCase();
   const r = rng(`${brand}|${name}|${slot}`);
   let s: NonNullable<AeroSpecs[Slot]>;
   if (slot === "wing") {
-    const kind = wingKindOf(n, hint);
+    const arch = wingArchetype(n);
+    const kind = arch?.kind ?? wingKindOf(n, hint);
     const dual = /dual|double|2-element|two-element|multi-element/.test(n);
     const w: WingSpec = {
       kind,
@@ -65,9 +93,15 @@ export function specFor<S extends Slot>(slot: S, name: string, brand = "", hint?
       plate: kind === "lip" || kind === "ducktail" ? "none" : kind === "highdeck" ? (r() > 0.5 ? "small" : "none") : /voltex|shark|apr|gtc/.test(n) ? (r() > 0.5 ? "shark" : "tall") : (["small", "tall", "shark"] as const)[Math.floor(r() * 3)],
       gurney: kind !== "lip" && r() > 0.45,
       kick: kind === "lip" ? lerp(0.012, 0.03, r()) : kind === "ducktail" ? lerp(0.035, 0.075, r()) : 0,
-      centre: kind === "highdeck" && /z06|z07|zr1|three|3-post|center/.test(n),
+      centre: kind === "highdeck" && /z07|three|3-post|center|centre|vzr/.test(n),
+      bow: kind === "ducktail" ? lerp(0, 0.03, r()) : kind === "highdeck" ? lerp(0.01, 0.04, r()) : kind === "gt" ? (r() > 0.6 ? lerp(0.01, 0.03, r()) : 0) : 0,
+      tipRise: kind === "highdeck" ? lerp(0, 0.045, r()) : 0,
+      sweepBack: kind === "gt" || kind === "swan" ? (r() > 0.5 ? lerp(0.01, 0.05, r()) : 0) : 0,
+      post: kind === "swan" ? "swan" : kind === "highdeck" ? (["blade", "fairing", "round"] as const)[Math.floor(r() * 3)] : (["blade", "plate", "blade", "round"] as const)[Math.floor(r() * 4)],
+      postX: lerp(0.5, 0.72, r()),
+      wicker: kind === "lip" ? (r() > 0.6 ? lerp(0.008, 0.018, r()) : 0) : 0,
     };
-    s = w;
+    s = { ...w, ...(arch ?? {}) };
   } else if (slot === "lip") {
     const canards = /canard|dive plane/.test(n) ? 2 : r() > 0.82 ? 1 : 0;
     const kind: LipSpec["kind"] = /3[- ]?piece|three[- ]piece|v\.?2|v2|v3|cup/.test(n) ? "3piece" : /splitter|air dam|track|z07|aero package|wing/.test(n) ? "splitter" : "blade";

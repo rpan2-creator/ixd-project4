@@ -4,10 +4,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Play, Sparkles, X } from "lucide-react";
-import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, TINTS, CALIPERS, type Category } from "@/lib/catalog";
+import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, TINTS, CALIPERS, EXHAUSTS, type Category } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
-import { CARBON_PARTS } from "@/lib/power";
+import { CARBON_PARTS, POWER_MODS, engineFor } from "@/lib/power";
 import { WheelThumb } from "@/components/RimIcon";
 import { specFor, wingStyleOf, type AeroSpecs, type DiffSpec, type LipSpec, type SkirtSpec, type WingSpec } from "@/lib/aeroSpec";
 import type { CamPreset } from "@/components/three/cams";
@@ -133,17 +133,23 @@ export function effectOf(cat: Category, name: string): ((c: BuildConfig) => Buil
   }
   if (cat === "brakes") return /big brake|caliper|piston|bbk/.test(n) ? (c) => ({ ...c, brakes: { ...c.brakes, bbk: true, caliper: (n.match(/\b(red|yellow|black|blue|green|silver|gold|orange)\b/)?.[1] ?? (/brembo/.test(n) ? "red" : c.brakes.caliper)) as BuildConfig["brakes"]["caliper"] } }) : null;
   if (cat === "lighting") {
-    if (/blackout|dark/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: "dark" } });
-    if (/tail/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, tails: /clear/.test(n) ? "stock" : "smoked" } });
-    if (/underglow|glow/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, glow: c.lighting.glow ?? "#2a7bff" } });
-    if (/yellow|selective/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, heads: "yellow", on: true } });
-    return null;
+    // every lighting product changes the car: lenses tint, lamps switch on, underglow lights the floor
+    if (/underglow|glow kit|rgb.*under|under.*rgb/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, glow: /red/.test(n) ? "#ff2a3a" : /green/.test(n) ? "#2aff7a" : /purple|violet/.test(n) ? "#a03aff" : "#2a7bff" } });
+    const tailish = /tail|rear lamp|brake light|third brake|reverse/.test(n);
+    const headish = /head ?light|headlamp|projector|halo|demon|drl|daytime|hid|xenon|\bbulbs?\b|fog|led unit|luxx|nova|night breaker|ultinon|ledriving|retrofit/.test(n);
+    const lens = /blackout|black ?out|dark/.test(n) ? "dark" : /smoke|tint/.test(n) ? "smoked" : "stock";
+    if (tailish) return (c) => ({ ...c, lighting: { ...c.lighting, tails: /clear/.test(n) && lens === "stock" ? "stock" : lens === "stock" && /film/.test(n) ? "smoked" : lens, tailOn: /led|sequential|dynamic|full/.test(n) ? true : c.lighting.tailOn } });
+    if (/yellow|selective|amber fog/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, heads: "yellow", on: true } });
+    if (/tint film|smoke film/.test(n) && /head/.test(n)) return (c) => ({ ...c, lighting: { ...c.lighting, heads: "tinted" } });
+    if (headish) return (c) => ({ ...c, lighting: { ...c.lighting, heads: /led|hid|xenon|laser|projector|luxx|nova|ultinon|night breaker|ledriving|retrofit/.test(n) ? "led" : c.lighting.heads === "tinted" ? "tinted" : "stock", on: true } });
+    // mirror indicators, side markers and other small lamps: show the car with its lights on
+    return (c) => ({ ...c, lighting: { ...c.lighting, on: true } });
   }
   if (cat === "tint") { if (/ppf|paint protection|protect|coating/.test(n)) return null; const vlt = Number(n.match(/(\d{1,2})\s*%/)?.[1] ?? 20); const id = [70, 35, 20, 5].reduce((a, b) => (Math.abs(b - vlt) < Math.abs(a - vlt) ? b : a)); return (c) => ({ ...c, tint: String(id) }); }
   return null;
 }
 const STOCK_FOR = (cat: Category, c: BuildConfig): BuildConfig =>
-  cat === "height" ? { ...c, height: "stock" } : cat === "exhaust" ? { ...c, exhaust: { ...c.exhaust, system: "stock", tips: "stock" } } : cat === "brakes" ? { ...c, brakes: { ...c.brakes, bbk: false } } : cat === "lighting" ? { ...c, lighting: { tails: "stock", heads: "stock" } } : cat === "tint" ? { ...c, tint: "none" } : c;
+  cat === "height" ? { ...c, height: "stock" } : cat === "exhaust" ? { ...c, exhaust: { ...c.exhaust, system: "stock", tips: "stock" } } : cat === "brakes" ? { ...c, brakes: { ...c.brakes, bbk: false } } : cat === "lighting" ? { ...c, lighting: { tails: "stock", heads: "stock", on: false, tailOn: false, glow: null } } : cat === "tint" ? { ...c, tint: "none" } : c;
 
 export function effectLine(tab: Tab, name: string, wing?: string): string | null {
   const n = name.toLowerCase();
@@ -217,10 +223,11 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
       };
       const photo: Item[] = (parts ?? []).filter((p) => p.fit !== "no" && !p.universal && p.image && !/front only|rear only/i.test(p.name)).map((p) => {
         const w = nearest(p.name, p.brand);
-        const dia = spec ? w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a)) : w.sizes[0];
+        const named = Number(p.name.match(/\b(1[5-9]|2[0-4])\s?(?:x|["″]|-?inch|in\b)/i)?.[1] ?? 0);
+        const dia = named || (spec ? Math.max(spec.oe.dia, w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a))) : w.sizes[0]);
         const key = `pick:wheels`;
         return {
-          id: p.id, brand: p.brand, name: p.name, image: p.image, low: p.price_from, high: p.price_to, fit: fitOf(p), fitNote: p.fit_note, effect: `3D shows the closest design (${w.design})`, url: p.url, drawn: true,
+          id: p.id, brand: p.brand, name: p.name, image: p.image, low: p.price_from, high: p.price_to, fit: fitOf(p), fitNote: p.fit_note, effect: "3D reads the spoke design and colour from the product photo", url: p.url, drawn: true,
           on: (c) => c.partMeta?.[key]?.name === p.name,
           apply: (c) => ({ ...c, wheel: { id: w.id, dia, finish: w.finishes[0].id }, tire: c.tire ?? "michelin-psas4", partMeta: { ...(c.partMeta ?? {}), [key]: meta(p) } }),
           remove: (c) => { const pm = { ...(c.partMeta ?? {}) }; delete pm[key]; return { ...c, wheel: null, partMeta: pm }; },
@@ -311,8 +318,33 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
         on: (c: BuildConfig) => c.brakes.bbk, apply: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, bbk: true, caliper: c.brakes.caliper === "stock" ? "red" : c.brakes.caliper } }), remove: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, bbk: false } }),
       } as Item] : []),
     ] : [];
+    // exhaust: the car-specific system in each common spec, so the tips on the 3D car change with the pick
+    const exhaustOpts: Item[] = tab.cat === "exhaust" && spec ? ([
+      ["catback", "polished", "Valved stainless cat-back · polished tips"],
+      ["catback", "black", "Valved stainless cat-back · black-chrome tips"],
+      ["titanium", "titanium", "Titanium cat-back · burnt titanium tips"],
+      ["axleback", "carbon", "Axle-back · carbon-wrapped tips"],
+    ] as const).map(([sys, tips, name]) => {
+      const o = EXHAUSTS.find((x) => x.id === sys)!;
+      return {
+        id: `exh-${sys}-${tips}`, brand: `${spec.make} ${spec.model}`, name, low: o.price[0], high: o.price[1], fit: "fits" as const, drawn: true,
+        fitNote: `Ordered as the ${spec.make} ${spec.model} ${spec.gen} system`, effect: o.note ?? null,
+        visual: <span className="flex h-full w-full items-center justify-center gap-2 bg-[#e9eaec]">{[0, 1].map((k) => <span key={k} className="h-9 w-9 rounded-full border-[5px]" style={{ borderColor: tips === "polished" ? "#d9dce1" : tips === "black" ? "#1b1c1f" : tips === "titanium" ? "#6b5aa8" : "#2a2b2f", background: "#111" }} />)}</span>,
+        on: (c: BuildConfig) => c.exhaust.system === sys && c.exhaust.tips === tips && !c.partMeta?.["pick:exhaust"],
+        apply: (c: BuildConfig) => { const pm = { ...(c.partMeta ?? {}) }; delete pm["pick:exhaust"]; return { ...c, exhaust: { ...c.exhaust, system: sys, tips }, partMeta: pm }; },
+        remove: (c: BuildConfig) => ({ ...c, exhaust: { ...c.exhaust, system: "stock", tips: "stock" } }),
+      } as Item;
+    }) : [];
+    // engine: the generic power mods that apply to this engine type, each priced as the car-specific part
+    const eng = engineFor(car?.make, car?.model);
+    const engineOpts: Item[] = tab.cat === "engine" && spec && !eng?.ev ? POWER_MODS.filter((m) => (eng?.turbo === false ? !m.turboOnly : true) && m.id !== "turbo").map((m) => ({
+      id: `pm-${m.id}`, brand: m.brands.split(" · ")[0], name: `${m.name} for the ${spec.make} ${spec.model}`, low: m.price[0], high: m.price[1], fit: "fits" as const, drawn: false,
+      fitNote: `Ordered as the ${spec.make} ${spec.model} ${spec.gen} part · ${m.note}`, effect: m.what,
+      visual: <span className="flex h-full w-full items-center justify-center bg-[#e9eaec] px-3 text-center text-[11px] font-semibold uppercase tracking-wider text-black/45">{m.name}</span>,
+      on: (c: BuildConfig) => (c.power ?? []).includes(m.id), apply: (c: BuildConfig) => ({ ...c, power: [...new Set([...(c.power ?? []), m.id])] }), remove: (c: BuildConfig) => ({ ...c, power: (c.power ?? []).filter((x) => x !== m.id) }),
+    } as Item)) : [];
     return {
-      items: [...shades, ...brakes, ...all.filter((p) => p.fit !== "no").map((p) => {
+      items: [...shades, ...brakes, ...exhaustOpts, ...engineOpts, ...all.filter((p) => p.fit !== "no").map((p) => {
         const eff = effectOf(tab.cat, p.name);
         const pick = `pick:${tab.cat}`, extra = `extra:${tab.cat}:${p.id}`;
         const mod = tab.cat === "engine" ? engineMod(p.name) : null;
