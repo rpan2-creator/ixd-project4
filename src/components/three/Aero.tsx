@@ -293,7 +293,9 @@ function DucktailFitted({ s, dp, mat }: { s: WingSpec; dp: [number, number, numb
     // only the boot lid itself: where the deck edge stays near its crown. Past that the body
     // falls away to the quarters / tail lamps, and no trunk spoiler goes there.
     const top = Math.max(...dp.map((p) => p[2]));
-    const lid = dp.filter((p) => p[2] > top - (s.kind === "lip" ? 0.045 : 0.075));
+    const zTop = Math.max(...dp.map((p) => p[1]));
+    // the lid's trailing edge: near the crown in height, and not yet curling forward round the lamps
+    const lid = dp.filter((p) => p[2] > top - (s.kind === "lip" ? 0.045 : 0.06) && p[1] > zTop - 0.065);
     const lidHalf = Math.max(...lid.map((p) => Math.abs(p[0])));
     const keep = lid.filter((p) => Math.abs(p[0]) <= lidHalf * Math.min(1, (s.span ?? 0.9) + 0.08));
     // resample the measured edge smoothly (the scan is ~7 cm apart)
