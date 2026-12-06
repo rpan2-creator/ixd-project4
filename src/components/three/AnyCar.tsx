@@ -121,6 +121,14 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map((x) => swap.get(x) ?? x) : swap.get(mesh.material) ?? mesh.material;
+      // game-pack interiors often ship with a glowing atlas (screens + seats in one emissive map):
+      // only real lamps may glow hard, or the cabin lights up like a lamp behind the windscreen
+      for (const x of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[]) {
+        if (!x?.emissive || x.userData.emCapped || (x.emissiveIntensity ?? 1) <= 1) continue;
+        if (/light|lamp|led|drl|lens|glass|signal|tail|head|brake|neon|bulb/i.test(x.name)) continue;
+        x.userData.emCapped = true;
+        x.emissiveIntensity = 0.25;
+      }
     });
     // Exports that collapse many source materials into one atlas keep the source name in the node name
     // ("roof_carbon_Carbon1_0" on a catch-all material): give those parts the right surface back.
@@ -340,7 +348,9 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       const R = Math.max(w.radius, 0.3, (b.max.y - b.min.y) / 2);
       return new THREE.Box3(new THREE.Vector3(c.x - 0.32, -0.1, c.z - R * 1.15), new THREE.Vector3(c.x + 0.32, Math.max(b.max.y, R * 2.1), c.z + R * 1.15));
     });
-    const paintMats = new Set(a.mats.paint as THREE.Material[]);
+    // body paint is never a caliper — it is strongly coloured and wraps the wheel arches, and the
+    // meshes now carry our editable copies, not the file's originals
+    const paintMats = new Set<THREE.Material>([...(a.mats.paint as THREE.Material[]), ...mats.paint.map((p) => p.mat), ...mats.tails.map((t) => t.mat), ...mats.heads.map((h) => h.mat), ...mats.glass.map((g) => g.mat)]);
     const v = new THREE.Vector3();
     const cands: THREE.Mesh[] = [];
     root.traverse((o) => {
@@ -380,7 +390,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
       out.push({ m: m2 as THREE.MeshStandardMaterial, c: m2.color.clone() });
     }
     return out;
-  }, [root, a]);
+  }, [root, a, mats]);
   useEffect(() => {
     for (const { m, c } of factoryCal) {
       if (config.brakes.caliper === "stock") m.color.copy(c);
