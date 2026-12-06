@@ -930,6 +930,13 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     // a lone centre opening next to corner pairs is a tow-hook / fog lamp / plate recess, not a tip
     if (pick.some((t) => Math.abs(t.x) > 0.15)) pick = pick.filter((t) => Math.abs(t.x) > 0.04);
     if (pick.length <= 6) tips.push(...pick.sort((a2, b2) => b2.score - a2.score).slice(0, 4).map(({ x, y, z, rx, ry }) => ({ x, y, z, rx, ry })).sort((a2, b2) => a2.x - b2.x));
+    // a car's tips are symmetric: give mirror pairs the same depth, height and size
+    for (const t of tips) {
+      const o = tips.find((u) => u !== t && Math.abs(u.x + t.x) < 0.06 && Math.abs(u.y - t.y) < 0.05);
+      if (!o) continue;
+      const z = Math.max(t.z, o.z), rx = Math.max(t.rx, o.rx), ry = Math.max(t.ry, o.ry), y = (t.y + o.y) / 2;
+      Object.assign(t, { z, rx, ry, y }); Object.assign(o, { z, rx, ry, y });
+    }
   }
 
   // the BVH of a wing-cut mesh was built on its cut index: drop it before restoring the full one

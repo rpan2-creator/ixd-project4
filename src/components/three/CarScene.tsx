@@ -110,7 +110,8 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
       return { pos: [wx - 2.7, wy + 0.4, wz - 1.6], target: [wx + 0.1, wy, wz + 0.15] };
     }
     const ez = box.max.z, ey = Math.max(0.25, hgt * 0.22);
-    return { pos: [box.min.x + wid * 0.2 - 0.6, ey + 0.12, ez + 2.6], target: [box.min.x + wid * 0.32, ey, ez - 0.2] };
+    // far enough back to see the whole tail around the tips (the part strip covers the lower screen)
+    return { pos: [box.min.x + wid * 0.2 - 0.8, ey + 0.3, ez + 3.4], target: [box.min.x + wid * 0.32, ey + 0.16, ez - 0.2] };
   };
   useImperativeHandle(ref, () => ({
     goto: (p) => {
