@@ -114,7 +114,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     return { pos: [box.min.x + wid * 0.2 - 0.8, ey + 0.3, ez + 3.4], target: [box.min.x + wid * 0.32, ey + 0.16, ez - 0.2] };
   };
   // dev / QA hook: lets a reviewer frame any part from the console
-  useEffect(() => { if (typeof window !== "undefined" && mode === "studio") (window as unknown as { __cam?: unknown }).__cam = { look: (p: [number, number, number], t: [number, number, number]) => cc.current?.setLookAt(...p, ...t, false) }; }, [mode]);
+  useEffect(() => { if (typeof window !== "undefined" && interactive) (window as unknown as { __cam?: unknown }).__cam = { look: (p: [number, number, number], t: [number, number, number]) => cc.current?.setLookAt(...p, ...t, false) }; }, [interactive]);
   useImperativeHandle(ref, () => ({
     goto: (p) => {
       const c = adapt(p);
