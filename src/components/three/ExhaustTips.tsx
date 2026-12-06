@@ -72,10 +72,14 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
       const L = s.filter((t) => t.x < 0), R = s.filter((t) => t.x >= 0);
       s = [L, R].filter((g) => g.length).map((g) => ({ x: g.reduce((a, t) => a + t.x, 0) / g.length, y: g[0].y, z: Math.max(...g.map((t) => t.z)), rx: Math.max(...g.map((t) => t.rx)) * 1.3, ry: Math.max(...g.map((t) => t.ry)) * 1.2 }));
     }
-    return s.map((t) => {
-      // the product's own tip size when it has one; otherwise just over the factory opening
-      const r = look.dia ? look.dia / 2 : Math.max(0.042, Math.min(0.06, Math.max(t.rx, t.ry) * 1.08));
-      const oval = look.shape === "oval" || t.rx / Math.max(0.001, t.ry) > 1.6;
+    return s.map((t, k) => {
+      // the product's own tip size, but never smaller than the factory opening it has to cover,
+      // and never so big it runs into its neighbour
+      const gap = Math.min(9, ...s.filter((_, m) => m !== k).map((o) => Math.abs(o.x - t.x) * (Math.abs(o.y - t.y) < 0.05 ? 1 : 9)));
+      const factory = Math.max(t.rx, t.ry);
+      const want = look.dia ? Math.max(look.dia / 2, factory * 1.04) : Math.max(0.04, factory * 1.08);
+      const r = Math.min(want, gap * 0.49, 0.075);
+      const oval = look.shape === "oval" || t.rx / Math.max(0.001, t.ry) > 1.5;
       return { ...t, rx: oval ? Math.max(r, t.rx * 1.06) : r, ry: oval ? Math.max(r * 0.62, t.ry * 1.06) : r };
     });
   }, [fit, layout, height, look.count, look.dia, look.shape]);

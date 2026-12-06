@@ -34,6 +34,8 @@ export type CarAnalysis = {
   fit: AeroFit;
   /** factory rear spoiler meshes: hidden when an aftermarket wing replaces them */
   spoiler: THREE.Mesh[];
+  /** factory tailpipe meshes (named in the file): hidden when an aftermarket exhaust is fitted */
+  exhaustMeshes: THREE.Mesh[];
   /** factory wing triangles merged into larger meshes: swap index to `cut` to remove them */
   wingCut: { m: THREE.Mesh; full: THREE.BufferAttribute | null; cut: THREE.BufferAttribute }[];
   size: { length: number; width: number; height: number; wheelbase: number };
@@ -59,6 +61,7 @@ const OPAQUE_RE = /(paint|body|chrome|tire|tyre|rim|wheel|black|plastic|interior
 const TAIL_RE = /(glass_?red|red_?glass|redglass|tail|rear_?light|taillight|brake_?light|\bstop|rücklicht|rucklicht|backlight|lamp_?r|light_?r\b|red_?light|light_?red|redglass|red_glass)/i;
 const HEAD_RE = /(head|front_?light|headlight|scheinwerfer|lamp_?f|light_?f\b|projector)/i;
 const INT_RE = /(seat|leather|interior|upholster|leder|cabin|carpet|stitch)/i;
+const LAMP_ALL = /(light|lamp|\bled\b|drl|lens|signal|indicator|blinker|turn|reflector|headl|taill|projector|bulb|red_?glass|glass_?red)/i;
 const EXH_RE = /(exhaust|muffler|tailpipe|auspuff|\btips?\b)/i;
 const TRIM_RE = /(splitter|lip\b|diffuser|mirror_?cap|spoiler|side_?skirt)/i;
 const FRONT_RE = /(front|head|\bfl\b|\bfr\b|_fl|_fr|bonnet|hood|grille|grill|bumper_?f|vorne)/i;
@@ -473,7 +476,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   // back), so: every lamp-ish material is split by where its triangles sit — nose = headlamps, tail = tail lamps —
   // into its own copy that the lighting picker can tint, smoke or switch on.
   {
-    const LAMP_RE = /(light|lamp|\bled\b|drl|lens|signal|indicator|blinker|turn|reflector|headl|taill|projector|bulb|red_?glass|glass_?red)/i;
+    const LAMP_RE = LAMP_ALL;
     const NOT_LAMP = /(window|windshield|windscreen|interior|dash|cabin|seat|roof|tyre|tire|rim|brake|caliper)/i;
     const hslT = { h: 0, s: 0, l: 0 };
     const lampish = (mt: THREE.Material) => {
@@ -750,58 +753,114 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   // opening that goes deep, is enclosed by bumper on all sides (diffuser channels are open below)
   // and has a mirror twin across the car (or sits on the centre line).
   const tips: { x: number; y: number; z: number; rx: number; ry: number }[] = [];
+  const exhaustMeshes: THREE.Mesh[] = [];
   {
-    const step = 0.014;
+    // factory tip meshes, when the file names them (hidden when an aftermarket system is fitted)
+    for (const m of meshes) {
+      if (!m.visible || wheelSet.has(m) || m.userData.lamp) continue;
+      if (!EXH_RE.test(m.name) && !matsOf(m).some((x) => EXH_RE.test(cn(x)))) continue;
+      const bb = meshBox(m);
+      if (bb.isEmpty() || bb.max.z < rear - 0.45 || bb.min.y > box.min.y + H * 0.5) continue;
+      // never a whole bumper or underbody that merely carries the name
+      if (bb.max.x - bb.min.x > S.x * 0.55 || bb.max.y - bb.min.y > H * 0.3) continue;
+      exhaustMeshes.push(m);
+    }
+    // A tip is a hollow ring: a rim at one depth with a clearly deeper bore inside it. Sample the
+    // bumper on a 1 cm grid from behind, then test rings of several radii around every cell.
+    const step = 0.01;
     const xs: number[] = [], ys: number[] = [];
-    for (let x = -halfW * 0.92; x <= halfW * 0.92; x += step) xs.push(x);
-    for (let y = box.min.y + 0.03; y <= box.min.y + H * 0.44; y += step) ys.push(y);
+    for (let x = -halfW * 0.94; x <= halfW * 0.94; x += step) xs.push(x);
+    for (let y = box.min.y + 0.03; y <= box.min.y + H * 0.46; y += step) ys.push(y);
+    const nx = xs.length, ny = ys.length;
     const back = new THREE.Vector3(0, 0, -1);
+    const lampMats = new Set([...mats.tails, ...mats.heads, ...mats.glass]);
+    const isBad = (o: THREE.Object3D, mi: number | undefined) => {
+      const mm = o as THREE.Mesh;
+      if (mm.userData?.lamp) return true;
+      const ms = matsOf(mm);
+      const mt = (ms[mi ?? 0] ?? ms[0]) as THREE.MeshStandardMaterial;
+      if (!mt) return false;
+      if (lampMats.has(mt) || LAMP_ALL.test(cn(mt))) return true;
+      if (mt.transparent && mt.opacity < 0.9) return true;
+      if (mt.emissive && mt.emissive.getHSL(hsl).l > 0.08 && (mt.emissiveIntensity ?? 1) > 0.2) return true;
+      if (mt.color && !paintSet0.has(mt)) { mt.color.getHSL(hsl); if (hsl.s > 0.5 && hsl.l > 0.1 && (hsl.h < 0.05 || hsl.h > 0.93)) return true; }
+      return false;
+    };
     ray.firstHitOnly = true;
-    const depth: number[][] = ys.map((y) => xs.map((x) => { const p = hit(new THREE.Vector3(x, y, rear + 1), back); return p ? rear - p.z : 9; }));
+    const depth = new Float32Array(nx * ny).fill(9);
+    const bad = new Uint8Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      ray.set(new THREE.Vector3(xs[i], ys[j], rear + 1), back); ray.far = 20;
+      const h = ray.intersectObjects(body, false)[0];
+      if (!h) continue;
+      depth[j * nx + i] = rear - h.point.z;
+      if (isBad(h.object, h.face?.materialIndex)) bad[j * nx + i] = 1;
+    }
     ray.firstHitOnly = false;
-    // the bumper face around each cell: a low percentile of depths in a ±12 cm window on the row
-    const W = 10;
-    const surf = depth.map((row) => row.map((_, i) => { const win = row.slice(Math.max(0, i - W), i + W + 1).filter((d) => d < 9).sort((a, b) => a - b); return win.length ? win[Math.floor(win.length * 0.3)] : 9; }));
-    const deep = depth.map((row, j) => row.map((d, i) => d - surf[j][i] > 0.06));
-    const seen = depth.map((row) => row.map(() => false));
-    const comps: { cells: [number, number][] }[] = [];
-    for (let j = 0; j < ys.length; j++) for (let i = 0; i < xs.length; i++) {
-      if (!deep[j][i] || seen[j][i]) continue;
-      const q: [number, number][] = [[j, i]]; seen[j][i] = true; const cells: [number, number][] = [];
-      while (q.length && cells.length < 2000) {
-        const [a, b] = q.pop()!; cells.push([a, b]);
-        for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const na = a + da, nb = b + db; if (na >= 0 && nb >= 0 && na < ys.length && nb < xs.length && deep[na][nb] && !seen[na][nb]) { seen[na][nb] = true; q.push([na, nb]); } }
+    const D = (i: number, j: number) => (i < 0 || j < 0 || i >= nx || j >= ny ? 9 : depth[j * nx + i]);
+    const med = (a: number[]) => { const b = [...a].sort((p, q) => p - q); return b[Math.floor(b.length / 2)]; };
+    const q = (a: number[], f: number) => { const b = [...a].sort((p, q2) => p - q2); return b[Math.min(b.length - 1, Math.floor(b.length * f))]; };
+    const ANG = Array.from({ length: 16 }, (_, k) => [Math.cos((k / 16) * Math.PI * 2), Math.sin((k / 16) * Math.PI * 2)]);
+    type Cand = { x: number; y: number; rx: number; ry: number; z: number; score: number; i: number; j: number };
+    const raw: Cand[] = [];
+    for (const r of [0.026, 0.032, 0.038, 0.045, 0.053, 0.062, 0.072]) {
+      const rc = r / step;
+      for (let j = Math.ceil(rc) + 1; j < ny - 1; j++) for (let i = 0; i < nx; i++) {
+        const c = D(i, j);
+        if (c >= 9 || bad[j * nx + i]) continue;
+        // the rim: the nearest surface around each angle, between 0.8r and 1.2r
+        const lip: number[] = [];
+        let open = false;
+        for (const [ca, sa] of ANG) {
+          let best = 9;
+          for (const f of [0.8, 1, 1.2]) best = Math.min(best, D(Math.round(i + ca * rc * f), Math.round(j + sa * rc * f)));
+          if (best >= 9) { open = true; break; }
+          lip.push(best);
+        }
+        if (open) continue;
+        const inner = [c];
+        for (let k = 0; k < 16; k += 2) inner.push(D(Math.round(i + ANG[k][0] * rc * 0.45), Math.round(j + ANG[k][1] * rc * 0.45)));
+        if (inner.some((d) => d >= 9)) continue;
+        const lipM = med(lip), spread = q(lip, 0.85) - q(lip, 0.15);
+        const hollow = q(inner, 0.3) - lipM;
+        if (hollow < 0.03 || spread > 0.035) continue;
+        raw.push({ x: xs[i], y: ys[j], rx: r, ry: r, z: rear - lipM, score: Math.min(hollow, 0.15) * (1 - spread / 0.05), i, j });
       }
-      comps.push({ cells });
     }
-    const cand: { x: number; y: number; rx: number; ry: number; z: number }[] = [];
-    for (const c of comps) {
-      const js = c.cells.map((x) => x[0]), is = c.cells.map((x) => x[1]);
-      const j0 = Math.min(...js), j1 = Math.max(...js), i0 = Math.min(...is), i1 = Math.max(...is);
-      const w = (i1 - i0 + 1) * step, h = (j1 - j0 + 1) * step;
-      if (w < 0.045 || w > 0.22 || h < 0.035 || h > 0.16 || w / h > 3.2 || h / w > 1.6) continue;
-      if (c.cells.length / ((i1 - i0 + 1) * (j1 - j0 + 1)) < 0.55) continue;
-      if (j0 === 0) continue; // open to the ground → diffuser channel
-      // enclosed: just below and above the opening there is bumper
-      const below = Math.max(0, j0 - 2), above = Math.min(ys.length - 1, j1 + 2);
-      const mid = Math.round((i0 + i1) / 2);
-      if (deep[below][mid] || deep[above][mid] || depth[below][mid] >= 9) continue;
-      const zFace = rear - (surf[Math.round((j0 + j1) / 2)][mid]);
-      cand.push({ x: xs[mid], y: ys[Math.round((j0 + j1) / 2)], rx: w / 2, ry: h / 2, z: zFace });
+    // measure each bore's real extent (ovals, squircles) by walking out from the centre to the rim
+    const extent = (t: Cand) => {
+      const c = D(t.i, t.j), rimD = t.z, lim = rear - rimD + 0.6 * (c - (rear - rimD));
+      const walk = (di: number, dj: number) => { let k = 1; while (k < 18 && D(t.i + di * k, t.j + dj * k) > lim) k++; return k * step; };
+      return { rx: (walk(1, 0) + walk(-1, 0)) / 2 + 0.008, ry: (walk(0, 1) + walk(0, -1)) / 2 + 0.008, cx: t.x + (walk(1, 0) - walk(-1, 0)) / 2 };
+    };
+    raw.sort((a2, b2) => b2.score - a2.score);
+    const cand: Cand[] = [];
+    for (const t of raw) {
+      const e = extent(t);
+      const u = { ...t, x: e.cx, rx: Math.max(0.026, Math.min(0.11, e.rx)), ry: Math.max(0.024, Math.min(0.08, e.ry)) };
+      if (cand.some((o) => ((o.x - u.x) / (o.rx + u.rx * 0.6)) ** 2 + ((o.y - u.y) / (o.ry + u.ry * 0.6)) ** 2 < 1)) continue;
+      cand.push(u);
+      if (cand.length > 24) break;
     }
-    const paired = cand.filter((t) => Math.abs(t.x) < 0.04 || cand.some((o) => o !== t && Math.abs(o.x + t.x) < 0.05 && Math.abs(o.y - t.y) < 0.04));
-    // real tips share one height: keep the biggest same-height group (reflectors and vents sit elsewhere)
-    const groups: (typeof paired)[] = [];
-    for (const t of [...paired].sort((a, b) => a.y - b.y)) {
+    // named factory tip meshes, when present, say where the tips are
+    let pool = cand;
+    if (exhaustMeshes.length) {
+      const bbs = exhaustMeshes.map((m) => meshBox(m).expandByScalar(0.02));
+      const inside = cand.filter((t) => bbs.some((bb) => t.x > bb.min.x && t.x < bb.max.x && t.y > bb.min.y && t.y < bb.max.y));
+      if (inside.length) pool = inside;
+    }
+    const paired = pool.filter((t) => Math.abs(t.x) < 0.04 || pool.some((o) => o !== t && Math.abs(o.x + t.x) < 0.06 && Math.abs(o.y - t.y) < 0.04));
+    // real tips share one height: keep the strongest same-height group (reflectors and vents sit elsewhere)
+    const groups: Cand[][] = [];
+    for (const t of [...paired].sort((a2, b2) => a2.y - b2.y)) {
       const g = groups.find((gr) => Math.abs(gr[0].y - t.y) < 0.035);
       if (g) g.push(t); else groups.push([t]);
     }
-    const area = (g: typeof paired) => g.reduce((a, t) => a + t.rx * t.ry, 0);
-    let pick = groups.sort((a, b) => b.length - a.length || area(b) - area(a))[0] ?? [];
-    // a lone centre opening next to corner pairs is a tow-hook / plate recess, not a tip
+    const gScore = (g: Cand[]) => g.reduce((a2, t) => a2 + t.score, 0);
+    let pick = groups.sort((a2, b2) => gScore(b2) - gScore(a2))[0] ?? [];
+    // a lone centre opening next to corner pairs is a tow-hook / fog lamp / plate recess, not a tip
     if (pick.some((t) => Math.abs(t.x) > 0.15)) pick = pick.filter((t) => Math.abs(t.x) > 0.04);
-    // more than 6 "tips" means we were reading a grille, not pipes
-    if (pick.length <= 6) tips.push(...pick.sort((a, b) => b.rx * b.ry - a.rx * a.ry).slice(0, 4).sort((a, b) => a.x - b.x));
+    if (pick.length <= 6) tips.push(...pick.sort((a2, b2) => b2.score - a2.score).slice(0, 4).map(({ x, y, z, rx, ry }) => ({ x, y, z, rx, ry })).sort((a2, b2) => a2.x - b2.x));
   }
 
   // the BVH of a wing-cut mesh was built on its cut index: drop it before restoring the full one
@@ -835,6 +894,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       deckY, deckZ, deckHalf: deckHalf * 0.96,
       lipProfile, sillProfile, rearProfile, deckProfile, canard, tips,
     },
+    exhaustMeshes,
     spoiler,
     wingCut,
     size: { length: S.z, width: S.x, height: S.y, wheelbase: Math.abs(rz - fz) },
