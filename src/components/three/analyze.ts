@@ -137,6 +137,9 @@ function splitByCorner(mesh: THREE.Mesh, cx: number, cz: number) {
 }
 
 export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireDiaM = 0.66): CarAnalysis {
+  const T0 = performance.now();
+  const timing: Record<string, number> = {};
+  const mark = (k: string) => { timing[k] = Math.round(performance.now() - T0); };
   // ── 0. drop studio junk
   raw.updateMatrixWorld(true);
   {
@@ -362,6 +365,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     }
   }
 
+  mark("m5");
   // ── 5. materials
   const usage = new Map<THREE.Material, { tris: number; box: THREE.Box3; names: string }>();
   const wheelSet = new Set(wheels.flatMap((w) => w.meshes));
@@ -464,6 +468,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       else if (paintSet.has(m.material)) m.material = freeze(m.material);
     }
   }
+  mark("m5a");
   // ── 5a. lamps by position. Exports name lamps every which way (or share one "light" material front and
   // back), so: every lamp-ish material is split by where its triangles sit — nose = headlamps, tail = tail lamps —
   // into its own copy that the lighting picker can tint, smoke or switch on.
@@ -527,6 +532,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   const p0 = mats.paint[0] as THREE.MeshStandardMaterial | undefined;
   const factoryHex = p0?.color ? `#${p0.color.getHexString()}` : "#1e2a44";
 
+  mark("m5b");
   // ── 5b. factory rear wing / spoiler. Find the paint deck height at the tail, then anything
   // (not paint, not glass) that rises clear of it across most of the width is the factory wing.
   // Whole meshes are hidden; wings merged into bigger meshes get those triangles cut (toggleable).
@@ -599,12 +605,13 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   // raycast the deck under the factory wing, not the wing itself
   for (const w of wingCut) w.m.geometry.setIndex(w.cut);
 
+  mark("m6");
   // ── 6. anchors for bolt-on aero (raycast the body, without the factory spoiler)
   const body = meshes.filter((m) => m.visible && !wheelSet.has(m) && !spoilerSet.has(m) && !matsOf(m).some((x) => mats.glass.includes(x)));
   // BVH-accelerated raycasts (free, three-mesh-bvh): thousands of rays stay fast on 1M-triangle cars
   const cutSet = new Set(wingCut.map((w) => w.m));
   for (const m of body) {
-    if (cutSet.has(m) || triCount(m) < 1500) continue;
+    if (triCount(m) < 1500) continue;
     const g = m.geometry as THREE.BufferGeometry & { boundsTree?: unknown; computeBoundsTree?: typeof computeBoundsTree };
     if (!g.boundsTree) { g.computeBoundsTree = computeBoundsTree; try { g.computeBoundsTree(); } catch { continue; } }
     m.raycast = acceleratedRaycast;
@@ -738,21 +745,22 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     }
   }
 
+  mark("m7c");
   // ── 7c. exhaust tips: look straight into the rear bumper on a 1 cm grid. A tip is a round-ish
   // opening that goes deep, is enclosed by bumper on all sides (diffuser channels are open below)
   // and has a mirror twin across the car (or sits on the centre line).
   const tips: { x: number; y: number; z: number; rx: number; ry: number }[] = [];
   {
-    const step = 0.01;
+    const step = 0.012;
     const xs: number[] = [], ys: number[] = [];
     for (let x = -halfW * 0.92; x <= halfW * 0.92; x += step) xs.push(x);
-    for (let y = box.min.y + 0.03; y <= box.min.y + H * 0.46; y += step) ys.push(y);
+    for (let y = box.min.y + 0.03; y <= box.min.y + H * 0.44; y += step) ys.push(y);
     const back = new THREE.Vector3(0, 0, -1);
     ray.firstHitOnly = true;
     const depth: number[][] = ys.map((y) => xs.map((x) => { const p = hit(new THREE.Vector3(x, y, rear + 1), back); return p ? rear - p.z : 9; }));
     ray.firstHitOnly = false;
     // the bumper face around each cell: a low percentile of depths in a ±12 cm window on the row
-    const W = 12;
+    const W = 10;
     const surf = depth.map((row) => row.map((_, i) => { const win = row.slice(Math.max(0, i - W), i + W + 1).filter((d) => d < 9).sort((a, b) => a - b); return win.length ? win[Math.floor(win.length * 0.3)] : 9; }));
     const deep = depth.map((row, j) => row.map((d, i) => d - surf[j][i] > 0.06));
     const seen = depth.map((row) => row.map(() => false));
@@ -789,12 +797,20 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     if (tips.length > 6) tips.length = 0;
   }
 
-  for (const w of wingCut) w.m.geometry.setIndex(w.full);
+  // the BVH of a wing-cut mesh was built on its cut index: drop it before restoring the full one
+  for (const w of wingCut) {
+    const g = w.m.geometry as THREE.BufferGeometry & { boundsTree?: unknown };
+    g.boundsTree = undefined;
+    w.m.raycast = THREE.Mesh.prototype.raycast;
+    w.m.geometry.setIndex(w.full);
+  }
 
+  mark("end");
   // detach from the temporary wrapper
   wrap.remove(raw);
   holder?.add(raw);
 
+  if (typeof window !== "undefined") (window as unknown as { __anaTiming?: unknown }).__anaTiming = timing;
   return {
     rotation: rot.clone(),
     scale,
