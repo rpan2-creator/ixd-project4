@@ -22,6 +22,7 @@ export type WingSpec = {
   post?: "blade" | "plate" | "round" | "fairing" | "swan";
   postX?: number; // fraction of half-span where the uprights stand
   wicker?: number; // m — vertical wickerbill / gurney height on the trailing edge
+  model?: "verus-v1x"; // a hand-built, measured model of one specific product
 };
 export type LipSpec = { kind: "blade" | "splitter" | "3piece"; depth: number; thick: number; canards: 0 | 1 | 2; fins: boolean; rods: boolean; wrap: number };
 export type SkirtSpec = { kind: "blade" | "extension" | "winglet"; depth: number; drop: number; winglet: "none" | "rear" | "both" };
@@ -70,6 +71,7 @@ function wingArchetype(n: string): Partial<WingSpec> | null {
   if (/gtc-?200/.test(n)) return { kind: "gt", span: 0.9, chord: 0.24, height: 0.2, plate: "small", post: "blade", postX: 0.6, elements: 1, aoa: 0.1, gurney: false, bow: 0, sweepBack: 0 };
   if (/voltex.*type ?7|type 7/.test(n)) return { kind: "swan", span: 1.02, chord: 0.33, height: 0.33, plate: "tall", post: "swan", elements: 2, aoa: 0.16, gurney: true, sweepBack: 0.03 };
   if (/voltex.*type ?5|type 5/.test(n)) return { kind: "gt", span: 1.03, chord: 0.3, height: 0.26, plate: "shark", post: "plate", elements: 1, aoa: 0.12, gurney: true, sweepBack: 0.04 };
+  if (/v1x/.test(n) || (/verus/.test(n) && !/ucw|wcw/.test(n))) return { kind: "swan", model: "verus-v1x", span: 1.0, chord: 0.34, height: 0.3, plate: "tall", post: "swan", elements: 1, aoa: 0.12, gurney: true, bow: 0, sweepBack: 0, tipRise: 0 };
   if (/ucw|verus/.test(n)) return { kind: "swan", span: 0.98, chord: 0.29, height: 0.3, plate: "tall", post: "swan", elements: 1, aoa: 0.14, gurney: true };
   if (/1700 ?mm|varis/.test(n)) return { kind: "gt", span: 1.02, chord: 0.3, height: 0.25, plate: "shark", post: "plate", elements: 2, aoa: 0.12, gurney: true };
   return null;

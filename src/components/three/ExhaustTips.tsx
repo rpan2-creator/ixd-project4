@@ -34,14 +34,30 @@ function carbonTexture() {
   return cfTex;
 }
 function mat(f: TipFinish) {
+  // real tips: polished T-304 has a soft, slightly warm reflection, never a white mirror
   const m =
-    f === "black" ? new THREE.MeshPhysicalMaterial({ color: "#121316", metalness: 1, roughness: 0.18, clearcoat: 0.7 })
-    : f === "titanium" ? new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: titaniumTexture(), metalness: 1, roughness: 0.2 })
+    f === "black" ? new THREE.MeshPhysicalMaterial({ color: "#1a1b1e", metalness: 1, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.12 })
+    : f === "titanium" ? new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: titaniumTexture(), metalness: 1, roughness: 0.24 })
     : f === "carbon" ? new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: carbonTexture(), metalness: 0.2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 })
-    : f === "chrome" ? new THREE.MeshPhysicalMaterial({ color: "#f6f7f9", metalness: 1, roughness: 0.03 })
-    : new THREE.MeshPhysicalMaterial({ color: "#d9dce1", metalness: 1, roughness: 0.12 });
+    : f === "chrome" ? new THREE.MeshPhysicalMaterial({ color: "#b9bcc1", metalness: 1, roughness: 0.11, envMapIntensity: 0.75 })
+    : new THREE.MeshPhysicalMaterial({ color: "#a9adb3", metalness: 1, roughness: 0.17, envMapIntensity: 0.75 });
   m.side = THREE.DoubleSide;
   return m;
+}
+
+/** inside of a tailpipe: brushed steel at the lip darkening to soot a few centimetres in */
+let pipeTex: THREE.CanvasTexture | null = null;
+function pipeTexture() {
+  if (pipeTex || typeof document === "undefined") return pipeTex;
+  const c = document.createElement("canvas");
+  c.width = 8; c.height = 256;
+  const g = c.getContext("2d")!;
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, "#6d7076"); gr.addColorStop(0.12, "#3c3e42"); gr.addColorStop(0.35, "#151516"); gr.addColorStop(1, "#050505");
+  g.fillStyle = gr; g.fillRect(0, 0, 8, 256);
+  pipeTex = new THREE.CanvasTexture(c);
+  pipeTex.colorSpace = THREE.SRGBColorSpace;
+  return pipeTex;
 }
 
 /** where a car's factory tips are, for files whose tips can't be found in the mesh (modelled as flat decals) */
@@ -73,16 +89,25 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
       const L = s.filter((t) => t.x < 0), R = s.filter((t) => t.x >= 0);
       s = [L, R].filter((g) => g.length).map((g) => ({ x: g.reduce((a, t) => a + t.x, 0) / g.length, y: g[0].y, z: Math.max(...g.map((t) => t.z)), rx: Math.max(...g.map((t) => t.rx)) * 1.3, ry: Math.max(...g.map((t) => t.ry)) * 1.2 }));
     }
-    return s.map((t, k) => {
+    const sized = s.map((t, k) => {
       // the product's own tip size, but never smaller than the factory opening it has to cover,
       // and never so big it runs into its neighbour
       const gap = Math.min(9, ...s.filter((_, m) => m !== k).map((o) => Math.abs(o.x - t.x) * (Math.abs(o.y - t.y) < 0.05 ? 1 : 9)));
       const factory = Math.max(t.rx, t.ry);
       const want = look.dia ? Math.max(look.dia / 2, factory * 1.04) : Math.max(0.04, factory * 1.08);
-      const r = Math.min(want, gap * 0.49, 0.075);
+      // the rolled lip reaches ~1.07 r: keep a real gap between neighbouring tips
+      const r = Math.min(want, (gap - 0.012) / 2.16, 0.075);
       const oval = look.shape === "oval" || t.rx / Math.max(0.001, t.ry) > 1.5;
       return { ...t, rx: oval ? Math.max(r, t.rx * 1.06) : r, ry: oval ? Math.max(r * 0.62, t.ry * 1.06) : r };
     });
+    // tips on the same side are one assembly: same height, same depth
+    for (const sd of [-1, 1]) {
+      const g = sized.filter((t) => Math.sign(t.x) === sd);
+      if (g.length < 2) continue;
+      const y = g.reduce((a, t) => a + t.y, 0) / g.length, z = Math.max(...g.map((t) => t.z));
+      for (const t of g) { t.y = y; t.z = z; }
+    }
+    return sized;
   }, [fit, layout, height, look.count, look.dia, look.shape]);
 
   // seat each tip on the bumper surface actually there (decal tips, recessed valances), measured by a ray from behind
@@ -108,8 +133,15 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
     setSnap(out);
   }, [spots, body, fit.rear]);
 
+  const zOf = (i: number) => {
+    const t = spots[i];
+    const own = (k: number) => Math.max(spots[k].z + look.protrude, Math.min((snap[k] ?? -99) + 0.015, spots[k].z + 0.07));
+    const side = spots.map((o, k) => (Math.sign(o.x) === Math.sign(t.x) ? own(k) : -99));
+    return Math.max(...side);
+  };
+
   const geo = useMemo(() => {
-    const L = 0.13;
+    const L = 0.16;
     const lip = look.shape === "rolled" ? [[0.84, 0.0], [0.92, 0.014], [1.03, 0.012], [1.07, -0.002], [1.05, -0.018]] : look.shape === "akra" ? [[0.86, 0.0], [0.9, 0.004], [1.0, 0.004], [1.04, -0.004]] : [[0.86, 0.0], [0.95, 0.006], [1.02, 0.004], [1.04, -0.006]];
     const pts: [number, number][] = [[0.84, -L], ...(lip as [number, number][]), [1.03, -L]];
     const outer = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 56);
@@ -120,21 +152,31 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
     }
     outer.rotateX(Math.PI / 2);
     // inner liner (Akrapovič / Capristo: titanium inner inside a carbon sleeve; others: double wall)
-    const inner = new THREE.LatheGeometry([[0.7, -L], [0.7, -0.012], [0.76, -0.004], [0.8, -0.014], [0.8, -L]].map(([r, y]) => new THREE.Vector2(r, y)), 48);
+    // double wall: the rolled lip folds into an inner skin; past it you look down a dark, sooty pipe
+    const inner = new THREE.LatheGeometry([[0.8, -0.03], [0.8, -0.012], [0.83, -0.002], [0.86, -0.004]].map(([r, y]) => new THREE.Vector2(r, y)), 56);
     inner.rotateX(Math.PI / 2);
-    const soot = new THREE.CircleGeometry(0.7, 32);
-    soot.translate(0, 0, -0.06);
-    return { outer, inner, soot };
+    const pipe = new THREE.CylinderGeometry(0.79, 0.79, L, 48, 1, true);
+    pipe.rotateX(Math.PI / 2);
+    pipe.translate(0, 0, -L / 2 - 0.02);
+    const soot = new THREE.CircleGeometry(0.8, 32);
+    soot.translate(0, 0, -L);
+    return { outer, inner, pipe, soot };
   }, [look.shape]);
 
-  const mats = useMemo(() => ({ outer: mat(look.finish), inner: mat(look.inner ?? (look.finish === "carbon" ? "titanium" : look.finish)), soot: new THREE.MeshStandardMaterial({ color: "#040404", roughness: 1, side: THREE.DoubleSide }) }), [look.finish, look.inner]);
+  const mats = useMemo(() => ({
+    outer: mat(look.finish),
+    inner: mat(look.inner ?? (look.finish === "carbon" ? "titanium" : look.finish)),
+    pipe: new THREE.MeshStandardMaterial({ color: "#ffffff", map: pipeTexture(), metalness: 0.6, roughness: 0.55, envMapIntensity: 0.15, side: THREE.BackSide }),
+    soot: new THREE.MeshStandardMaterial({ color: "#030303", roughness: 1, side: THREE.DoubleSide }),
+  }), [look.finish, look.inner]);
 
   return (
     <group ref={gRef}>
       {spots.map((t, i) => (
-        <group key={i} position={[t.x, t.y, Math.max(t.z + look.protrude, Math.min((snap[i] ?? -99) + 0.015, t.z + 0.07))]} scale={[t.rx, t.ry, 1]}>
+        <group key={i} position={[t.x, t.y, zOf(i)]} scale={[t.rx, t.ry, 1]}>
           <mesh geometry={geo.outer} material={mats.outer} castShadow />
           <mesh geometry={geo.inner} material={mats.inner} />
+          <mesh geometry={geo.pipe} material={mats.pipe} />
           <mesh geometry={geo.soot} material={mats.soot} />
         </group>
       ))}

@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { AeroFit } from "./analyze";
 import { carbonMaterial, gloss } from "./materials";
+import { VerusV1X } from "./VerusV1X";
 import { specFor, type AeroSpecs, type DiffSpec, type LipSpec, type SkirtSpec, type WingSpec } from "@/lib/aeroSpec";
 
 /* Bolt-on aero fitted to the measured body (front = -Z, rear = +Z, up = +Y, metres).
@@ -175,6 +176,11 @@ const spanGeo = (sh: THREE.Shape, span: number) => {
 };
 
 function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material }) {
+  if (s.model === "verus-v1x") return <VerusV1X s={s} f={f} mat={mat} />;
+  return <WingGeneric s={s} f={f} mat={mat} />;
+}
+
+function WingGeneric({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material }) {
   // raised spoilers stay inside the deck; only GT / swan-neck wings may reach the body's edges
   const span = Math.min(1.9, f.deckHalf * 2 * Math.min(s.span, s.kind === "gt" || s.kind === "swan" ? 1.04 : 0.94));
   const half = span / 2;
@@ -518,12 +524,10 @@ function DiffFitted({ s, f, mat, lamp }: { s: DiffSpec; f: AeroFit; mat: THREE.M
     const at = (x: number) => path.reduce((b, pp) => (Math.abs(pp.p.x - x) < Math.abs(b.p.x - x) ? pp : b), path[0]);
     return { plate, finG, xs, at, light: new THREE.BoxGeometry(0.06, 0.035, 0.012) };
   }, [s, f.rearProfile, f.tips]);
-  const mid = g.at(0);
   return (
     <group>
       <mesh geometry={g.plate} material={mat} castShadow />
       {g.xs.map((x) => { const pp = g.at(x); return <mesh key={x} geometry={g.finG} material={mat} position={[x + 0.0035, pp.p.y - 0.01, pp.p.z - s.depth]} />; })}
-      {s.light && <mesh geometry={g.light} material={lamp} position={[0, mid.p.y - 0.03, mid.p.z + 0.03]} />}
     </group>
   );
 }
@@ -544,7 +548,6 @@ function DiffGeneric({ s, f, mat, lamp }: { s: DiffSpec; f: AeroFit; mat: THREE.
     <group position={[0, f.diffY - 0.005, f.rear - s.depth / 2 - 0.07]} rotation={[-s.ramp * 0.6, 0, 0]}>
       <mesh geometry={g.plate} material={mat} castShadow />
       {xs.map((x) => <mesh key={x} geometry={g.finG} material={mat} position={[x + 0.004, -s.finH * 0.55 + 0.004, -s.depth / 2]} />)}
-      {s.light && <mesh geometry={g.light} material={lamp} position={[0, -0.03, s.depth / 2 + 0.004]} />}
     </group>
   );
 }
