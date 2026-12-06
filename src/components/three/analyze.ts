@@ -930,6 +930,42 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     // a lone centre opening next to corner pairs is a tow-hook / fog lamp / plate recess, not a tip
     if (pick.some((t) => Math.abs(t.x) > 0.15)) pick = pick.filter((t) => Math.abs(t.x) > 0.04);
     if (pick.length <= 6) tips.push(...pick.sort((a2, b2) => b2.score - a2.score).slice(0, 4).map(({ x, y, z, rx, ry }) => ({ x, y, z, rx, ry })).sort((a2, b2) => a2.x - b2.x));
+    // no round bores found: wide / trapezoid outlets (X5, many SUVs) are a deep opening in the
+    // bumper face instead — find those as enclosed, deep, mirror-paired regions
+    if (!tips.length) {
+      const W = 14;
+      const surf = new Float32Array(nx * ny);
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const win: number[] = [];
+        for (let k = Math.max(0, i - W); k <= Math.min(nx - 1, i + W); k++) { const d = depth[j * nx + k]; if (d < 9) win.push(d); }
+        win.sort((p2, q2) => p2 - q2);
+        surf[j * nx + i] = win.length ? win[Math.floor(win.length * 0.3)] : 9;
+      }
+      const deep = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < ny && depth[j * nx + i] - surf[j * nx + i] > 0.05 && !bad[j * nx + i];
+      const seen = new Uint8Array(nx * ny);
+      const comps: Cand[] = [];
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        if (!deep(i, j) || seen[j * nx + i]) continue;
+        const stack: [number, number][] = [[i, j]]; seen[j * nx + i] = 1; const cells: [number, number][] = [];
+        while (stack.length && cells.length < 3000) {
+          const [a2, b2] = stack.pop()!; cells.push([a2, b2]);
+          for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const na = a2 + da, nb = b2 + db; if (deep(na, nb) && !seen[nb * nx + na]) { seen[nb * nx + na] = 1; stack.push([na, nb]); } }
+        }
+        const is = cells.map((c) => c[0]), js = cells.map((c) => c[1]);
+        const i0 = Math.min(...is), i1 = Math.max(...is), j0 = Math.min(...js), j1 = Math.max(...js);
+        const w = (i1 - i0 + 1) * step, h = (j1 - j0 + 1) * step;
+        if (w < 0.045 || w > 0.24 || h < 0.03 || h > 0.16 || w / h > 3.6 || h / w > 1.6) continue;
+        if (cells.length / ((i1 - i0 + 1) * (j1 - j0 + 1)) < 0.5 || j0 === 0) continue;
+        const mi = Math.round((i0 + i1) / 2), mj = Math.round((j0 + j1) / 2);
+        if (deep(mi, j0 - 2) || deep(mi, j1 + 2) || D(mi, j0 - 2) >= 9) continue;
+        comps.push({ x: xs[mi], y: ys[mj], rx: w / 2, ry: h / 2, z: rear - surf[mj * nx + mi], score: w * h, i: mi, j: mj });
+      }
+      const pairedC = comps.filter((t) => comps.some((o) => o !== t && Math.abs(o.x + t.x) < 0.06 && Math.abs(o.y - t.y) < 0.04) && Math.abs(t.x) > 0.15);
+      const gs: Cand[][] = [];
+      for (const t of [...pairedC].sort((a2, b2) => a2.y - b2.y)) { const g2 = gs.find((gr) => Math.abs(gr[0].y - t.y) < 0.035); if (g2) g2.push(t); else gs.push([t]); }
+      const best = gs.sort((a2, b2) => b2.length - a2.length || gScore(b2) - gScore(a2))[0] ?? [];
+      if (best.length && best.length <= 4) tips.push(...best.map(({ x, y, z, rx, ry }) => ({ x, y, z, rx, ry })).sort((a2, b2) => a2.x - b2.x));
+    }
     // a car's tips are symmetric: give mirror pairs the same depth, height and size
     for (const t of tips) {
       const o = tips.find((u) => u !== t && Math.abs(u.x + t.x) < 0.06 && Math.abs(u.y - t.y) < 0.05);
