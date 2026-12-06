@@ -57,8 +57,8 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
     let s: Spot[];
     if (fit.tips?.length) s = fit.tips;
     else if (layout === "center-quad" && height) {
-      const y = height * 0.35, z = fit.rear - 0.045, r = 0.048;
-      s = [-0.17, -0.06, 0.06, 0.17].map((x) => ({ x, y, z, rx: r, ry: r }));
+      const y = fit.diffY + 0.094, z = fit.rear - 0.045, r = 0.054; // Z06: quad tips sit in the diffuser, ~9 cm above its floor
+      s = [-0.172, -0.057, 0.057, 0.172].map((x) => ({ x, y, z, rx: r, ry: r }));
     } else {
       const x = Math.max(0.28, fit.diffHalf * 0.72), y = fit.diffY + 0.07, z = fit.rear - 0.02;
       s = [-x, x].map((xx) => ({ x: xx, y, z, rx: 0.05, ry: 0.05 }));
