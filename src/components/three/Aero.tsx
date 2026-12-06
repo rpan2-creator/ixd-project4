@@ -289,12 +289,25 @@ function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material 
 /** Ducktail / trunk lip swept along this car's measured deck trailing edge. */
 function DucktailFitted({ s, dp, mat }: { s: WingSpec; dp: [number, number, number][]; mat: THREE.Material }) {
   const geo = useMemo(() => {
-    const path = contour(dp, (t) => new THREE.Vector3(-t.z, 0, t.x), 0.002);
+    // only the boot lid itself: where the deck edge stays near its crown. Past that the body
+    // falls away to the quarters / tail lamps, and no trunk spoiler goes there.
+    const top = Math.max(...dp.map((p) => p[2]));
+    const lid = dp.filter((p) => p[2] > top - (s.kind === "lip" ? 0.045 : 0.075));
+    const lidHalf = Math.max(...lid.map((p) => Math.abs(p[0])));
+    const keep = lid.filter((p) => Math.abs(p[0]) <= lidHalf * Math.min(1, (s.span ?? 0.9) + 0.08));
+    // resample the measured edge smoothly (the scan is ~7 cm apart)
+    const curve = new THREE.CatmullRomCurve3(keep.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+    const fine = curve.getPoints(64).map((v) => [v.x, v.y, v.z] as [number, number, number]);
+    const path = contour(fine, (t) => new THREE.Vector3(-t.z, 0, t.x), 0.002);
     for (const pp of path) { if (pp.out.z < 0) pp.out.multiplyScalar(-1); pp.p.z -= 0.05; }
     const c = s.chord, k = s.kick, wk = s.wicker ?? 0;
     const xs = path.map((pp) => pp.p.x), hx = Math.max(...xs.map(Math.abs)) || 1;
-    // a duckbill pokes out further in the middle; a plain ducktail keeps its chord
-    const bowed = path.map((pp) => ({ ...pp, scale: 1 + ((s.bow ?? 0) / Math.max(0.05, c)) * (1 - (pp.p.x / hx) ** 2) }));
+    // a duckbill pokes out further in the middle; a plain ducktail keeps its chord; the ends roll
+    // off like a moulded part instead of stopping square
+    const bowed = path.map((pp) => {
+      const e = Math.abs(pp.p.x) / hx, taper = e > 0.9 ? 1 - ((e - 0.9) / 0.1) * 0.55 : 1;
+      return { ...pp, scale: (1 + ((s.bow ?? 0) / Math.max(0.05, c)) * (1 - e ** 2)) * taper };
+    });
     const sec: [number, number][] = wk
       ? [[-0.05, 0.004], [c * 0.5, k * 0.45], [c - 0.004, k], [c - 0.002, k + wk], [c + 0.004, k + wk], [c + 0.006, k - 0.012], [c * 0.55, k * 0.2 - 0.008], [-0.05, -0.006]]
       : [[-0.05, 0.004], [c * 0.5, k * 0.45], [c, k], [c + 0.006, k - 0.012], [c * 0.55, k * 0.2 - 0.008], [-0.05, -0.006]];

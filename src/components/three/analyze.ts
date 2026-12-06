@@ -178,7 +178,27 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     const tunerN = parts.filter((p) => TUNER.test(p.n)).length;
     const hiddenNames: string[] = [];
     const drop = (m: THREE.Mesh, why: string) => { hide(m); hiddenNames.push(`${why}:${m.name}`); };
-    if (tunerN && tunerN < parts.length * 0.4) for (const p of parts) if (TUNER.test(p.n)) drop(p.m, "kit");
+    if (tunerN && tunerN < parts.length * 0.4) {
+      // a kit part goes, unless the file has no factory part for that role (some packs model the
+      // stock diffuser / tailpipes only as kit pieces) — then keep one brand's pieces for it
+      const first = new Map<string, number>();
+      for (const p of parts) if (!TUNER.test(p.n)) { const t = p.n.split("_")[0]; first.set(t, (first.get(t) ?? 0) + 1); }
+      const top = [...first.entries()].sort((a2, b2) => b2[1] - a2[1])[0];
+      const pre = top && top[1] > (parts.length - tunerN) * 0.5 ? `${top[0]}_` : "";
+      const coreOf = (n: string) => (pre && n.startsWith(pre) ? n.slice(pre.length) : n).replace(TUNER, "").replace(/^_+/, "").split("_")[0].toLowerCase();
+      const stock = new Set(parts.filter((p) => !TUNER.test(p.n)).map((p) => coreOf(p.n)));
+      const ROLE = /^(diffuser|muffler|exhaust|bumper|skirt|sideskirt|lip|splitter|fender|hood|bonnet|grille|grill|valance)$/;
+      const brandOf = (n: string) => (n.match(TUNER)?.[1] ?? "").toLowerCase();
+      const missing = parts.filter((p) => TUNER.test(p.n) && ROLE.test(coreOf(p.n)) && !stock.has(coreOf(p.n)));
+      const cover = new Map<string, Set<string>>();
+      for (const p of missing) { const b = brandOf(p.n); const set = cover.get(b) ?? new Set<string>(); set.add(coreOf(p.n)); cover.set(b, set); }
+      const best = [...cover.entries()].sort((a2, b2) => b2[1].size - a2[1].size || a2[0].localeCompare(b2[0]))[0]?.[0];
+      for (const p of parts) {
+        if (!TUNER.test(p.n)) continue;
+        const keep = best && brandOf(p.n) === best && ROLE.test(coreOf(p.n)) && !stock.has(coreOf(p.n));
+        if (!keep) drop(p.m, "kit");
+      }
+    }
     const groups = new Map<string, { m: THREE.Mesh; fin: string }[]>();
     const finRe = new RegExp(`^(.*?)_(${FIN.filter(Boolean).join("|")})$`, "i");
     for (const p of parts) {
