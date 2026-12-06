@@ -415,7 +415,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
           <primitive object={root} />
         </group>
         {config.exhaust.system !== "stock" && (
-          <ExhaustTips fit={a.fit} layout={tipLayoutFor(url)} height={a.size.height} look={exLook} />
+          <ExhaustTips fit={a.fit} layout={tipLayoutFor(url)} height={a.size.height} look={exLook} body={root} />
         )}
         <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} keys={{ lip: ae.picks?.lip, skirts: ae.picks?.skirts, diffuser: ae.picks?.diffuser, wing: ae.picks?.wing }} specs={aeroSpecs.specs} finishes={aeroSpecs.finishes} />
       </group>

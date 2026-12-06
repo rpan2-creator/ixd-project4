@@ -3,6 +3,12 @@ export type TipFinish = "polished" | "black" | "titanium" | "carbon" | "chrome";
 export type ExhaustLook = { finish: TipFinish; shape: "round" | "akra" | "slash" | "oval" | "rolled"; count?: 2 | 4; dia?: number; protrude: number; inner?: TipFinish };
 
 export function exhaustLook(name: string, brand = "", fallbackFinish?: string): ExhaustLook {
+  const l = lookOf(name, brand, fallbackFinish);
+  const n = `${brand} ${name}`.toLowerCase();
+  return /slash|angle[- ]?cut/.test(n) ? { ...l, shape: "slash" } : l;
+}
+
+function lookOf(name: string, brand = "", fallbackFinish?: string): ExhaustLook {
   const n = `${brand} ${name}`.toLowerCase();
   const finish: TipFinish | undefined =
     /carbon/.test(n) && !/carbon[- ]?steel/.test(n) ? "carbon"

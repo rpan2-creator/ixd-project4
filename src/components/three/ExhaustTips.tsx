@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { AeroFit } from "./analyze";
 import type { ExhaustLook, TipFinish } from "@/lib/exhaustSpec";
@@ -50,7 +50,9 @@ export const tipLayoutFor = (url: string) => Object.entries(LAYOUTS).find(([k]) 
 
 type Spot = { x: number; y: number; z: number; rx: number; ry: number };
 
-export function ExhaustTips({ fit, look, layout, height }: { fit: AeroFit; look: ExhaustLook; layout?: "center-quad"; height?: number }) {
+export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit; look: ExhaustLook; layout?: "center-quad"; height?: number; body?: THREE.Object3D }) {
+  const gRef = useRef<THREE.Group>(null);
+  const [snap, setSnap] = useState<(number | null)[]>([]);
   const spots = useMemo<Spot[]>(() => {
     let s: Spot[];
     if (fit.tips?.length) s = fit.tips;
@@ -78,6 +80,23 @@ export function ExhaustTips({ fit, look, layout, height }: { fit: AeroFit; look:
     });
   }, [fit, layout, height, look.count, look.dia, look.shape]);
 
+  // seat each tip on the bumper surface actually there (decal tips, recessed valances), measured by a ray from behind
+  useEffect(() => {
+    const g = gRef.current;
+    if (!g || !body) return;
+    g.updateWorldMatrix(true, false);
+    const rc = new THREE.Raycaster();
+    const out = spots.map((t) => {
+      const from = g.localToWorld(new THREE.Vector3(t.x, t.y, fit.rear + 1.5));
+      const to = g.localToWorld(new THREE.Vector3(t.x, t.y, fit.rear - 0.6));
+      rc.set(from, to.clone().sub(from).normalize());
+      rc.far = from.distanceTo(to);
+      const hit = rc.intersectObject(body, true).find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible);
+      return hit ? g.worldToLocal(hit.point.clone()).z : null;
+    });
+    setSnap(out);
+  }, [spots, body, fit.rear]);
+
   const geo = useMemo(() => {
     const L = 0.13;
     const lip = look.shape === "rolled" ? [[0.84, 0.0], [0.92, 0.014], [1.03, 0.012], [1.07, -0.002], [1.05, -0.018]] : look.shape === "akra" ? [[0.86, 0.0], [0.9, 0.004], [1.0, 0.004], [1.04, -0.004]] : [[0.86, 0.0], [0.95, 0.006], [1.02, 0.004], [1.04, -0.006]];
@@ -100,9 +119,9 @@ export function ExhaustTips({ fit, look, layout, height }: { fit: AeroFit; look:
   const mats = useMemo(() => ({ outer: mat(look.finish), inner: mat(look.inner ?? (look.finish === "carbon" ? "titanium" : look.finish)), soot: new THREE.MeshStandardMaterial({ color: "#040404", roughness: 1, side: THREE.DoubleSide }) }), [look.finish, look.inner]);
 
   return (
-    <group>
+    <group ref={gRef}>
       {spots.map((t, i) => (
-        <group key={i} position={[t.x, t.y, t.z + look.protrude]} scale={[t.rx, t.ry, 1]}>
+        <group key={i} position={[t.x, t.y, Math.max(t.z, snap[i] ?? -99) + look.protrude]} scale={[t.rx, t.ry, 1]}>
           <mesh geometry={geo.outer} material={mats.outer} castShadow />
           <mesh geometry={geo.inner} material={mats.inner} />
           <mesh geometry={geo.soot} material={mats.soot} />
