@@ -789,12 +789,17 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       const zFace = rear - (surf[Math.round((j0 + j1) / 2)][mid]);
       cand.push({ x: xs[mid], y: ys[Math.round((j0 + j1) / 2)], rx: w / 2, ry: h / 2, z: zFace });
     }
-    for (const t of cand) {
-      const twin = cand.some((o) => o !== t && Math.abs(o.x + t.x) < 0.05 && Math.abs(o.y - t.y) < 0.04);
-      if (twin || Math.abs(t.x) < 0.04) tips.push(t);
+    const paired = cand.filter((t) => Math.abs(t.x) < 0.04 || cand.some((o) => o !== t && Math.abs(o.x + t.x) < 0.05 && Math.abs(o.y - t.y) < 0.04));
+    // real tips share one height: keep the biggest same-height group (reflectors and vents sit elsewhere)
+    const groups: (typeof paired)[] = [];
+    for (const t of [...paired].sort((a, b) => a.y - b.y)) {
+      const g = groups.find((gr) => Math.abs(gr[0].y - t.y) < 0.035);
+      if (g) g.push(t); else groups.push([t]);
     }
+    const area = (g: typeof paired) => g.reduce((a, t) => a + t.rx * t.ry, 0);
+    const pick = groups.sort((a, b) => b.length - a.length || area(b) - area(a))[0] ?? [];
     // more than 6 "tips" means we were reading a grille, not pipes
-    if (tips.length > 6) tips.length = 0;
+    if (pick.length <= 6) tips.push(...pick.sort((a, b) => b.rx * b.ry - a.rx * a.ry).slice(0, 4).sort((a, b) => a.x - b.x));
   }
 
   // the BVH of a wing-cut mesh was built on its cut index: drop it before restoring the full one
