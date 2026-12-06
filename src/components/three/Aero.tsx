@@ -416,7 +416,23 @@ function SkirtPart(props: { s: SkirtSpec; f: AeroFit; mat: THREE.Material }) {
 /** Skirt blade swept along this car's measured rocker line (right side measured, left mirrored). */
 function SkirtFitted({ s, f, mat }: { s: SkirtSpec; f: AeroFit; mat: THREE.Material }) {
   const g = useMemo(() => {
-    const path = contour(f.sillProfile!, (t) => new THREE.Vector3(t.z, 0, -t.x).multiplyScalar(-1), 0.02);
+    // The rocker is almost a straight line. Raw ray hits jump between the sill, the door bottom and the
+    // floor pan, which turns a swept blade into spikes — so fit it robustly before sweeping:
+    // sort front→back, median-filter x, use one floor height (a gentle linear fit), then resample evenly.
+    const raw = [...f.sillProfile!].sort((a, b) => a[1] - b[1]);
+    const med = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
+    const xs = raw.map((p, i) => med(raw.slice(Math.max(0, i - 2), i + 3).map((q) => q[0])));
+    const ys = raw.map((p) => p[2]);
+    const yMed = med(ys);
+    const keep = raw.map((p, i) => i).filter((i) => Math.abs(ys[i] - yMed) < 0.03);
+    const zs = keep.map((i) => raw[i][1]), yk = keep.map((i) => ys[i]);
+    const zm = zs.reduce((a, b) => a + b, 0) / zs.length, ym = yk.reduce((a, b) => a + b, 0) / yk.length;
+    let num = 0, den = 0; zs.forEach((z, k) => { num += (z - zm) * (yk[k] - ym); den += (z - zm) ** 2; });
+    const slope = den > 1e-6 ? Math.max(-0.05, Math.min(0.05, num / den)) : 0;
+    const xCurve = new THREE.CatmullRomCurve3(raw.map((p, i) => new THREE.Vector3(xs[i], 0, p[1])));
+    const N = 24;
+    const fitted: [number, number, number][] = Array.from({ length: N + 1 }, (_, i) => { const q = xCurve.getPoint(i / N); return [q.x, q.z, ym + slope * (q.z - zm)]; });
+    const path = contour(fitted, (t) => new THREE.Vector3(t.z, 0, -t.x).multiplyScalar(-1), 0.02);
     // outward must point to +X on the measured (right) side
     for (const pp of path) if (pp.out.x < 0) pp.out.multiplyScalar(-1);
     const d = s.depth, dr = s.drop;
