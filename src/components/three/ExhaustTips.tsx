@@ -22,16 +22,24 @@ function titaniumTexture() {
 
 export type TipStyle = "polished" | "black" | "titanium" | "carbon";
 
-export function ExhaustTips({ fit, style, slash, quad }: { fit: AeroFit; style: TipStyle; slash?: boolean; quad?: boolean }) {
+/** where a car's factory tips are, for files whose tips can't be found in the mesh (modelled as flat decals) */
+const LAYOUTS: Record<string, "center-quad"> = { "2e8fa3f002974a689cacefbf341de651": "center-quad" }; // Corvette Z06
+export const tipLayoutFor = (url: string) => Object.entries(LAYOUTS).find(([k]) => url.includes(k))?.[1];
+
+export function ExhaustTips({ fit, style, slash, quad, layout, height }: { fit: AeroFit; style: TipStyle; slash?: boolean; quad?: boolean; layout?: "center-quad"; height?: number }) {
   const spots = useMemo(() => {
     if (fit.tips?.length) return fit.tips;
+    if (layout === "center-quad" && height) {
+      const y = height * 0.35, z = fit.rear - 0.045, r = 0.048;
+      return [-0.17, -0.06, 0.06, 0.17].map((x) => ({ x, y, z, rx: r, ry: r }));
+    }
     // no openings found (hidden or exotic tips): a pair of tips at the lower bumper corners
     const x = Math.max(0.28, fit.diffHalf * 0.72), y = fit.diffY + 0.07, z = fit.rear - 0.02;
     const r = 0.045;
     return quad
       ? [-x - 0.06, -x + 0.06, x - 0.06, x + 0.06].map((xx) => ({ x: xx, y, z, rx: r, ry: r }))
       : [-x, x].map((xx) => ({ x: xx, y, z, rx: r * 1.15, ry: r * 1.15 }));
-  }, [fit, quad]);
+  }, [fit, quad, layout, height]);
 
   const geo = useMemo(() => {
     // double-wall tip with a rolled lip (radius 1 → scaled per opening), outlet at +Y before rotation

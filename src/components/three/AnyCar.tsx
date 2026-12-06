@@ -11,7 +11,7 @@ import type { ModelAnalysis } from "@/lib/models";
 import { Aero } from "./Aero";
 import { CarAnalysis, analyzeCar } from "./analyze";
 import { Wheel3D } from "./Wheel3D";
-import { ExhaustTips, type TipStyle } from "./ExhaustTips";
+import { ExhaustTips, tipLayoutFor, type TipStyle } from "./ExhaustTips";
 import { useWheelLook, withNameHints, type WheelLook } from "@/lib/wheelPhoto";
 import type { Finish } from "@/lib/catalog";
 
@@ -414,6 +414,8 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
         {config.exhaust.system !== "stock" && (
           <ExhaustTips
             fit={a.fit}
+            layout={tipLayoutFor(url)}
+            height={a.size.height}
             style={(config.exhaust.tips === "stock" ? "polished" : config.exhaust.tips) as TipStyle}
             slash={/slash|angle|cut/i.test(String((config.partMeta?.["pick:exhaust"] as { name?: string } | undefined)?.name ?? ""))}
             quad={/quad|4[- ]tip|four/i.test(String((config.partMeta?.["pick:exhaust"] as { name?: string } | undefined)?.name ?? ""))}
