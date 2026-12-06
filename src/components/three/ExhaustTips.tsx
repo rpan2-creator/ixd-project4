@@ -87,12 +87,18 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
     g.updateWorldMatrix(true, false);
     const rc = new THREE.Raycaster();
     const out = spots.map((t) => {
-      const from = g.localToWorld(new THREE.Vector3(t.x, t.y, fit.rear + 1.5));
-      const to = g.localToWorld(new THREE.Vector3(t.x, t.y, fit.rear - 0.6));
-      rc.set(from, to.clone().sub(from).normalize());
-      rc.far = from.distanceTo(to);
-      const hit = rc.intersectObject(body, true).find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible);
-      return hit ? g.worldToLocal(hit.point.clone()).z : null;
+      // rays round the tip's rim (the centre looks down the pipe): the furthest-back hit is the factory tip's lip / bumper face
+      let best: number | null = null;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2, x = t.x + Math.cos(a) * t.rx * 0.95, y = t.y + Math.sin(a) * t.ry * 0.95;
+        const from = g.localToWorld(new THREE.Vector3(x, y, fit.rear + 1.5));
+        const to = g.localToWorld(new THREE.Vector3(x, y, fit.rear - 0.6));
+        rc.set(from, to.clone().sub(from).normalize());
+        rc.far = from.distanceTo(to);
+        const hit = rc.intersectObject(body, true).find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible);
+        if (hit) { const z = g.worldToLocal(hit.point.clone()).z; if (z < fit.rear + 0.12) best = Math.max(best ?? -99, z); }
+      }
+      return best;
     });
     setSnap(out);
   }, [spots, body, fit.rear]);
