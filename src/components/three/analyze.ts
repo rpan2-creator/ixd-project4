@@ -797,7 +797,9 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       if (g) g.push(t); else groups.push([t]);
     }
     const area = (g: typeof paired) => g.reduce((a, t) => a + t.rx * t.ry, 0);
-    const pick = groups.sort((a, b) => b.length - a.length || area(b) - area(a))[0] ?? [];
+    let pick = groups.sort((a, b) => b.length - a.length || area(b) - area(a))[0] ?? [];
+    // a lone centre opening next to corner pairs is a tow-hook / plate recess, not a tip
+    if (pick.some((t) => Math.abs(t.x) > 0.15)) pick = pick.filter((t) => Math.abs(t.x) > 0.04);
     // more than 6 "tips" means we were reading a grille, not pipes
     if (pick.length <= 6) tips.push(...pick.sort((a, b) => b.rx * b.ry - a.rx * a.ry).slice(0, 4).sort((a, b) => a.x - b.x));
   }
