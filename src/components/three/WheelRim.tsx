@@ -126,7 +126,7 @@ export function WheelRim({ url, dia, width, finish, flip = false, onKeepTire }: 
       const src = mt as THREE.MeshStandardMaterial;
       const hsl = { h: 0, s: 0, l: 0 };
       src.color?.getHSL(hsl);
-      if (hsl.l < 0.06 && (src.metalness ?? 0) < 0.3) continue; // black rubber-ish bits
+      if (hsl.l < 0.06 && (src.metalness ?? 0) < 0.3 && (src.roughness ?? 1) >= 0.45) continue; // black rubber-ish bits (glossy black is the rim's own paint: it takes the finish)
       const c = new THREE.MeshPhysicalMaterial();
       if (src.isMeshStandardMaterial) THREE.MeshStandardMaterial.prototype.copy.call(c, src);
       c.map = null;
