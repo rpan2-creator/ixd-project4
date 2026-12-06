@@ -161,6 +161,46 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
     if (isPlane || (JUNK_RE.test(m.name) && !WHEEL_RE.test(m.name) && flat[0] < maxDim * 0.05)) hide(m);
   }
 
+  // ── 0b. "tuning pack" files ship every kit variant switched on at once (stock + carbon + gold trim,
+  // three bumpers, two sets of fenders...). Keep one variant of each part — the factory one — so the
+  // car looks like the real car, and so our parts are not drawn on top of someone else's kit.
+  {
+    const vis = visibleMeshes(raw);
+    const TUNER = /^(keyvany|manhart|mansory|liberty|lbwk|lb_|wb_|widebody|rocket_?bunny|pandem|novitec|hamann|schnitzer|prior_|zacoe|rowen|varis|vorsteiner|hycade|adro|robot_|darwin)/i;
+    const FIN = ["", "blk", "black", "p", "paint", "alu", "chrome", "comp", "cs", "sport", "dark", "wide", "cf", "carbon", "gold"];
+    const ADDON = /(spoiler|wing|lip|splitter|diffuser|canard|skirt)/i;
+    const partOf = (m: THREE.Mesh) => {
+      let n = m.name.replace(/_\d+$/, "");
+      for (const x of matsOf(m)) if (x?.name && n.endsWith(`_${x.name}`)) { n = n.slice(0, -(x.name.length + 1)); break; }
+      return n.replace(/\d+$/, "").replace(/_+$/, "");
+    };
+    const parts = vis.map((m) => ({ m, n: partOf(m) }));
+    const tunerN = parts.filter((p) => TUNER.test(p.n)).length;
+    const hiddenNames: string[] = [];
+    const drop = (m: THREE.Mesh, why: string) => { hide(m); hiddenNames.push(`${why}:${m.name}`); };
+    if (tunerN && tunerN < parts.length * 0.4) for (const p of parts) if (TUNER.test(p.n)) drop(p.m, "kit");
+    const groups = new Map<string, { m: THREE.Mesh; fin: string }[]>();
+    const finRe = new RegExp(`^(.*?)_(${FIN.filter(Boolean).join("|")})$`, "i");
+    for (const p of parts) {
+      if (p.m.userData.hidden) continue;
+      const mt = p.n.match(finRe);
+      const base = (mt ? mt[1] : p.n).toLowerCase(), fin = mt ? mt[2].toLowerCase() : "";
+      const g = groups.get(base) ?? [];
+      g.push({ m: p.m, fin });
+      groups.set(base, g);
+    }
+    for (const [base, g] of groups) {
+      const fins = [...new Set(g.map((x) => x.fin))];
+      if (fins.length >= 2) {
+        const keep = fins.sort((a2, b2) => FIN.indexOf(a2) - FIN.indexOf(b2))[0];
+        for (const x of g) if (x.fin !== keep) drop(x.m, "variant");
+      } else if ((fins[0] === "cf" || fins[0] === "carbon" || fins[0] === "wide") && ADDON.test(base) && g.length <= 4) {
+        for (const x of g) drop(x.m, "addon");
+      }
+    }
+    if (typeof window !== "undefined") (window as unknown as { __variantsHidden?: string[] }).__variantsHidden = hiddenNames;
+  }
+
   // stray parts far from the car (logos, lights, cameras left in the scene)
   {
     const vis = visibleMeshes(raw);
@@ -786,12 +826,21 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
       if (mt.color && !paintSet0.has(mt)) { mt.color.getHSL(hsl); if (hsl.s > 0.5 && hsl.l > 0.1 && (hsl.h < 0.05 || hsl.h > 0.93)) return true; }
       return false;
     };
+    // only what can be seen from behind, low down: a much smaller set to raycast
+    const yTop = box.min.y + H * 0.5;
+    const rearBody = body.filter((m) => { const bb = meshBox(m); return bb.max.z > rear - 0.7 && bb.min.y < yTop; });
+    for (const m of rearBody) {
+      if (triCount(m) < 300) continue;
+      const g = m.geometry as THREE.BufferGeometry & { boundsTree?: unknown; computeBoundsTree?: typeof computeBoundsTree };
+      if (!g.boundsTree) { g.computeBoundsTree = computeBoundsTree; try { g.computeBoundsTree(); } catch { continue; } }
+      m.raycast = acceleratedRaycast;
+    }
     ray.firstHitOnly = true;
     const depth = new Float32Array(nx * ny).fill(9);
     const bad = new Uint8Array(nx * ny);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       ray.set(new THREE.Vector3(xs[i], ys[j], rear + 1), back); ray.far = 20;
-      const h = ray.intersectObjects(body, false)[0];
+      const h = ray.intersectObjects(rearBody, false)[0];
       if (!h) continue;
       depth[j * nx + i] = rear - h.point.z;
       if (isBad(h.object, h.face?.materialIndex)) bad[j * nx + i] = 1;
