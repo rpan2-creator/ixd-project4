@@ -25,7 +25,7 @@ const SIDE = {
   left: { url: `${CDN}7d3b9ae0f8014d58a9e8547b5c29aef9.glb`, hex: "#a9adb3", hints: undefined },
   right: { url: `${CDN}ab5cb316fba1425ab5ed38661ecb0c27.glb`, hex: "#14161a", hints: { paint: ["m4car_body1.006", "m4car_bodykit1.006", "m4car_hood1.006"] } },
 };
-const HERO_CFG: BuildConfig = { ...STOCK, wheel: { id: "vossen-hf5", dia: 19, finish: "black" }, height: "springs", aero: { ...STOCK.aero, lip: true, skirts: true, diffuser: true, trim: "carbon" } };
+const HERO_CFG: BuildConfig = { ...STOCK, paint: { color: "hex:#9f111a|Torch Red", finish: "gloss", method: "paint" }, wheel: { id: "vossen-hf5", dia: 19, finish: "black" }, height: "springs", aero: { ...STOCK.aero, lip: true, skirts: true, diffuser: true, trim: "carbon" } };
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 /** Hand-picked real build photos from the cases library. */
@@ -155,7 +155,6 @@ function Hero({ start }: { start: { href: string; label: string } }) {
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <motion.div className="absolute inset-0">
           <MyCarScene sceneRef={cam} forCar={HERO} config={HERO_CFG} className="h-full w-full" mode="hero" initial="heroLine" fov={30} scrollZoom={false} interactive={false}>
-            <HeadlightsOn />
             <SideCar {...SIDE.left} x={-3.5} z={1.3} ry={0.16} />
             <SideCar {...SIDE.right} x={3.5} z={1.3} ry={-0.16} />
           </MyCarScene>

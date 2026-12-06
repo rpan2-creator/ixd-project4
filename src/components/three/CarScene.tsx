@@ -113,6 +113,8 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
     // far enough back to see the whole tail around the tips (the part strip covers the lower screen)
     return { pos: [box.min.x + wid * 0.2 - 0.8, ey + 0.3, ez + 3.4], target: [box.min.x + wid * 0.32, ey + 0.16, ez - 0.2] };
   };
+  // dev / QA hook: lets a reviewer frame any part from the console
+  useEffect(() => { if (typeof window !== "undefined" && mode === "studio") (window as unknown as { __cam?: unknown }).__cam = { look: (p: [number, number, number], t: [number, number, number]) => cc.current?.setLookAt(...p, ...t, false) }; }, [mode]);
   useImperativeHandle(ref, () => ({
     goto: (p) => {
       const c = adapt(p);
@@ -169,7 +171,9 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
           ))}
           <Lightformer form="rect" intensity={4} position={[-6, 1.5, 0]} rotation-y={Math.PI / 2} scale={[14, 0.4, 1]} />
           <Lightformer form="rect" intensity={4} position={[6, 1.5, 0]} rotation-y={-Math.PI / 2} scale={[14, 0.4, 1]} color={mode === "night" ? "#ff7a3a" : "#ffffff"} />
-          <Lightformer form="rect" intensity={2} position={[0, 1, -8]} scale={[12, 2, 1]} />
+          {/* the wall behind the camera: on the line-up hero it flattened the front into a cut-out, so it is only a faint fill there */}
+          <Lightformer form="rect" intensity={mode === "hero" ? 0.35 : 2} position={[0, 1, -8]} scale={[12, 2, 1]} />
+          {mode === "hero" && <Lightformer form="rect" intensity={5} position={[-5, 3.5, -4]} rotation-y={Math.PI / 4} scale={[3, 5, 1]} />}
           <Lightformer form="rect" intensity={2} position={[0, 1, 8]} rotation-y={Math.PI} scale={[12, 2, 1]} color={mode === "night" ? "#ff5a1f" : "#ffffff"} />
           <Lightformer form="ring" color={mode === "night" ? "#ff5a1f" : "#cfd8ff"} intensity={mode === "night" ? 8 : 3} scale={6} position={[-10, 4, -12]} target={[0, 0, 0]} />
         </Environment>
