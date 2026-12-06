@@ -11,7 +11,8 @@ import type { ModelAnalysis } from "@/lib/models";
 import { Aero } from "./Aero";
 import { CarAnalysis, analyzeCar } from "./analyze";
 import { Wheel3D } from "./Wheel3D";
-import { ExhaustTips, tipLayoutFor, type TipStyle } from "./ExhaustTips";
+import { ExhaustTips, tipLayoutFor } from "./ExhaustTips";
+import { exhaustLook } from "@/lib/exhaustSpec";
 import { useWheelLook, withNameHints, type WheelLook } from "@/lib/wheelPhoto";
 import type { Finish } from "@/lib/catalog";
 
@@ -296,6 +297,8 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   const finish = wheel?.finishes.find((f) => f.id === config.wheel?.finish) ?? wheel?.finishes[0];
   const cal = caliperHex(config);
   const ae = config.aero;
+  const exPick = config.partMeta?.["pick:exhaust"] as { name?: string; brand?: string } | undefined;
+  const exLook = useMemo(() => exhaustLook(exPick?.name ?? `${config.exhaust.system} ${config.exhaust.tips} tips`, exPick?.brand ?? "", config.exhaust.tips), [exPick?.name, exPick?.brand, config.exhaust.system, config.exhaust.tips]);
   // factory calipers (when the factory wheels stay on) take the chosen caliper colour too
   const factoryCal = useMemo(() => {
     const out: { m: THREE.MeshStandardMaterial; c: THREE.Color }[] = [];
@@ -412,14 +415,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
           <primitive object={root} />
         </group>
         {config.exhaust.system !== "stock" && (
-          <ExhaustTips
-            fit={a.fit}
-            layout={tipLayoutFor(url)}
-            height={a.size.height}
-            style={(config.exhaust.tips === "stock" ? "polished" : config.exhaust.tips) as TipStyle}
-            slash={/slash|angle|cut/i.test(String((config.partMeta?.["pick:exhaust"] as { name?: string } | undefined)?.name ?? ""))}
-            quad={/quad|4[- ]tip|four/i.test(String((config.partMeta?.["pick:exhaust"] as { name?: string } | undefined)?.name ?? ""))}
-          />
+          <ExhaustTips fit={a.fit} layout={tipLayoutFor(url)} height={a.size.height} look={exLook} />
         )}
         <Aero lip={ae.lip} skirts={ae.skirts} diffuser={ae.diffuser} wing={ae.wing} fit={a.fit} finish={aeroFinish} paint={mats.paint[0]?.mat} keys={{ lip: ae.picks?.lip, skirts: ae.picks?.skirts, diffuser: ae.picks?.diffuser, wing: ae.picks?.wing }} specs={aeroSpecs.specs} finishes={aeroSpecs.finishes} />
       </group>

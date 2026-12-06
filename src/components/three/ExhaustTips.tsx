@@ -2,8 +2,10 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import type { AeroFit } from "./analyze";
+import type { ExhaustLook, TipFinish } from "@/lib/exhaustSpec";
 
-/* Aftermarket exhaust tips, drawn into this car's own tip openings (found by analyzeCar). */
+/* Aftermarket exhaust tips, drawn into this car's own tip openings (found by analyzeCar). The tip's
+   size, count, shape and finish come from the chosen product, so two systems never look alike. */
 
 let tiTex: THREE.CanvasTexture | null = null;
 function titaniumTexture() {
@@ -12,69 +14,98 @@ function titaniumTexture() {
   c.width = 4; c.height = 256;
   const g = c.getContext("2d")!;
   const gr = g.createLinearGradient(0, 0, 0, 256);
-  // heat-blued titanium: straw → gold → violet → blue toward the outlet
-  gr.addColorStop(0, "#9da3ab"); gr.addColorStop(0.35, "#c9a86a"); gr.addColorStop(0.55, "#8a5bb0"); gr.addColorStop(0.75, "#3f5fc0"); gr.addColorStop(1, "#6fa0d8");
+  gr.addColorStop(0, "#9da3ab"); gr.addColorStop(0.3, "#c9a86a"); gr.addColorStop(0.5, "#8a5bb0"); gr.addColorStop(0.72, "#3f5fc0"); gr.addColorStop(1, "#6fa0d8");
   g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
   tiTex = new THREE.CanvasTexture(c);
   tiTex.colorSpace = THREE.SRGBColorSpace;
   return tiTex;
 }
-
-export type TipStyle = "polished" | "black" | "titanium" | "carbon";
+let cfTex: THREE.CanvasTexture | null = null;
+function carbonTexture() {
+  if (cfTex || typeof document === "undefined") return cfTex;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? "#2a2b30" : "#141519"; g.fillRect(x * 8, y * 8, 8, 8); }
+  cfTex = new THREE.CanvasTexture(c);
+  cfTex.wrapS = cfTex.wrapT = THREE.RepeatWrapping;
+  cfTex.repeat.set(10, 3);
+  cfTex.colorSpace = THREE.SRGBColorSpace;
+  return cfTex;
+}
+function mat(f: TipFinish) {
+  const m =
+    f === "black" ? new THREE.MeshPhysicalMaterial({ color: "#121316", metalness: 1, roughness: 0.18, clearcoat: 0.7 })
+    : f === "titanium" ? new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: titaniumTexture(), metalness: 1, roughness: 0.2 })
+    : f === "carbon" ? new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: carbonTexture(), metalness: 0.2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 })
+    : f === "chrome" ? new THREE.MeshPhysicalMaterial({ color: "#f6f7f9", metalness: 1, roughness: 0.03 })
+    : new THREE.MeshPhysicalMaterial({ color: "#d9dce1", metalness: 1, roughness: 0.12 });
+  m.side = THREE.DoubleSide;
+  return m;
+}
 
 /** where a car's factory tips are, for files whose tips can't be found in the mesh (modelled as flat decals) */
 const LAYOUTS: Record<string, "center-quad"> = { "2e8fa3f002974a689cacefbf341de651": "center-quad" }; // Corvette Z06
 export const tipLayoutFor = (url: string) => Object.entries(LAYOUTS).find(([k]) => url.includes(k))?.[1];
 
-export function ExhaustTips({ fit, style, slash, quad, layout, height }: { fit: AeroFit; style: TipStyle; slash?: boolean; quad?: boolean; layout?: "center-quad"; height?: number }) {
-  const spots = useMemo(() => {
-    if (fit.tips?.length) return fit.tips;
-    if (layout === "center-quad" && height) {
+type Spot = { x: number; y: number; z: number; rx: number; ry: number };
+
+export function ExhaustTips({ fit, look, layout, height }: { fit: AeroFit; look: ExhaustLook; layout?: "center-quad"; height?: number }) {
+  const spots = useMemo<Spot[]>(() => {
+    let s: Spot[];
+    if (fit.tips?.length) s = fit.tips;
+    else if (layout === "center-quad" && height) {
       const y = height * 0.35, z = fit.rear - 0.045, r = 0.048;
-      return [-0.17, -0.06, 0.06, 0.17].map((x) => ({ x, y, z, rx: r, ry: r }));
+      s = [-0.17, -0.06, 0.06, 0.17].map((x) => ({ x, y, z, rx: r, ry: r }));
+    } else {
+      const x = Math.max(0.28, fit.diffHalf * 0.72), y = fit.diffY + 0.07, z = fit.rear - 0.02;
+      s = [-x, x].map((xx) => ({ x: xx, y, z, rx: 0.05, ry: 0.05 }));
     }
-    // no openings found (hidden or exotic tips): a pair of tips at the lower bumper corners
-    const x = Math.max(0.28, fit.diffHalf * 0.72), y = fit.diffY + 0.07, z = fit.rear - 0.02;
-    const r = 0.045;
-    return quad
-      ? [-x - 0.06, -x + 0.06, x - 0.06, x + 0.06].map((xx) => ({ x: xx, y, z, rx: r, ry: r }))
-      : [-x, x].map((xx) => ({ x: xx, y, z, rx: r * 1.15, ry: r * 1.15 }));
-  }, [fit, quad, layout, height]);
+    // a quad system on a car whose openings read as one per side: two tips side by side in each
+    if (look.count === 4 && s.length === 2) {
+      s = s.flatMap((t) => { const r = Math.min(t.ry, 0.05); const off = r * 1.12; return [{ ...t, x: t.x - off, rx: r, ry: r }, { ...t, x: t.x + off, rx: r, ry: r }]; });
+    }
+    if (look.count === 2 && s.length === 4) {
+      // a dual system: one bigger tip per side, centred on each pair
+      const L = s.filter((t) => t.x < 0), R = s.filter((t) => t.x >= 0);
+      s = [L, R].filter((g) => g.length).map((g) => ({ x: g.reduce((a, t) => a + t.x, 0) / g.length, y: g[0].y, z: Math.max(...g.map((t) => t.z)), rx: Math.max(...g.map((t) => t.rx)) * 1.3, ry: Math.max(...g.map((t) => t.ry)) * 1.2 }));
+    }
+    return s.map((t) => {
+      // the product's own tip size when it has one; otherwise just over the factory opening
+      const r = look.dia ? look.dia / 2 : Math.max(0.042, Math.min(0.06, Math.max(t.rx, t.ry) * 1.08));
+      const oval = look.shape === "oval" || t.rx / Math.max(0.001, t.ry) > 1.6;
+      return { ...t, rx: oval ? Math.max(r, t.rx * 1.06) : r, ry: oval ? Math.max(r * 0.62, t.ry * 1.06) : r };
+    });
+  }, [fit, layout, height, look.count, look.dia, look.shape]);
 
   const geo = useMemo(() => {
-    // double-wall tip with a rolled lip (radius 1 → scaled per opening), outlet at +Y before rotation
-    const L = 0.11;
-    const pts: [number, number][] = [[0.8, -L], [0.8, -0.004], [0.84, 0.006], [0.94, 0.012], [1.02, 0.008], [1.06, -0.004], [1.04, -0.02], [1.0, -L]];
-    const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 48);
-    if (slash) {
-      // slash-cut: the outlet face is angled (longer at the bottom)
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > -0.03) p.setY(i, y + p.getZ(i) * -0.05); }
-      g.computeVertexNormals();
+    const L = 0.13;
+    const lip = look.shape === "rolled" ? [[0.84, 0.0], [0.92, 0.014], [1.03, 0.012], [1.07, -0.002], [1.05, -0.018]] : look.shape === "akra" ? [[0.86, 0.0], [0.9, 0.004], [1.0, 0.004], [1.04, -0.004]] : [[0.86, 0.0], [0.95, 0.006], [1.02, 0.004], [1.04, -0.006]];
+    const pts: [number, number][] = [[0.84, -L], ...(lip as [number, number][]), [1.03, -L]];
+    const outer = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 56);
+    if (look.shape === "slash") {
+      const p = outer.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > -0.04) p.setY(i, y - 0.06 + (p.getZ(i) + 1) * 0.035); }
+      outer.computeVertexNormals();
     }
-    g.rotateX(Math.PI / 2); // outlet → +Z (rear)
-    const inner = new THREE.CylinderGeometry(0.78, 0.78, 0.004, 40);
+    outer.rotateX(Math.PI / 2);
+    // inner liner (Akrapovič / Capristo: titanium inner inside a carbon sleeve; others: double wall)
+    const inner = new THREE.LatheGeometry([[0.7, -L], [0.7, -0.012], [0.76, -0.004], [0.8, -0.014], [0.8, -L]].map(([r, y]) => new THREE.Vector2(r, y)), 48);
     inner.rotateX(Math.PI / 2);
-    inner.translate(0, 0, -0.05);
-    return { g, inner };
-  }, [slash]);
+    const soot = new THREE.CircleGeometry(0.7, 32);
+    soot.translate(0, 0, -0.06);
+    return { outer, inner, soot };
+  }, [look.shape]);
 
-  const mats = useMemo(() => {
-    const m =
-      style === "black" ? new THREE.MeshPhysicalMaterial({ color: "#16171a", metalness: 1, roughness: 0.2, clearcoat: 0.6 })
-      : style === "titanium" ? new THREE.MeshPhysicalMaterial({ color: "#ffffff", map: titaniumTexture(), metalness: 1, roughness: 0.22 })
-      : style === "carbon" ? new THREE.MeshPhysicalMaterial({ color: "#1d1e22", metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 })
-      : new THREE.MeshPhysicalMaterial({ color: "#f2f3f5", metalness: 1, roughness: 0.06 });
-    m.side = THREE.DoubleSide;
-    return { tip: m, soot: new THREE.MeshStandardMaterial({ color: "#050505", roughness: 1 }) };
-  }, [style]);
+  const mats = useMemo(() => ({ outer: mat(look.finish), inner: mat(look.inner ?? (look.finish === "carbon" ? "titanium" : look.finish)), soot: new THREE.MeshStandardMaterial({ color: "#040404", roughness: 1, side: THREE.DoubleSide }) }), [look.finish, look.inner]);
 
   return (
     <group>
       {spots.map((t, i) => (
-        <group key={i} position={[t.x, t.y, t.z + 0.028]} scale={[Math.max(0.04, t.rx * 1.06), Math.max(0.04, t.ry * 1.06), 1]}>
-          <mesh geometry={geo.g} material={mats.tip} castShadow />
-          <mesh geometry={geo.inner} material={mats.soot} />
+        <group key={i} position={[t.x, t.y, t.z + look.protrude]} scale={[t.rx, t.ry, 1]}>
+          <mesh geometry={geo.outer} material={mats.outer} castShadow />
+          <mesh geometry={geo.inner} material={mats.inner} />
+          <mesh geometry={geo.soot} material={mats.soot} />
         </group>
       ))}
     </group>

@@ -4,10 +4,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Play, Sparkles, X } from "lucide-react";
-import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, TINTS, CALIPERS, EXHAUSTS, type Category } from "@/lib/catalog";
+import { AERO_PRODUCTS, TIRES, WHEELS, aeroFor, makePaints, PAINTS, TINTS, type Category } from "@/lib/catalog";
 import { BuildConfig, FIT_COLOR, STOCK, usd, wheelFit } from "@/lib/build";
 import { useSpec, useStore } from "@/lib/store";
-import { CARBON_PARTS, POWER_MODS, engineFor } from "@/lib/power";
+import { CARBON_PARTS } from "@/lib/power";
 import { WheelThumb } from "@/components/RimIcon";
 import { specFor, wingStyleOf, type AeroSpecs, type DiffSpec, type LipSpec, type SkirtSpec, type WingSpec } from "@/lib/aeroSpec";
 import type { CamPreset } from "@/components/three/cams";
@@ -174,6 +174,14 @@ function thumbHex(fs: { hex: string }[]) {
   const best = [...fs].sort((a, b) => lum(b.hex) - lum(a.hex))[0]?.hex ?? "#8a8d93";
   return lum(best) < 0.32 ? "#6a6d73" : best;
 }
+const XPEL_IMG = "https://brand.xpel.com/transform/e9831657-ad73-4a10-b008-dda8f7665e1f/2023-Porsche-911-Carrera-Black-HTX-XRP-WC-17-png?io=transform:fill,width:600,height:480&format=webp&quality=85";
+const RACK = "https://cfc7329ad537523a5de1-b21544d490ba797ec9de9d17e947de3d.ssl.cf1.rackcdn.com/";
+const G2_KITS = [
+  { id: "red", name: "Red", img: `${RACK}g2-brake-caliper-paint-kit-red_e9779da1.jpg`, url: "https://lmr.com/item/LRS-G2160/Brake-Caliper-Paint-Kit-Red" },
+  { id: "yellow", name: "Yellow", img: `${RACK}brake-caliper-paint-kit-yello_d759d8f0.jpg`, url: "https://lmr.com/item/LRS-G2161/Brake-Caliper-Paint-Kit-Yellow" },
+  { id: "blue", name: "Blue", img: `${RACK}g2-grabber-hawkins-blue-brake_64c268ee.jpg`, url: "https://lmr.com/item/LRS-G2172/g2-brake-caliper-paint-kit-grabber-blue-g2172" },
+  { id: "black", name: "Black", img: `${RACK}g2-brake-caliper-paint-kit-black_516c0acb.jpg`, url: "https://lmr.com/item/LRS-G2164/Brake-Caliper-Paint-Kit-Black" },
+] as const;
 const LOGO_IMG = /logo|placeholder|no[-_]?image|favicon|icon|badge|banner|bogo|_W_|\.svg(\?|$)/i;
 function useParts(cat: Category | null) {
   const car = useStore((s) => s.car);
@@ -221,7 +229,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
         const by = (d: string) => WHEELS.find((w) => w.design === d);
         return (/mesh|\blm\b|ch-r|ci-r|\brs\b|cross|lattice|y-spoke/.test(n) && by("mesh")) || (/te37|6-spoke|six|\b6\b/.test(n) && by("six")) || (/10-spoke|multi|ff04|ff10|sm-10|ten/.test(n) && by("multi10")) || (/split|twin|double/.test(n) && by("split5")) || (/7-spoke|seven|ec-7/.test(n) && by("seven")) || (/5-spoke|five|57/.test(n) && by("y5")) || WHEELS.find((w) => w.brand.toLowerCase() === brand.toLowerCase()) || by("split5") || WHEELS[0];
       };
-      const photo: Item[] = (parts ?? []).filter((p) => p.fit !== "no" && !p.universal && p.image && !/front only|rear only/i.test(p.name)).map((p) => {
+      const photo: Item[] = (parts ?? []).filter((p) => p.fit === "fits" && !p.universal && p.image && !/front only|rear only/i.test(p.name)).map((p) => {
         const w = nearest(p.name, p.brand);
         const named = Number(p.name.match(/\b(1[5-9]|2[0-4])\s?(?:x|["″]|-?inch|in\b)/i)?.[1] ?? 0);
         const dia = named || (spec ? Math.max(spec.oe.dia, w.sizes.reduce((a, b) => (Math.abs(b - spec.oe.dia) < Math.abs(a - spec.oe.dia) ? b : a))) : w.sizes[0]);
@@ -253,7 +261,7 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
     if (tab.kind === "carbon") {
       return {
         items: CARBON_PARTS.map((cp) => {
-          const brandParts = (parts ?? []).filter((p) => p.render?.carbon === cp.id && p.fit !== "no");
+          const brandParts = (parts ?? []).filter((p) => p.render?.carbon === cp.id && p.fit === "fits");
           const hero = brandParts.find((p) => p.image) ?? brandParts[0];
           return {
             id: cp.id, brand: hero?.brand ?? "Carbon", name: cp.name, image: hero?.image, low: cp.price[0], high: cp.price[1], fit: hero ? fitOf(hero) : ("universal" as const), effect: cp.weight, url: hero?.url, drawn: true,
@@ -287,64 +295,38 @@ export function useTabItems(tab: Tab | null): { items: Item[] | null; hidden: nu
           return slot === "wing" ? { ...c, aero: { ...c.aero, picks, wing: "none" } } : { ...c, aero: { ...c.aero, picks, [slot]: false } };
         },
       }; };
-      const fromLib = lib.filter((p) => p.fit !== "no").map((p) => mk(p.id, p.brand, p.name, p.price_from, p.price_to, fitOf(p), p.render?.wing, { image: p.image, url: p.url, fitNote: p.fit_note }, p));
+      const fromLib = lib.filter((p) => p.fit === "fits").sort((a, b) => Number(!!b.image) - Number(!!a.image)).map((p) => mk(p.id, p.brand, p.name, p.price_from, p.price_to, fitOf(p), p.render?.wing, { image: p.image, url: p.url, fitNote: p.fit_note }, p));
       const builtIn = aeroFor(car?.make, car?.model).filter((p) => p.slot === slot).map((p) => mk(p.id, p.brand, p.name, p.price[0], p.price[1], "universal", p.wing, { url: p.url, fitNote: p.note ?? "Generic style reference — not a product listed for your exact car. Check the brand for a model-specific version." }));
-      return { items: [...fromLib, ...builtIn], hidden };
+      // real products made for this car first; generic style references only when there are none
+      return { items: fromLib.length >= 2 ? fromLib : [...fromLib, ...builtIn], hidden: hidden + lib.filter((p) => p.fit === "check").length };
     }
     // library categories
     const all = parts ?? [];
-    const hidden = all.filter((p) => p.fit === "no").length;
+    const hidden = all.filter((p) => p.fit !== "fits").length;
     // window film is cut to your glass by the installer, so every shade fits every car
     const shades: Item[] = tab.cat === "tint" ? TINTS.filter((t) => t.id !== "none").map((t) => ({
-      id: `tint-${t.id}`, brand: "Ceramic film", name: t.name, low: t.price[0], high: t.price[1], fit: "fits" as const, drawn: true,
+      id: `tint-${t.id}`, brand: "XPEL", name: `PRIME XR PLUS ceramic tint ${t.vlt}%`, image: XPEL_IMG, low: t.price[0], high: t.price[1], fit: "fits" as const, drawn: true, url: "https://xpel.com/products/window-film/automotive-window-tint",
       fitNote: "Cut by the installer for your exact glass", effect: t.vlt! <= 20 ? "Privacy shade · blocks ≈ 99% UV and most heat" : "Light shade · blocks ≈ 99% UV and much of the heat",
-      visual: <span className="flex h-full w-full items-center justify-center" style={{ background: `linear-gradient(135deg, rgba(20,22,26,${1 - t.vlt! / 100}) 0%, rgba(20,22,26,${Math.max(0.05, 0.85 - t.vlt! / 100)}) 100%), #dfe6ee` }}><span className="rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-semibold text-black">{t.vlt}% VLT</span></span>,
       on: (c) => c.tint === t.id && !c.partMeta?.["pick:tint"],
       apply: (c) => { const pm = { ...(c.partMeta ?? {}) }; delete pm["pick:tint"]; return { ...c, tint: t.id, partMeta: pm }; },
       remove: (c) => ({ ...c, tint: "none" }),
     })) : [];
     // caliper colour fits every car; a big brake kit is ordered as the version made for this car
     const brakes: Item[] = tab.cat === "brakes" ? [
-      ...CALIPERS.filter((k) => k.id !== "stock").map((k) => ({
-        id: `cal-${k.id}`, brand: "Caliper paint", name: `${k.name} calipers`, low: 250, high: 600, fit: "fits" as const, drawn: true,
-        fitNote: "Painted or covered on your factory calipers", effect: "Looks only — braking unchanged",
-        visual: <span className="flex h-full w-full items-center justify-center bg-[#e9eaec]"><span className="h-14 w-10 rounded-[10px] shadow-inner" style={{ background: k.hex }} /></span>,
+      ...G2_KITS.map((k) => ({
+        id: `cal-${k.id}`, brand: "G2", name: `Brake caliper paint kit — ${k.name}`, image: k.img, url: k.url, low: 80, high: 95, fit: "fits" as const, drawn: true,
+        fitNote: "Brush-on epoxy for your factory calipers — no removal needed", effect: "Looks only — braking unchanged · ≈ 950 °F rated",
         on: (c: BuildConfig) => c.brakes.caliper === k.id, apply: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, caliper: k.id } }), remove: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, caliper: "stock" } }),
       })),
-      ...(spec ? [{
+      ...(spec && !all.some((p) => p.fit === "fits" && /big brake|bbk|piston/i.test(p.name)) ? [{
         id: "bbk-generic", brand: "Big brake kit", name: `6-piston front kit for the ${spec.make} ${spec.model}`, low: 2600, high: 4200, fit: "fits" as const, drawn: true,
         fitNote: `Ordered as the ${spec.make} ${spec.model} ${spec.gen} kit — confirm wheel clearance with the seller`, effect: "Bigger rotors · less fade on track",
         visual: <span className="flex h-full w-full items-center justify-center bg-[#e9eaec] text-[11px] font-semibold uppercase tracking-wider text-black/45">6-piston</span>,
         on: (c: BuildConfig) => c.brakes.bbk, apply: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, bbk: true, caliper: c.brakes.caliper === "stock" ? "red" : c.brakes.caliper } }), remove: (c: BuildConfig) => ({ ...c, brakes: { ...c.brakes, bbk: false } }),
       } as Item] : []),
     ] : [];
-    // exhaust: the car-specific system in each common spec, so the tips on the 3D car change with the pick
-    const exhaustOpts: Item[] = tab.cat === "exhaust" && spec ? ([
-      ["catback", "polished", "Valved stainless cat-back · polished tips"],
-      ["catback", "black", "Valved stainless cat-back · black-chrome tips"],
-      ["titanium", "titanium", "Titanium cat-back · burnt titanium tips"],
-      ["axleback", "carbon", "Axle-back · carbon-wrapped tips"],
-    ] as const).map(([sys, tips, name]) => {
-      const o = EXHAUSTS.find((x) => x.id === sys)!;
-      return {
-        id: `exh-${sys}-${tips}`, brand: `${spec.make} ${spec.model}`, name, low: o.price[0], high: o.price[1], fit: "fits" as const, drawn: true,
-        fitNote: `Ordered as the ${spec.make} ${spec.model} ${spec.gen} system`, effect: o.note ?? null,
-        visual: <span className="flex h-full w-full items-center justify-center gap-2 bg-[#e9eaec]">{[0, 1].map((k) => <span key={k} className="h-9 w-9 rounded-full border-[5px]" style={{ borderColor: tips === "polished" ? "#d9dce1" : tips === "black" ? "#1b1c1f" : tips === "titanium" ? "#6b5aa8" : "#2a2b2f", background: "#111" }} />)}</span>,
-        on: (c: BuildConfig) => c.exhaust.system === sys && c.exhaust.tips === tips && !c.partMeta?.["pick:exhaust"],
-        apply: (c: BuildConfig) => { const pm = { ...(c.partMeta ?? {}) }; delete pm["pick:exhaust"]; return { ...c, exhaust: { ...c.exhaust, system: sys, tips }, partMeta: pm }; },
-        remove: (c: BuildConfig) => ({ ...c, exhaust: { ...c.exhaust, system: "stock", tips: "stock" } }),
-      } as Item;
-    }) : [];
-    // engine: the generic power mods that apply to this engine type, each priced as the car-specific part
-    const eng = engineFor(car?.make, car?.model);
-    const engineOpts: Item[] = tab.cat === "engine" && spec && !eng?.ev ? POWER_MODS.filter((m) => (eng?.turbo === false ? !m.turboOnly : true) && m.id !== "turbo").map((m) => ({
-      id: `pm-${m.id}`, brand: m.brands.split(" · ")[0], name: `${m.name} for the ${spec.make} ${spec.model}`, low: m.price[0], high: m.price[1], fit: "fits" as const, drawn: false,
-      fitNote: `Ordered as the ${spec.make} ${spec.model} ${spec.gen} part · ${m.note}`, effect: m.what,
-      visual: <span className="flex h-full w-full items-center justify-center bg-[#e9eaec] px-3 text-center text-[11px] font-semibold uppercase tracking-wider text-black/45">{m.name}</span>,
-      on: (c: BuildConfig) => (c.power ?? []).includes(m.id), apply: (c: BuildConfig) => ({ ...c, power: [...new Set([...(c.power ?? []), m.id])] }), remove: (c: BuildConfig) => ({ ...c, power: (c.power ?? []).filter((x) => x !== m.id) }),
-    } as Item)) : [];
     return {
-      items: [...shades, ...brakes, ...exhaustOpts, ...engineOpts, ...all.filter((p) => p.fit !== "no").map((p) => {
+      items: [...(all.some((p) => p.fit === "fits") ? [] : shades), ...brakes, ...all.filter((p) => p.fit === "fits").sort((a, b) => Number(!!b.image) - Number(!!a.image)).map((p) => {
         const eff = effectOf(tab.cat, p.name);
         const pick = `pick:${tab.cat}`, extra = `extra:${tab.cat}:${p.id}`;
         const mod = tab.cat === "engine" ? engineMod(p.name) : null;
