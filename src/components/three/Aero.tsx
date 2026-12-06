@@ -36,13 +36,14 @@ const along = (s: THREE.Shape, depth: number, center = true) => {
 
 export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = "carbon", paint, keys = {}, specs = {}, finishes = {} }: { finishes?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", AeroFinish>>; lip: boolean; skirts: boolean; diffuser: boolean; wing: WingStyle; fit?: AeroFit; finish?: AeroFinish; paint?: THREE.Material; keys?: Partial<Record<"lip" | "skirts" | "diffuser" | "wing", string>>; specs?: AeroSpecs }) {
   const mats = useMemo(() => {
-    const carbon = carbonMaterial(14);
+    const carbon = carbonMaterial(9);
     // carbon reads dark with a sharp clear-coat highlight; without this, upward faces mirror the softbox and look grey
-    carbon.color.set("#585960");
-    carbon.metalness = 0.08;
-    carbon.roughness = 0.45;
-    carbon.clearcoat = 0.5;
-    carbon.clearcoatRoughness = 0.15;
+    // a dark weave under a sharp, glossy clear coat: crisp highlights, no grey haze
+    carbon.color.set("#8a8c93");
+    carbon.metalness = 0;
+    carbon.roughness = 0.55;
+    carbon.clearcoat = 1;
+    carbon.clearcoatRoughness = 0.06;
     const matte = carbonMaterial(14);
     matte.map = null;
     matte.color.set("#0d0d0f");
@@ -61,7 +62,7 @@ export function Aero({ lip, skirts, diffuser, wing, fit = FERRARI_FIT, finish = 
   useFrame(() => {
     const env = scene.environment;
     if (!env || mats.carbon.envMap === env) return;
-    const set: [THREE.MeshStandardMaterial, number][] = [[mats.carbon, 0.08], [mats.matte, 0.05], [mats.gloss as THREE.MeshStandardMaterial, 0.14], [mats.metal, 0.5]];
+    const set: [THREE.MeshStandardMaterial, number][] = [[mats.carbon, 0.35], [mats.matte, 0.05], [mats.gloss as THREE.MeshStandardMaterial, 0.14], [mats.metal, 0.5]];
     for (const [m, k] of set) { m.envMap = env; m.envMapIntensity = k; m.needsUpdate = true; }
   });
   const paintDS = useMemo(() => { if (!paint) return undefined; const c = paint.clone(); c.side = THREE.DoubleSide; return c; }, [paint]);
@@ -485,18 +486,20 @@ function DiffFitted({ s, f, mat, lamp }: { s: DiffSpec; f: AeroFit; mat: THREE.M
     const d = s.depth;
     const sec: [number, number][] = [[-d, 0.004], [0.0, 0.004], [0.035, 0.03 + s.ramp * 0.08], [0.042, 0.02 + s.ramp * 0.08], [0.0, -0.012], [-d, -0.012]];
     const plate = sweep(sec, path);
-    const fh = s.finH * 0.6;
+    const fh = Math.min(0.065, s.finH * 0.5);
     const fin = new THREE.Shape();
     fin.moveTo(0, 0); fin.lineTo(d + 0.03, 0); fin.lineTo(d + 0.02, -fh); fin.lineTo(d * 0.3, -0.008); fin.closePath();
     const finG = new THREE.ExtrudeGeometry(fin, { depth: 0.007, bevelEnabled: false });
     finG.rotateY(-Math.PI / 2);
+    // strakes never run through a tailpipe
+    const clearOfTips = (x: number) => !(f.tips ?? []).some((t) => Math.abs(t.x - x) < t.rx + 0.035);
     const xs = Array.from({ length: s.fins }, (_, i) => {
       const x0 = path[0].p.x + 0.05, x1 = path[path.length - 1].p.x - 0.05;
       return s.fins === 1 ? 0 : x0 + ((x1 - x0) * i) / (s.fins - 1);
-    });
+    }).filter(clearOfTips);
     const at = (x: number) => path.reduce((b, pp) => (Math.abs(pp.p.x - x) < Math.abs(b.p.x - x) ? pp : b), path[0]);
     return { plate, finG, xs, at, light: new THREE.BoxGeometry(0.06, 0.035, 0.012) };
-  }, [s, f.rearProfile]);
+  }, [s, f.rearProfile, f.tips]);
   const mid = g.at(0);
   return (
     <group>
