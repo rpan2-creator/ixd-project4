@@ -12,7 +12,7 @@ import { Aero } from "./Aero";
 import { CarAnalysis, analyzeCar } from "./analyze";
 import { Wheel3D } from "./Wheel3D";
 import { ExhaustTips, type TipStyle } from "./ExhaustTips";
-import { useWheelLook, type WheelLook } from "@/lib/wheelPhoto";
+import { useWheelLook, withNameHints, type WheelLook } from "@/lib/wheelPhoto";
 import type { Finish } from "@/lib/catalog";
 
 /** the photo's colour as a wheel finish: bright = machined / silver, dark = gloss black, warm = bronze / gold */
@@ -174,7 +174,7 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
   const wheelModels = useWheelModels();
   // a wheel picked from a product photo: read its spokes + colour from the photo, so every brand looks like itself
   const photoPick = config.partMeta?.["pick:wheels"] as { image?: string | null; name?: string } | undefined;
-  const look = useWheelLook(photoPick?.image ?? null);
+  const look = withNameHints(useWheelLook(photoPick?.image ?? null), photoPick?.name);
   const rimModel = wheel && !photoPick?.image ? wheelModels[wheel.id] : undefined;
   const swap = !!wheel && a.canSwap;
 
