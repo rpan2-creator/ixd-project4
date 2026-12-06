@@ -82,7 +82,7 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
     }
     // a quad system on a car whose openings read as one per side: two tips side by side in each
     if (look.count === 4 && s.length === 2) {
-      s = s.flatMap((t) => { const r = Math.min(t.ry, 0.05); const off = r * 1.12; return [{ ...t, x: t.x - off, rx: r, ry: r }, { ...t, x: t.x + off, rx: r, ry: r }]; });
+      s = s.flatMap((t) => { const r = Math.min(t.ry, t.rx / 2.3 > 0.03 ? t.rx / 2.3 : t.ry, 0.05); const off = r * 1.18; return [{ ...t, x: t.x - off, rx: r, ry: r }, { ...t, x: t.x + off, rx: r, ry: r }]; });
     }
     if (look.count === 2 && s.length === 4) {
       // a dual system: one bigger tip per side, centred on each pair
@@ -143,7 +143,7 @@ export function ExhaustTips({ fit, look, layout, height, body }: { fit: AeroFit;
   const geo = useMemo(() => {
     const L = 0.16;
     const lip = look.shape === "rolled" ? [[0.84, 0.0], [0.92, 0.014], [1.03, 0.012], [1.07, -0.002], [1.05, -0.018]] : look.shape === "akra" ? [[0.86, 0.0], [0.9, 0.004], [1.0, 0.004], [1.04, -0.004]] : [[0.86, 0.0], [0.95, 0.006], [1.02, 0.004], [1.04, -0.006]];
-    const pts: [number, number][] = [[0.84, -L], ...(lip as [number, number][]), [1.03, -L]];
+    const pts: [number, number][] = [...(lip as [number, number][]), [1.03, -L]]; // outer skin only: the inside is the dark pipe, not a chrome tube
     const outer = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 56);
     if (look.shape === "slash") {
       const p = outer.attributes.position;
