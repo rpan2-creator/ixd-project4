@@ -12,6 +12,52 @@ import type { Finish, RimDesign } from "@/lib/catalog";
 
 const TIRE_R = 0.356;
 
+/* Procedural surface detail, drawn once per page.
+   Tyre: lathe UV runs u = around the wheel, v = across the profile (inner bead → tread → outer bead).
+   The bump map carries tread sipes and the moulded sidewall (rings, size marking, wear bars). */
+let tireTex: { bump: THREE.CanvasTexture; rough: THREE.CanvasTexture } | null = null;
+function tireTextures() {
+  if (tireTex || typeof document === "undefined") return tireTex;
+  const W = 2048, H = 256;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#808080"; x.fillRect(0, 0, W, H);
+  // sidewalls: fine concentric rings + a raised band near the rim
+  for (const [a, b] of [[0, 0.3], [0.7, 1]] as const) {
+    for (let y = a * H; y < b * H; y += 3) { x.fillStyle = (y / 3) % 2 ? "#7a7a7a" : "#858585"; x.fillRect(0, y, W, 1); }
+  }
+  x.fillStyle = "#9a9a9a"; x.fillRect(0, 0.08 * H, W, 4); x.fillRect(0, 0.92 * H - 4, W, 4);
+  // moulded markings on the outer sidewall (repeated around the tyre)
+  x.save(); x.fillStyle = "#a6a6a6"; x.font = "bold 22px Arial"; x.textBaseline = "middle";
+  for (let k = 0; k < 4; k++) { const ox = k * (W / 4); x.fillText("295/30 ZR20  (101Y)", ox + 40, 0.82 * H); x.fillText("RADIAL TUBELESS", ox + 300, 0.82 * H); }
+  x.restore();
+  // tread: lateral sipes between the circumferential grooves
+  for (let i = 0; i < W; i += 14) { x.fillStyle = "#5a5a5a"; x.fillRect(i, 0.34 * H, 3, 0.1 * H); x.fillRect(i + 7, 0.56 * H, 3, 0.1 * H); }
+  const bump = new THREE.CanvasTexture(c);
+  bump.wrapS = THREE.RepeatWrapping; bump.anisotropy = 8;
+  const r = document.createElement("canvas"); r.width = 512; r.height = 64;
+  const y = r.getContext("2d")!;
+  // tread is scuffed (rough), sidewalls keep a faint satin sheen
+  const g = y.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, "#c8c8c8"); g.addColorStop(0.3, "#c8c8c8"); g.addColorStop(0.33, "#f0f0f0"); g.addColorStop(0.67, "#f0f0f0"); g.addColorStop(0.7, "#c8c8c8"); g.addColorStop(1, "#c8c8c8");
+  y.fillStyle = g; y.fillRect(0, 0, 512, 64);
+  const rough = new THREE.CanvasTexture(r);
+  tireTex = { bump, rough };
+  return tireTex;
+}
+
+/* Brake disc: machined, concentric turning marks rather than a flat grey slab. */
+let discTex: THREE.CanvasTexture | null = null;
+function discTexture() {
+  if (discTex || typeof document === "undefined") return discTex;
+  const S = 512; const c = document.createElement("canvas"); c.width = S; c.height = S;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#777"; x.fillRect(0, 0, S, S);
+  for (let r = 60; r < S / 2; r += 1.5) { const v = 100 + Math.floor(Math.random() * 60); x.strokeStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.arc(S / 2, S / 2, r, 0, Math.PI * 2); x.stroke(); }
+  discTex = new THREE.CanvasTexture(c);
+  return discTex;
+}
+
 function tireGeometry(rimR: number, W: number) {
   const R = TIRE_R;
   const h = W / 2;
@@ -209,13 +255,22 @@ export function Wheel3D({
       face,
       lip,
       barrel: new THREE.MeshStandardMaterial({ color: new THREE.Color(finish.hex).multiplyScalar(0.55), metalness: 0.7, roughness: 0.5 }),
-      tire: new THREE.MeshStandardMaterial({ color: "#141416", roughness: 0.88, metalness: 0 }),
+      tire: (() => {
+        const t = tireTextures();
+        const m = new THREE.MeshPhysicalMaterial({ color: "#19191b", roughness: 0.9, metalness: 0, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color("#3a3a40") });
+        if (t) { m.bumpMap = t.bump; m.bumpScale = 1.2; m.roughnessMap = t.rough; }
+        return m;
+      })(),
       groove: new THREE.MeshStandardMaterial({ color: "#050506", roughness: 1 }),
       machined: new THREE.MeshPhysicalMaterial({ color: finish.lip ?? "#cfd3d8", metalness: 1, roughness: finish.lip ? 0.12 : 0.28, clearcoat: 0.5 }),
       dark: new THREE.MeshStandardMaterial({ color: "#0a0a0b", roughness: 0.7 }),
-      disc: new THREE.MeshStandardMaterial({ color: "#8a8d94", metalness: 0.85, roughness: 0.36, emissive: "#3a3c40", emissiveIntensity: 0.5 }),
-      // the wheel well is in deep shadow: a little self-light keeps painted calipers readable, like a studio fill light
-      cal: new THREE.MeshPhysicalMaterial({ color: caliper, metalness: 0.15, roughness: 0.32, clearcoat: 1, emissive: caliper, emissiveIntensity: 0.38 }),
+      disc: (() => {
+        const tx = discTexture();
+        // machined cast iron: metallic, mid-rough, concentric turning marks; a faint fill keeps it out of pure black in the well
+        return new THREE.MeshStandardMaterial({ color: "#9a9ca2", metalness: 0.9, roughness: 0.42, roughnessMap: tx ?? null, emissive: "#202124", emissiveIntensity: 0.6 });
+      })(),
+      // the wheel well is in deep shadow: a small fill keeps painted calipers readable without making them glow
+      cal: new THREE.MeshPhysicalMaterial({ color: caliper, metalness: 0.1, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, emissive: caliper, emissiveIntensity: 0.12 }),
       nut: new THREE.MeshStandardMaterial({ color: "#c9ccd1", metalness: 1, roughness: 0.2 }),
       cap: new THREE.MeshStandardMaterial({ color: "#111", metalness: 0.5, roughness: 0.3 }),
     };

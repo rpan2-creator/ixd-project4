@@ -234,6 +234,11 @@ export function AnyCar({ url, hints, config, tire, onReady, baseColor, baseFinis
         p.mat.map = p.map;
         p.mat.clearcoat = 1;
       }
+      // near-white paints read as a blown-out sheet under studio light: real white paint sits a few
+      // stops under pure white, so keep the base coat out of the clipping range
+      const hsl = { h: 0, s: 0, l: 0 };
+      p.mat.color.getHSL(hsl);
+      if (hsl.l > 0.82) p.mat.color.multiplyScalar(0.74);
       p.mat.needsUpdate = true;
     }
     const after = mats.paint[0]?.mat.color;
