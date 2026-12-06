@@ -99,7 +99,7 @@ export function VerusV1X({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Ma
   const zLE = f.deckZ - 0.16; // leading edge over the deck: the trailing edge lines up with the rear fascia
   const yW = f.deckY + (s.height ?? 0.3);
   const strutX = Math.min(0.42, half * 0.46);
-  const zBase = zLE - 0.2;
+  const zBase = zLE - 0.24;
 
   const ref = useRef<THREE.Group>(null);
   const scene = useThree((st) => st.scene);
@@ -144,15 +144,16 @@ export function VerusV1X({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Ma
     // vented end plate (wing-local z, y): tall, rounded front, deep below the element
     const L = CHORD;
     const ep = new THREE.Shape();
-    ep.moveTo(-0.04, -0.03);
-    ep.quadraticCurveTo(-0.045, 0.07, 0.03, 0.085);
-    ep.lineTo(L + 0.05, 0.105);
-    ep.quadraticCurveTo(L + 0.075, 0.1, L + 0.075, 0.08);
-    ep.lineTo(L + 0.07, -0.07);
-    ep.quadraticCurveTo(L + 0.06, -0.16, L * 0.62, -0.17);
-    ep.lineTo(0.06, -0.135);
-    ep.quadraticCurveTo(-0.035, -0.11, -0.04, -0.03);
-    for (let k = 0; k < 4; k++) ep.holes.push(slot(L * 0.48 + k * 0.045, -0.09 + k * 0.004, 0.075, 0.011, 1.15));
+    ep.moveTo(-0.03, -0.075);
+    ep.lineTo(-0.045, 0.045);
+    ep.quadraticCurveTo(-0.044, 0.062, -0.025, 0.064);
+    ep.lineTo(L + 0.035, 0.1);
+    ep.quadraticCurveTo(L + 0.05, 0.1, L + 0.05, 0.085);
+    ep.lineTo(L + 0.04, -0.06);
+    ep.quadraticCurveTo(L + 0.038, -0.078, L + 0.02, -0.08);
+    ep.lineTo(-0.012, -0.09);
+    ep.quadraticCurveTo(-0.028, -0.09, -0.03, -0.075);
+    for (let k = 0; k < 3; k++) ep.holes.push(slot(L * 0.62 + k * 0.04, -0.045, 0.05, 0.009, 1.2));
     const plate = slab(ep, 0.006, 0.0015);
     // where the swan necks bolt to the wing's top skin
     const at = 0.3;
@@ -166,37 +167,41 @@ export function VerusV1X({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Ma
   const necks = useMemo(() => {
     const [az, ay] = toGroup(geo.attach[0], geo.attach[1] + 0.006);
     return baseY.map((by) => {
-      // swan neck: rises from the deck mount, arcs over the leading edge and comes down onto the top skin
+      // machined upright, as Verus cut it: a pocketed triangular foot on the deck mount, then a
+      // slim swan neck that leans back, arcs over the leading edge and comes down onto the top skin
+      const n0 = new THREE.Vector2(zBase + 0.02, by + 0.14);
       const ctrl = [
-        new THREE.Vector2(zBase, by - 0.004),
-        new THREE.Vector2(zBase + 0.004, by + 0.09),
-        new THREE.Vector2(zBase + 0.03, ay - 0.03),
-        new THREE.Vector2(zBase + 0.09, ay + 0.085),
-        new THREE.Vector2(az - 0.03, ay + 0.095),
-        new THREE.Vector2(az + 0.005, ay + 0.055),
+        n0,
+        new THREE.Vector2(zBase + 0.045, ay - 0.02),
+        new THREE.Vector2(zBase + 0.1, ay + 0.07),
+        new THREE.Vector2(az - 0.03, ay + 0.088),
+        new THREE.Vector2(az + 0.005, ay + 0.052),
         new THREE.Vector2(az + 0.012, ay + 0.004),
       ];
       const curve = new THREE.SplineCurve(ctrl);
       const N = 90;
       const pts = curve.getSpacedPoints(N);
-      const width = (t: number) => (t < 0.18 ? 0.095 - (t / 0.18) * 0.045 : t < 0.8 ? 0.05 - ((t - 0.18) / 0.62) * 0.012 : 0.038 + ((t - 0.8) / 0.2) * 0.03);
+      const width = (t: number) => (t < 0.85 ? 0.046 : 0.046 + ((t - 0.85) / 0.15) * 0.014);
       const left: THREE.Vector2[] = [], right: THREE.Vector2[] = [];
       pts.forEach((p, i) => {
         const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N, i + 1)];
         const t = new THREE.Vector2().subVectors(b, a).normalize();
         const nrm = new THREE.Vector2(-t.y, t.x);
         const w = width(i / N) / 2;
-        left.push(p.clone().addScaledVector(nrm, w));
-        right.push(p.clone().addScaledVector(nrm, -w));
+        left.push(p.clone().addScaledVector(nrm, w)); // front side at the root
+        right.push(p.clone().addScaledVector(nrm, -w)); // rear side at the root
       });
-      const sh = new THREE.Shape([...left, ...right.reverse()]);
+      const footF = new THREE.Vector2(zBase - 0.11, by - 0.004), footR = new THREE.Vector2(zBase + 0.11, by - 0.004);
+      const sh = new THREE.Shape([footR, ...right, ...left.reverse(), footF]);
+      const tri = (q: [number, number][]) => { const h = new THREE.Path(); h.moveTo(zBase + q[0][0], by + q[0][1]); q.slice(1).forEach(([z, y]) => h.lineTo(zBase + z, by + y)); h.closePath(); return h; };
+      sh.holes.push(tri([[-0.07, 0.024], [-0.02, 0.09], [-0.006, 0.024]]), tri([[0.008, 0.024], [0.004, 0.097], [0.074, 0.024]]));
       return slab(sh, 0.016, 0.003);
     });
   }, [baseY, geo.attach, zBase, aoa, yW, zLE]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [az, ay] = toGroup(geo.attach[0], geo.attach[1]);
   const flange = useMemo(() => new THREE.BoxGeometry(0.03, 0.007, 0.11), []);
-  const foot = useMemo(() => new THREE.BoxGeometry(0.075, 0.012, 0.21), []);
+  const foot = useMemo(() => new THREE.BoxGeometry(0.06, 0.014, 0.24), []);
   const boltG = useMemo(() => new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 6), []);
 
   return (
@@ -218,8 +223,8 @@ export function VerusV1X({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Ma
       {[strutX, -strutX].map((x, i) => (
         <group key={x}>
           <mesh geometry={necks[i]} material={mats.alu} position={[x, 0, 0]} castShadow />
-          <mesh geometry={foot} material={mats.alu} position={[x, baseY[i] + 0.004, zBase + 0.03]} castShadow />
-          {[-0.07, 0, 0.07].map((dz) => <mesh key={dz} geometry={boltG} material={mats.bolt} position={[x, baseY[i] + 0.013, zBase + 0.03 + dz]} />)}
+          <mesh geometry={foot} material={mats.alu} position={[x, baseY[i] + 0.002, zBase]} castShadow />
+          {[-0.07, 0, 0.07].map((dz) => <mesh key={dz} geometry={boltG} material={mats.bolt} position={[x, baseY[i] + 0.012, zBase + dz * 1.4]} />)}
           <group position={[x, ay, az]} rotation={[-aoa, 0, 0]}>
             <mesh geometry={flange} material={mats.alu} position={[0, 0.004, 0]} />
             {[-0.035, 0, 0.035].map((dz) => <mesh key={dz} geometry={boltG} material={mats.bolt} position={[0, 0.009, dz]} />)}
