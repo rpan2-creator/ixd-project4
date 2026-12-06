@@ -144,7 +144,7 @@ export const CarScene = forwardRef<SceneHandle, Props>(function CarScene({ confi
       <div className="relative h-full w-full">
       <Canvas frameloop={visible ? "always" : "never"} dpr={dpr} camera={{ position: CAMS[initial].pos, fov, near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true, toneMapping: fx && fxOk ? THREE.NoToneMapping : THREE.NeutralToneMapping, toneMappingExposure: light ? 1.0 : mode === "reveal" ? 1.05 : mode === "hero" ? 1.0 : 1.25 }}>
         <AspectFov base={fov} />
-        <GrabScene into={sceneObj} />
+        <GrabScene into={sceneObj} mode={mode} />
         {mode !== "paper" && <color attach="background" args={[s.bg]} />}
         <fog attach="fog" args={[s.bg, mode === "paper" ? 18 : 12, mode === "paper" ? 40 : 26]} />
         <ambientLight intensity={s.ambient} />
@@ -377,8 +377,13 @@ function AspectFov({ base }: { base: number }) {
   return null;
 }
 
-function GrabScene({ into }: { into: React.MutableRefObject<THREE.Scene | null> }) {
-  const { scene } = useThree();
-  useEffect(() => { into.current = scene; }, [scene, into]);
+function GrabScene({ into, mode }: { into: React.MutableRefObject<THREE.Scene | null>; mode?: string }) {
+  const { scene, gl } = useThree();
+  useEffect(() => {
+    into.current = scene;
+    // QA: every live scene by mode, so lighting / materials can be inspected from the console
+    const w = window as unknown as { __scenes?: Record<string, { scene: THREE.Scene; gl: THREE.WebGLRenderer }> };
+    if (mode) (w.__scenes ??= {})[mode] = { scene, gl };
+  }, [scene, into, gl, mode]);
   return null;
 }
