@@ -751,7 +751,7 @@ export function analyzeCar(raw: THREE.Object3D, hints: ModelAnalysis = {}, tireD
   // and has a mirror twin across the car (or sits on the centre line).
   const tips: { x: number; y: number; z: number; rx: number; ry: number }[] = [];
   {
-    const step = 0.012;
+    const step = 0.014;
     const xs: number[] = [], ys: number[] = [];
     for (let x = -halfW * 0.92; x <= halfW * 0.92; x += step) xs.push(x);
     for (let y = box.min.y + 0.03; y <= box.min.y + H * 0.44; y += step) ys.push(y);

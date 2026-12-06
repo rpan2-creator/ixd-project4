@@ -174,7 +174,8 @@ const spanGeo = (sh: THREE.Shape, span: number) => {
 };
 
 function WingPart({ s, f, mat }: { s: WingSpec; f: AeroFit; mat: THREE.Material }) {
-  const span = Math.min(1.9, f.deckHalf * 2.02 * s.span);
+  // raised spoilers stay inside the deck; only GT / swan-neck wings may reach the body's edges
+  const span = Math.min(1.9, f.deckHalf * 2 * Math.min(s.span, s.kind === "gt" || s.kind === "swan" ? 1.04 : 0.94));
   const half = span / 2;
   const g = useMemo(() => {
     if (s.kind === "lip" || s.kind === "ducktail") {
