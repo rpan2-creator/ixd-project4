@@ -433,7 +433,7 @@ export function PartSheet({ item, tab, config, set, onClose, children }: { item:
         <div className="grid grid-cols-2 gap-2 text-[11px]">
           <div className="rounded-xl bg-white/[0.05] p-2.5"><div className="text-white/45">Fitment</div><div className="mt-0.5 flex items-center gap-1.5 font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: item.fit === "fits" ? FIT_COLOR.fits : item.fit === "no" ? FIT_COLOR.nofit : FIT_COLOR.confirm }} />{FIT_LABEL[item.fit]}</div></div>
           <div className="rounded-xl bg-white/[0.05] p-2.5"><div className="text-white/45">What it does</div><div className="mt-0.5 font-semibold text-ok">{item.effect ?? "Looks / feel"}</div></div>
-          <div className="col-span-2 rounded-xl bg-white/[0.05] p-2.5"><div className="text-white/45">On the 3D car</div><div className="mt-0.5">{item.drawn ? "Shown on your car — the shape is representative of this part type." : "Priced into your build; not drawn on the 3D car."}</div></div>
+          <div className="col-span-2 rounded-xl bg-white/[0.05] p-2.5"><div className="text-white/45">On the 3D car</div><div className="mt-0.5">{item.drawn ? (tab.cat === "exhaust" ? "Shown on your car — tip count, size, cut and finish follow this product." : tab.cat === "wheels" ? "Shown on your car — spoke design and colour are read from the product photo." : "Shown on your car — the shape is representative of this part type.") : "Priced into your build; not drawn on the 3D car."}</div></div>
         </div>
         {item.fitNote && <p className="rounded-xl border border-warn/30 bg-warn/10 p-2.5 text-[11px] text-warn">{item.fitNote}</p>}
         <div className="flex flex-wrap gap-2">
