@@ -50,7 +50,7 @@ const F = {
   black: { id: "black", name: "Gloss Black", hex: "#0e0e10", metal: 0.4, rough: 0.18 },
   matteBlack: { id: "matte-black", name: "Matte Black", hex: "#141416", metal: 0.2, rough: 0.75 },
   silver: { id: "silver", name: "Hyper Silver", hex: "#c4c8ce", metal: 1, rough: 0.22 },
-  satinSilver: { id: "satin-silver", name: "Satin Silver", hex: "#b7bbc1", metal: 1, rough: 0.34 },
+  satinSilver: { id: "satin-silver", name: "Satin Silver", hex: "#cfd2d7", metal: 0.55, rough: 0.3 },
   gold: { id: "gold", name: "Gold", hex: "#b48d34", metal: 0.95, rough: 0.3 },
   white: { id: "white", name: "Gloss White", hex: "#e9e9e6", metal: 0.1, rough: 0.2 },
   polishedLip: { id: "black-lip", name: "Black / Polished Lip", hex: "#101012", metal: 0.4, rough: 0.2, lip: "#d8dbe0" },
